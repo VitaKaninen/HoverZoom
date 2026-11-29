@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.468.0
+// @version      0.469.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14751,10 +14751,10 @@
         return L;
     }
 
-    // Pictures a page holds: the first page's count, else a guess from the window and the shapes so far.
+    // Pictures a page holds: the average of the full pages laid out so far, else a guess from the window and the shapes so far.
     function galPer(set) {
         const P = set && set.pages;
-        if (P && P.length > 1) return P[0][1] - P[0][0];
+        if (P && P.length > 1) return Math.max(1, Math.round(P[P.length - 1][0] / (P.length - 1)));
         const G = GAL_GAP, ph = galPagedH(vpH()), a = set && set.asp.length ? set.asp.reduce(function (x, y) { return x + y; }, 0) / set.asp.length : 0.75;
         return ph.n * Math.max(1, Math.floor((vpW() - G) / (a * ph.h + G)));
     }
@@ -19921,7 +19921,8 @@
     function predTh(href, page) {
         const list = galLists.get(href);
         if (!Array.isArray(list)) return null;
-        const per = Math.max(1, galPer(galCur && galCur.href === href ? galCur : null)), from = (page || 0) * per, to = Math.min(list.length, from + per);
+        const set = galCur && galCur.href === href ? galCur : null, P = set && set.pages && set.pages[page || 0];
+        const per = Math.max(1, galPer(set)), from = P ? P[0] : (page || 0) * per, to = Math.min(list.length, P ? P[1] : from + per);
         let n = 0;
         for (let i = from; i < to; i++) if (list[i] && galThumbDone.has(list[i].thumb)) n++;
         return [n, Math.max(0, to - from)];

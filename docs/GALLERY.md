@@ -231,7 +231,7 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   - Parent: `galLists` holds everything read; the set gets cells only as `galFeed` asks
     (`galWantN`: through the furthest page reached `far` plus `ahead` = 1, then page − 1 for pages
     2–4, then the page number from 5 — user's ramp: page 2 → 3 loaded, 3 → 4–5, 5 → 5 ahead,
-    10 → 10 ahead). `galPer` = the first page's count, else a guess from the window. `galShow`
+    10 → 10 ahead). `galPer` = the average of the full pages laid out (v0.469.0; was page 1's count, so a 925-picture gallery said 16 pages and had 22 — later pages held 34, page 1 held 60), else a guess from the window. `predTh` reads a laid-out page's real range. `galShow`
     loads only `2 × galPer(null)` thumbnails on open. `set.fed` walks `galLists` (dedupe by
     `galKeys`), `set.inflight` counts thumbnails loading; a failed one frees its room.
   - Strip: pictures `/ galLists length`, pages = laid-out pages + the unloaded rest ÷ `galPer`.
