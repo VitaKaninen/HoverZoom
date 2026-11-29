@@ -438,8 +438,10 @@ moves** except on a resize, a hole move, or a declared size proving wrong.
   shape is known), so the last row's last run (`galOpenRow`) on the last page gets `.cell.wait` (visibility
   hidden) until `galWhole`. `galGrow`'s end relayouts when `set.waiting`.
 - **Scale lock:** fill mode (one page grown to the screen) rescales every row per arrival; it is allowed only
-  while `whole`, and `set.fill` is fixed at the first layout with a shown cell. A small gallery shown before it
-  was whole stays at the paged row height.
+  while `whole` or `galFedAll` (every picture listed so far loaded — v0.466.0, user: a 20-picture pornpics gallery
+  sat in two tiny rows for good because its read past the HTML took 10 s), and `set.fill` is fixed at the first
+  layout with a shown cell. Fill also shows the open row at once (`R.fill` → no `wait`). Cost: a gallery that
+  grows past the HTML rescales once per batch, and switches to pages once it no longer fits.
 - **Declared sizes:** `galItem` keeps the `<img>` `width`/`height` attributes (`dw`, `dh`). `galDeclAsp` uses them
   while the site is trusted (`galSizeTrusted`: not `bad ≥ 3` and `bad > 20 %`); `galImg(…, early)` then hands
   out a cell at once (`p.early`, no `ok` until it loads, `galEarlyDone`). `galShow` places the whole first two

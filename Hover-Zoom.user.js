@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.465.0
+// @version      0.466.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14708,13 +14708,13 @@
     function galLayout(set, hole) {
         galLaidAt = performance.now();
         const whole = !!galLook || galWhole(set);
-        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole), L = R.out;
+        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole || galFedAll(set)), L = R.out;
         set.pages = R.pages;
         set.page = R.page;
         if (set.want != null && (R.page >= set.want || galWhole(set) || (set.want >= 1e9 && galFedAll(set)))) set.want = null;     // the last page: every picture known so far, not the read's end (user: back into a gallery stalled)
         set.open = hole;
         galShade(set, hole);
-        const wait = whole || R.page < R.pages.length - 1 ? null : galOpenRow(L, R.pages[R.page]);     // a row a later picture could respace stays hidden
+        const wait = whole || R.fill || R.page < R.pages.length - 1 ? null : galOpenRow(L, R.pages[R.page]);     // a row a later picture could respace stays hidden
         let shown = false;
         set.cells.forEach(function (cell, k) {
             const r = L[k];
