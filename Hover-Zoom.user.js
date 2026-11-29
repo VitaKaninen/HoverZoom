@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.467.0
+// @version      0.468.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15072,7 +15072,7 @@
     function galStripText(set) {
         const s = galSt;
         if (!s || !set) return;
-        galPgBusyCheck();
+        galPgBusyCheck(set);
         if (galChain && galChain.land && galChain.land.href !== set.href && s.nums && s.nums.gal) { galPadFit(); return; }     // endless switching: the old numbers stay up, or the box narrows and the rows reshuffle (user)
         const known = galKnownN(set.href), reading = (galGrowing === set.href || !galListRead(set.href)) && !(known[1] && !galGrown.has(set.href)),     // "+" until the read past the HTML has ended, or a learned place gave the count
             base = galLists.get(set.href), n = Math.max(set.cells.length, base ? base.length : 0, known[0] || 0);
@@ -15200,11 +15200,11 @@
 
     // ▶/◀ on the page row stay pressed from the press until the page or gallery on screen changes (user: a slow step looked like a missed click).
     let galPgBusy = null;
-    const GAL_PG_BUSY_MS = 30000;
+    const GAL_PG_BUSY_MS = 30000, GAL_PG_HOLD_MS = 8000;     // pressed look at most; presses ignored at most
     function galPgBusyOn(b) {
         galPgBusyOff();
         b.classList.add('busy');
-        galPgBusy = { b: b, href: galCur ? galCur.href : '', page: galCur ? galCur.page || 0 : 0, t: setTimeout(galPgBusyOff, GAL_PG_BUSY_MS) };
+        galPgBusy = { b: b, at: performance.now(), href: galCur ? galCur.href : '', page: galCur ? galCur.page || 0 : 0, t: setTimeout(galPgBusyOff, GAL_PG_BUSY_MS) };
     }
     function galPgBusyOff() {
         const g = galPgBusy;
@@ -15213,9 +15213,9 @@
         clearTimeout(g.t);
         g.b.classList.remove('busy');
     }
-    function galPgBusyCheck() {
-        const g = galPgBusy;
-        if (g && (!galCur || galCur.href !== g.href || (galCur.page || 0) !== g.page)) galPgBusyOff();
+    function galPgBusyCheck(set) {
+        const g = galPgBusy, c = set || galCur;     // set: the gallery being drawn, which galBuild draws before it becomes galCur
+        if (g && (!c || c.href !== g.href || (c.page || 0) !== g.page)) galPgBusyOff();
     }
 
     // Before the gallery's pictures arrive.
@@ -15248,7 +15248,7 @@
                     e.stopPropagation();
                     if (e.button === 0 && b.classList.contains('faint') && cls === 'pg' && dir > 0) { if (galStepG && galEndless()) galRowStep(1); else galNoMore(); return; }
                     if (e.button !== 0 || b.classList.contains('faint')) return;
-                    if (cls === 'pg' && galPgBusy) return;      // still working on the last press
+                    if (cls === 'pg' && galPgBusy && performance.now() - galPgBusy.at < GAL_PG_HOLD_MS) return;      // still working on the last press
                     if (cls === 'pg') galPgBusyOn(b);
                     act(dir);
                     if (cls === 'pg') galPgBusyCheck();
