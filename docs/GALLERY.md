@@ -991,7 +991,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   set before it becomes `galCur`, and nothing redraws after (v0.467.0 stuck pressed and swallowed every press). Re-presses
   are **never ignored** (user v0.470.0: skip a gallery whose cover says it is unwanted; v0.468.0 ignored them 8 s). The
   double-step that ignoring guarded against is handled where it can happen: during an Endless switch (`c.land`)
-  `galLandSkip` moves the same way straight on (`l.cut` stops `galChainLanded` from landing the slideshow on the skipped one);
+  `galLandSkip` moves the same way straight on (`l.cut` stops `galChainLanded` from landing the slideshow on the skipped one) and
+  cuts the skipped gallery's thumbnails (`galThumbCut`) and originals (`netCutWhere`) in flight, matched by its `galLists` items
+  (not cut: its page read, and a GIF still's ranged GET, shared per URL);
   the other way waits; while `galTourMore` reads on for a step, `set.moreWait` drops the second press.
 - **Last** (`galLast`; user v0.430.0: finish this gallery without opening the next, which would mark it seen): the
   Endless box cycles Endless → Last → off (`galEndlessCycle`; menu: three radio dots). Last stops for good at the end

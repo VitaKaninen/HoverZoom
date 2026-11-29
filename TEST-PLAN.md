@@ -517,7 +517,7 @@ Turn Endless back on afterwards.
      Press Esc. **Expect:** fullscreen ends, the gallery stays open. Again from ⛶ on the clicked picture; that ⛶ again leaves.
 9b.1b **Skip a switching gallery** (v0.470.0, `G18`). Endless on, on a gallery's last page, press ▶ and, before the next
      gallery shows (a gif/video one is slowest), ▶ again. **Expect:** the second press moves straight on to the gallery after
-     it, with "Skipped … before it showed" in the activity window.
+     it, with "Skipped … before it showed" in the activity window, and "Stopped N downloads mid-way: you skipped its gallery" if any were loading.
 9b.2 **No more pages, on a page too.** Scroll a page with the widget's page row to its end; press its ▶.
      **Expect:** "No more pages" in red for 2 s, then the page number again.
 9b.3 **Zoom box acts like the number boxes.** Pin a preview, click its zoom %, then click the picture without

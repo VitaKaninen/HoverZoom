@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.470.0
+// @version      0.471.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15803,6 +15803,8 @@
         l.cut = true;
         c.land = null;
         act('you', 'Skipped ' + actGal(l.href) + ' before it showed');
+        const its = new Set(galLists.get(l.href) || []);      // its thumbnails and originals in flight stop: room for the next one's
+        if (its.size) galCutNote('you skipped its gallery', galThumbCut(function (r) { return its.has(r.item); }, 'you skipped its gallery') + netCutWhere(function (o) { return its.has(o.it); }, 'you skipped its gallery'));
         if (!galChainOpen(c.at + dir, dir, l.page, l.pic) && dir > 0) galNoMore('No more galleries');
         return true;
     }
