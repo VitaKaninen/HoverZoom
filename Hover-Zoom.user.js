@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.469.0
+// @version      0.470.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -3221,6 +3221,7 @@
     let fullPrev = null;        // geometry to put back, and the "this fullscreen is ours" flag
     let fullApi = false;        // the real API engaged, rather than the maximise fallback
     let fullReq = null;         // the requestFullscreen() still in flight, which an exit waits out. See E47.
+    let galScreen = false;      // the open gallery holds the screen: closing the preview keeps it; Esc or the clicked picture's ⛶ leaves (user)
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const SPIN_SIZE = 24;                           // px, matches the .spin rule
@@ -3838,7 +3839,7 @@
         return (document.compatMode === 'BackCompat' && document.body) || document.documentElement;
     }
     // Real fullscreen measures the SCREEN, not the layout viewport. See E42.
-    function fullScreenAPI() { return fullActive() && !!document.fullscreenElement; }
+    function fullScreenAPI() { return screenFull() && !!document.fullscreenElement; }
     function vpW() { return fullScreenAPI() ? window.innerWidth : vpEl().clientWidth; }
     function vpH() { return fullScreenAPI() ? window.innerHeight : vpEl().clientHeight; }
 
@@ -5852,6 +5853,33 @@
     function fullActive() {
         return !!fullPrev;
     }
+    // The screen is ours: the preview fullscreen, or the gallery holding it with no preview up.
+    function screenFull() { return !!fullPrev || galScreen; }
+
+    // The gallery takes the screen (the document fullscreen, else the maximise alone).
+    function galScreenOn() {
+        if (galScreen || !(galCur || galWant)) return;
+        galScreen = true;
+        lockScroll();
+        const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+        if (!document.fullscreenElement && req && document.fullscreenEnabled) {
+            try { const p = req.call(de); fullApi = true; if (p && p.catch) p.catch(function () { fullApi = false; }); } catch (e) { fullApi = false; }     // inside the press, or the browser refuses it
+        }
+    }
+    // The gallery gives the screen back, the preview's fullscreen with it.
+    function galScreenLeave() {
+        if (!galScreen) return;
+        galScreen = false;
+        if (fullPrev) { leaveFull(); return; }
+        galScreenDone();
+        const de = document.documentElement;
+        if (document.fullscreenElement === de) { const x = document.exitFullscreen || document.webkitExitFullscreen; if (x) try { const p = x.call(document); if (p && p.catch) p.catch(function () { /* stays */ }); } catch (e) { /* stays */ } }
+    }
+    function galScreenDone() {
+        galScreen = false;
+        if (!fullPrev) { fullApi = false; unlockScroll(); }
+        if (galCur || galWant) galRefit();
+    }
 
     // Fullscreening the DOCUMENT leaves the page scrollable underneath, so its scrollbar is still
     // drawn down the side of our black backdrop. Take it away for as long as we are up, and put
@@ -5892,7 +5920,8 @@
     }
 
     function enterFull() {
-        if (galFly && !fullPrev) galKeepNow(null, galFly.asp);     // before lockScroll moves vpW
+        if (galFly && !fullPrev && !galScreen) galKeepNow(null, galFly.asp);     // before lockScroll moves vpW
+        if (galCur || galWant) galScreen = true;      // the gallery behind goes fullscreen too, and stays when the preview closes
         // Captured before anything moves: this is the only moment the pre-fullscreen state exists.
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
         // is not the one that went in. See E57.
@@ -5904,7 +5933,7 @@
         box.style.cursor = '';      // onMove's inline cursor outranks the .full rule
         applyLook();                // border off BEFORE fitFull() measures with it. See E43.
         setIcon(fsEl, ICON_EXIT);
-        setTip(fsEl, 'Leave fullscreen');
+        setTip(fsEl, galScreen ? 'Back to the gallery, still fullscreen (Esc or ⛶ on the clicked picture: leave fullscreen)' : 'Leave fullscreen');
         if (!placed) place();           // fullscreen is a placed state, whatever it started as
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -5923,6 +5952,7 @@
     }
 
     function leaveFull() {
+        if (galScreen) { fullReq = null; restoreFull(); return; }      // the gallery keeps the screen: only the preview goes
         // A request still in flight lands first, or the change it fires would find nothing to undo.
         if (fullReq) {
             const pending = fullReq;
@@ -5963,9 +5993,8 @@
         if (!fullPrev) return;
         const p = fullPrev;
         fullPrev = null;
-        fullApi = false;
         fullReq = null;
-        unlockScroll();
+        if (!galScreen) { fullApi = false; unlockScroll(); }
         dimEl.classList.remove('full');
         box.classList.remove('full');
         box.style.cursor = '';
@@ -5997,8 +6026,9 @@
     // straight through here untouched — and it reaches us on every site, since the script has no
     // @noframes and the listener cannot know whose request this was.
     function onFullChange() {
-        if (!fullPrev) return;
-        if (document.fullscreenElement) { fullApi = true; fitFull(); return; }
+        if (!fullPrev && !galScreen) return;
+        if (document.fullscreenElement) { fullApi = true; if (fullPrev) fitFull(); else galRefit(); return; }
+        if (galScreen) galScreenDone();     // Esc, or the browser's own exit: the whole fullscreen ends
         restoreFull();
     }
 
@@ -6778,7 +6808,7 @@
         // Fullscreen is the layer above the pin, so Escape leaves it first. The browser eats the
         // key itself when the API is what put us there; this covers the maximise fallback.
         if (e.key === 'Escape' && fullActive()) {
-            toggleFull();
+            if (galScreen) galScreenLeave(); else toggleFull();
             e.preventDefault();
             e.stopPropagation();
             return;
@@ -10941,7 +10971,7 @@
     const TW_FADE_PX = 75;
     function twOpacity() {
         if (!tw) return;
-        if (!fullActive()) { tw.box.style.opacity = '1'; return; }
+        if (!screenFull()) { tw.box.style.opacity = '1'; return; }
         const r = tw.rect;
         const under = !!(r && tw.host.style.display !== 'none' && twCovers(r));
         if (cfg.tourFade) { tw.box.style.opacity = r ? String(twFadeAt(r)) : '1'; return; }
@@ -10971,7 +11001,7 @@
         if (!el || el.hidden) return;
         if (!cfg.tourFade) { el.style.opacity = ''; return; }
         const b = el.getBoundingClientRect(), r = galFly && el.parentNode === galFly.el ? galUnitRect() : { x: b.left, y: b.top, w: b.width, h: b.height };     // in the flying picture: where it lands
-        el.style.opacity = fullActive() || twCovers(r) ? String(twFadeAt(r)) : '';
+        el.style.opacity = screenFull() || twCovers(r) ? String(twFadeAt(r)) : '';
     }
 
     // The first picture at or below the top of the screen: where a start from the widget begins.
@@ -15097,7 +15127,7 @@
         s.pgN.classList.toggle('faint', ch ? !(byG ? ch.galOn : ch.on) : total < 2);
         s.picP.classList.toggle('faint', !n || (!!ch && !ch.picBack));
         s.picN.classList.toggle('faint', !n || (!!ch && !ch.picOn));
-        if (galFly && fullActive() && !galEdit && Math.abs(Math.min(vpW() * 0.4, galFullW()) - galFullLast) > 1) galRefit();     // the text needs another width
+        if (galFly && screenFull() && !galEdit && Math.abs(Math.min(vpW() * 0.4, galFullW()) - galFullLast) > 1) galRefit();     // the text needs another width
         galPadFit();
         galStripHidesPreview();     // the row may have come to a still pointer
     }
@@ -15107,7 +15137,7 @@
         const f = galFly, sh = galAttH();
         if (!f || galEdit || !galSt || galSt.el.hidden) return;
         const u = galUnitRect(), W = vpW(), pw = Math.round((u.h - sh) * (f.asp || 1));
-        const w = fullActive() || !sh ? u.w : Math.round(Math.min(W - 8, Math.max(pw, GAL_PIC_MIN_W, galFullW())));     // fullscreen: its own width (galFullRect), bars only
+        const w = screenFull() || !sh ? u.w : Math.round(Math.min(W - 8, Math.max(pw, GAL_PIC_MIN_W, galFullW())));     // fullscreen: its own width (galFullRect), bars only
         f.el.classList.toggle('pad', w > pw + 2);
         if (Math.abs(w - u.w) <= 1) return;
         const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
@@ -15200,7 +15230,7 @@
 
     // ▶/◀ on the page row stay pressed from the press until the page or gallery on screen changes (user: a slow step looked like a missed click).
     let galPgBusy = null;
-    const GAL_PG_BUSY_MS = 30000, GAL_PG_HOLD_MS = 8000;     // pressed look at most; presses ignored at most
+    const GAL_PG_BUSY_MS = 30000;     // pressed look at most
     function galPgBusyOn(b) {
         galPgBusyOff();
         b.classList.add('busy');
@@ -15248,7 +15278,6 @@
                     e.stopPropagation();
                     if (e.button === 0 && b.classList.contains('faint') && cls === 'pg' && dir > 0) { if (galStepG && galEndless()) galRowStep(1); else galNoMore(); return; }
                     if (e.button !== 0 || b.classList.contains('faint')) return;
-                    if (cls === 'pg' && galPgBusy && performance.now() - galPgBusy.at < GAL_PG_HOLD_MS) return;      // still working on the last press
                     if (cls === 'pg') galPgBusyOn(b);
                     act(dir);
                     if (cls === 'pg') galPgBusyCheck();
@@ -15584,12 +15613,13 @@
     // A gallery's next page, from twPageBtn (any preview already closed). Past the last, more are loaded.
     function galPageStep(dir) {
         const set = galCur;
-        if (!set) return;
+        if (!set || galLandSkip(dir)) return;
+        if (set.moreWait) return;       // reading on for this step: a second press would step twice
         const last = (set.pages ? set.pages.length : 1) - 1, to = (set.page || 0) + dir;
         if (to < 0) { galChainGo(-1, 'page'); return; }
         if (to > last) {
             if (!galWhole(set)) { predNote('more', { g: predGal(set.href), p: to + 1, q: predQ() }); predWatch(set.href, to); }
-            if (!galWhole(set)) galTourMore(set).then(function (grew) { if (galCur !== set) return; if (grew) galPageStep(dir); else { ahPageStep(set, 1); if (galLast || !galChainGo(1, 'page')) galNoMore(); } });
+            if (!galWhole(set)) { set.moreWait = true; galTourMore(set).then(function (grew) { set.moreWait = false; if (galCur !== set) return; if (grew) galPageStep(dir); else { ahPageStep(set, 1); if (galLast || !galChainGo(1, 'page')) galNoMore(); } }); }
             else { ahPageStep(set, 1); if (galLast || !galChainGo(1, 'page')) galNoMore(); }
             return;
         }
@@ -15711,6 +15741,8 @@
         const g = ahG, c = galEndless() ? galChain : null;
         if (!g || !c || !galCur || galPreStop || galLast) return;
         const run = ++g.run, live = function () { return ahG === g && g.run === run && galChain === c; };
+        if (g.wtok) g.wtok.stop = true;     // the last walk's thumbnails leave the line
+        const wtok = g.wtok = { cancelled: false, stop: false };
         const n = ahAheadN(c.at, g.fwd), per = Math.max(1, galPer(galCur));
         const P = galCur.pages || [], near = (galCur.page || 0) + 2 >= P.length - 1;
         if (!g.warm) g.warm = new Set();
@@ -15732,9 +15764,9 @@
                 g.warm.add(h);
                 dbg('loading ahead: thumbnails of gallery ' + (i + 1) + ' of the queue', { href: h, ahead: n });
                 const tl = list.slice(0, 2 * per), job = actJob('Next galleries: thumbnails of the first 2 pages of ' + actGal(h) + ' (keeping ' + n + ' galleries ready)', tl.length, 'L17');
-                await Promise.all(tl.map(function (it, k) { return ahImg(it, 'gal', job, i === c.at + 1 && k < per ? 'gal1' : null); }));
+                await Promise.all(tl.map(function (it, k) { return ahImg(it, 'gal', job, i === c.at + 1 && k < per ? 'gal1' : null, wtok); }));
                 actEnd(job, live() ? 'done' : 'stopped');
-                if (!live()) return;
+                if (!live()) { if (wtok.stop) g.warm.delete(h); return; }     // cut short: a later walk queues it again
             }
         } finally { if (g.walk === run) { g.walk = 0; ahPump(); } }
         if (live()) firstIn(c.at + 1);
@@ -15753,13 +15785,26 @@
         const c = galStepG && galEndless() ? galChain : null;
         if (c) predNote('gstep', { dir: dir, q: predQ() });
         if (!c || !galCur) { twPageBtn(dir); return; }
-        if (c.land || c.hrefs[c.at] !== galCur.href) return;
+        if (galLandSkip(dir) || c.land || c.hrefs[c.at] !== galCur.href) return;
         if (dir > 0 && c.at === c.hrefs.length - 1) { galChainExtend(c); galChainFollow(c); }
         const to = c.at + dir;
         if (to < 0 || to >= c.hrefs.length) { if (dir > 0) galNoMore('No more galleries'); return; }
         if (placed) unplace(); else cancel();
         if (ahG && dir > 0) ahG.fwd++;
         if (!galChainOpen(to, dir, 0, 'page') && dir > 0) galNoMore('No more galleries');
+    }
+
+    // A page press during an Endless switch (user: skip a gallery its cover says is unwanted): the same way, on to the one after it at once; true = handled. Once on screen, the switch ends and the press steps as usual.
+    function galLandSkip(dir) {
+        const c = galEndless() ? galChain : null, l = c && c.land;
+        if (!l) return false;
+        if (l.done) { l.cut = true; c.land = null; return false; }
+        if (dir !== l.dir) return true;     // the other way: it waits for the switch, as before
+        l.cut = true;
+        c.land = null;
+        act('you', 'Skipped ' + actGal(l.href) + ' before it showed');
+        if (!galChainOpen(c.at + dir, dir, l.page, l.pic) && dir > 0) galNoMore('No more galleries');
+        return true;
     }
 
     // Endless: on to the next gallery (+1, its first page) or back to the one before (-1, its last page). pic: where a slideshow lands ('page' = that page's first). False with endless off or at the queue's end.
@@ -15866,6 +15911,7 @@
                 await sleep(t ? 200 : 50);
             }
         }
+        if (l.cut) return;      // a press moved on (galLandSkip)
         if (galChain === c) c.land = null;
         const now = galCur;
         if (!l.tour || !now || now.href !== l.href || !placed || !view || !tour) return;
@@ -15920,7 +15966,7 @@
         galLast = on && !!cfg.galleryEndless;
         predNote('set', { k: 'last', v: galLast ? 1 : 0 });
         dbg('endless: Last ' + (galLast ? 'on — stops after this gallery' : 'off'));
-        if (ahG) { if (galLast) { ahG.run++; if (ahG.otok) ahG.otok.stop = true; ahDrop('galn'); } else ahGalAhead(); }     // Last: the next galleries never open, so none loads
+        if (ahG) { if (galLast) { ahG.run++; if (ahG.otok) ahG.otok.stop = true; if (ahG.wtok) ahG.wtok.stop = true; ahDrop('galn'); ahPump(); } else ahGalAhead(); }     // Last: the next galleries never open, so none loads
         galEndlessPaint();
         if (galCur) galPageNote(galCur);
     }
@@ -15988,15 +16034,12 @@
 
     // ⛶ on the clicked picture: this gallery's slideshow fullscreen, from the picture in the preview, else this page's first.
     function galFullStart() {
-        if (fullActive()) { leaveFull(); return; }      // in fullscreen it leaves (user)
+        if (screenFull()) { if (galScreen) galScreenLeave(); else leaveFull(); return; }      // in fullscreen it leaves (user)
         if (!galCur) return;
-        const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
-        if (!fullActive() && !document.fullscreenElement && req && document.fullscreenEnabled) {
-            try { const p = req.call(de); if (p && p.catch) p.catch(function () { /* the maximise alone */ }); } catch (e) { /* the maximise alone */ }     // inside the press, or the browser refuses it
-        }
+        galScreenOn();      // inside the press, or the browser refuses it
+        galRefit();
         const full = function () {
-            if (view && placed && box && box.classList.contains('on')) { if (!fullActive()) enterFull(); return; }
-            if (!fullActive() && document.fullscreenElement === de) { const x = document.exitFullscreen || document.webkitExitFullscreen; if (x) try { x.call(document); } catch (e) { /* stays */ } }
+            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();     // no slideshow: the gallery alone stays fullscreen
         };
         if (placed && view && tour) { full(); return; }     // a slideshow already up goes fullscreen where it stands
         const at = galFullAt(galCur);
@@ -16933,7 +16976,7 @@
         const look = !!galLook;
         galLook = null;
         if (look) { lookDone(); actMomentPop('M3'); }
-        if (!look) { ahGalClose(why); galPgBusyOff(); }
+        if (!look) { ahGalClose(why); galPgBusyOff(); galScreenLeave(); }
         galWant = null;
         galOn = false;
         galPeek = false;
@@ -18081,7 +18124,7 @@
 
     // Where the clicked picture waits while its gallery is open, with sh px of attached strip: its remembered place, else bottom-right, a fifth of the window tall; its own shape (user).
     function galCornerRect(asp, sh) {
-        if (fullActive()) return galFullRect(asp, sh);
+        if (screenFull()) return galFullRect(asp, sh);
         return galPlace(galAnchorRec(), asp || 1, sh, vpW(), vpH(), galAnchorRows(vpH()));
     }
 
@@ -18216,13 +18259,13 @@
 
     // Remember the clicked picture's box (outside fullscreen only) for this window size.
     function galKeepNow(u, asp) {
-        if (!fullActive()) galBoxKeep = { u: Object.assign({}, u || galUnitRect()), W: vpW(), H: vpH(), asp: asp || 1 };
+        if (!screenFull()) galBoxKeep = { u: Object.assign({}, u || galUnitRect()), W: vpW(), H: vpH(), asp: asp || 1 };
     }
 
     // The remembered box if the window still has its size; a picture of another shape keeps its height and outer edge.
     function galBoxKept(asp) {
         const k = galBoxKeep, W = vpW();
-        if (!k || fullActive() || Math.abs(k.W - W) > 24 || Math.abs(k.H - vpH()) > 24) return null;     // a scrollbar's width either way
+        if (!k || screenFull() || Math.abs(k.W - W) > 24 || Math.abs(k.H - vpH()) > 24) return null;     // a scrollbar's width either way
         const u = k.u;
         if (u.w < GAL_PIC_MIN_W - 1 || u.h - galAttH() < GAL_PIC_MIN_H - 1) return null;     // smaller than its controls need: placed afresh
         if (!asp || Math.abs(asp - k.asp) <= 0.02 * k.asp) return Object.assign({}, u);
@@ -18242,7 +18285,7 @@
             galMenuHide();
             const set = galCur, H = vpH();
             const fp = galFly ? galBoxKept(galFly.asp) : null;
-            if (galFly) dbg('gallery refit', { full: fullActive(), W: vpW(), H: H, kept: galBoxKeep ? galBoxKeep.W + 'x' + galBoxKeep.H + ' ' + galBoxKeep.u.w + 'x' + galBoxKeep.u.h : null, restored: !!fp });
+            if (galFly) dbg('gallery refit', { full: screenFull(), W: vpW(), H: H, kept: galBoxKeep ? galBoxKeep.W + 'x' + galBoxKeep.H + ' ' + galBoxKeep.u.w + 'x' + galBoxKeep.u.h : null, restored: !!fp });
             if (galFly) {
                 const sl = galStripLoad(galAnchorRec(), galAnchorRows(H));
                 if (sl.m === 'out' && galStripM.m === 'out') galStripM.r = sl.r;
@@ -18335,7 +18378,7 @@
         const move = function (ev) {
             if (!on) {
                 if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
-                if (fullActive()) { held = true; return; }      // fullscreen: size and place are fixed, and a drag is not a click
+                if (screenFull()) { held = true; return; }      // fullscreen: size and place are fixed, and a drag is not a click
                 on = true;
                 galEditStart();
             }
@@ -18387,7 +18430,7 @@
         let on = false, dock = null;
         const move = function (ev) {
             if (!on) {
-                if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4 || fullActive()) return;
+                if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4 || screenFull()) return;
                 on = true;
                 galEditStart();
                 galDetach();
@@ -19418,9 +19461,11 @@
             if (document.visibilityState === 'hidden') return;
             g.wait = g.wait.filter(function (w) { if (!w.tok || !(w.tok.stop || w.tok.cancelled)) return true; w.resolve(null); return false; });     // a stopped run's waiters leave the line
             const m = ahMoment(), busy = ahThumbsBusy(), sw = !!(ahG && ahG.sw);
-            const ok = function (w) { return !ahHeld(w.tag, m, busy); }, rank = function (t) { return ahPri(t, m, sw); };
+            let galsQ = false;
+            const ok = function (w) { return !ahHeld(w.tag, m, busy, galsQ); }, rank = function (t) { return ahPri(t, m, sw); };
             while (g.wait.length && g.live < max) {
                 const now = performance.now();
+                galsQ = m === 'slide' && (ahPics.wait.some(function (w) { return w.tag === 'gals'; }) || (ahPics.on.gals || 0) > 0);     // once per start, never per waiter
                 let k = -1;
                 g.wait.forEach(function (w, i) { if (ok(w) && (k < 0 || rank(w.tag) < rank(g.wait[k].tag))) k = i; });
                 if (k < 0) { if (busy || (!m && ahL1Busy())) g.timer = setTimeout(g.pump, AH_THUMB_STALL_MS); return; }     // all paused: a thumbnail settling, the gallery closing or a stall pumps again
@@ -19473,13 +19518,13 @@
     }
 
     // Paused in moment m: no gallery open, the page's lines below L1 while it loads; a gallery open, the main page, and its own lines below its thumbnails while they arrive.
-    function ahHeld(tag, m, busy) {
+    function ahHeld(tag, m, busy, galsQ) {
         if (hoverHold && !hoverHold.l9) return true;     // a hover's own original first, everywhere
         if (m && galPvWait && performance.now() - galPvWait.at < AH_PV_HOLD_MS) return true;      // M8 line 1: the rested hover's own original first
         if (tag === 'grow') return !m || busy || ahGalBusy();     // L13 waits for every other line of the open gallery
         if (!m) return ((tag === 'count' || tag === 'main' || tag === 'next') && ahL1Busy()) || ((tag === 'main' || tag === 'next') && galCnt > 0);     // M1: L1, then L3, then the rounds
         if (tag === 'count' || tag === 'main' || tag === 'next') return true;
-        if (m === 'slide' && tag !== 'gals' && (ahPics.wait.some(function (w) { return w.tag === 'gals'; }) || (ahPics.on.gals || 0) > 0)) return true;     // M13 line 1 first
+        if (m === 'slide' && tag !== 'gals' && galsQ) return true;     // M13 line 1 first
         if ((tag === 'galo' || tag === 'galv') && ahG && ahG.walk && m !== 'open') return true;     // M7-M9, M13: L17's walk first
         return busy && tag !== 'galh' && tag !== 'gals';
     }
@@ -19506,7 +19551,7 @@
         if (!free) return null;
         try { return await fn(); } finally { free(); }
     }
-    function ahImg(item, tag, job, slot) { return ahRun(ahPics, slot || tag, function () { return galImg(item, tag, job); }); }
+    function ahImg(item, tag, job, slot, tok) { return ahRun(ahPics, slot || tag, function () { return galImg(item, tag, job); }, tok); }
     // An item's original, loaded through the hover's own probe, so a preview finds it.
     function ahOrig(item, tag, tok) {
         if (item.hqTried && item.hit) return Promise.resolve(item.hit);     // found already: no slot, no line

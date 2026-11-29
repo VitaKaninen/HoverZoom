@@ -512,6 +512,12 @@ Turn Endless back on afterwards.
      press ↓ (or PageDown). **Expect:** the preview closes and the next page shows. Again with a typed page number
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
      number still moves the slideshow instead.
+9b.1a **Gallery fullscreen stays** (v0.470.0, `G17`). Open a gallery, hover a picture, click it, press the preview's ⛶.
+     Close the preview (✕). **Expect:** the gallery stays fullscreen. Press ↓ / ▶ on the page row: still fullscreen.
+     Press Esc. **Expect:** fullscreen ends, the gallery stays open. Again from ⛶ on the clicked picture; that ⛶ again leaves.
+9b.1b **Skip a switching gallery** (v0.470.0, `G18`). Endless on, on a gallery's last page, press ▶ and, before the next
+     gallery shows (a gif/video one is slowest), ▶ again. **Expect:** the second press moves straight on to the gallery after
+     it, with "Skipped … before it showed" in the activity window.
 9b.2 **No more pages, on a page too.** Scroll a page with the widget's page row to its end; press its ▶.
      **Expect:** "No more pages" in red for 2 s, then the page number again.
 9b.3 **Zoom box acts like the number boxes.** Pin a preview, click its zoom %, then click the picture without

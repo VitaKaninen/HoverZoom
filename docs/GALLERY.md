@@ -407,7 +407,7 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   the open run, which then found nothing for ~2 min). `ahSlot` takes the run's `tok` and `ahGate.pump` resolves a
   stopped/cancelled run's waiters to null. `ahOrig` skips found (`hqTried && hit`) and in-flight (`hqBusy`) pictures
   without a slot. The next gallery's first page is tag `galn` (priority 0.5: after `gal`/`galo`, before counts), and
-  each `ahGalAhead` walk stops the last one's `g.otok`. A slot dropped by a stop must not set `tok.cancelled`: that
+  each `ahGalAhead` walk stops the last one's `g.otok`, and its thumbnail slots carry `g.wtok`, stopped the same way (before v0.470.0 they had no token, so every abandoned walk's thumbnails stayed queued: ~1,900 after 20 min of Endless; a cut gallery leaves `g.warm` so a later walk queues it again). A slot dropped by a stop must not set `tok.cancelled`: that
   would kill the run's in-flight `galResolve`.
 - **`hqTried` only on a found original** (v0.395.0): a run (`galHqAll`) probes without `fresh`, so it reuses a cached
   miss (`probeMiss`, `PROBE_RETRY_MS`); marking every picture tried made one bad patch permanent — no run ever
@@ -989,7 +989,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   press until `galPgBusyCheck(set)` sees another gallery or page on screen (run by `galStripText`), `galNoMore`, `galHide`, or
   `GAL_PG_BUSY_MS` (30 s). It checks the **set being drawn**, not `galCur`: on an Endless landing `galBuild` draws the new
   set before it becomes `galCur`, and nothing redraws after (v0.467.0 stuck pressed and swallowed every press). Re-presses
-  are ignored only for `GAL_PG_HOLD_MS` (8 s), so a press that changed nothing cannot lock the row.
+  are **never ignored** (user v0.470.0: skip a gallery whose cover says it is unwanted; v0.468.0 ignored them 8 s). The
+  double-step that ignoring guarded against is handled where it can happen: during an Endless switch (`c.land`)
+  `galLandSkip` moves the same way straight on (`l.cut` stops `galChainLanded` from landing the slideshow on the skipped one);
+  the other way waits; while `galTourMore` reads on for a step, `set.moreWait` drops the second press.
 - **Last** (`galLast`; user v0.430.0: finish this gallery without opening the next, which would mark it seen): the
   Endless box cycles Endless → Last → off (`galEndlessCycle`; menu: three radio dots). Last stops for good at the end
   of the gallery on screen — `galSeam` (note "End of this gallery: stopped (Last)", the self-playing slideshow too),
@@ -1007,6 +1010,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   (`user` false) never holds. Endless never wraps: at the queue's ends it stops for good, note "… of the last/first
   gallery" (none with the stop off), and the strip's ▶ (◀) is faint (`picOn`/`picBack`). No note on a switch (a
   "Gallery n of N" one was dropped: it read as the endstop).
+- **Gallery fullscreen** (`galScreen`, `G17`, user v0.470.0): fullscreen entered with a gallery open belongs to the
+  gallery. `fullPrev`/`fullActive()` stay the *preview's* fullscreen; `screenFull()` (either) is what gallery layout,
+  `vpW`/`vpH` and the widget fade read. Under `galScreen`, `leaveFull` only restores and closes the preview (no
+  `exitFullscreen`, scroll lock kept); `galScreenLeave` (Esc in `onPinKey`, ⛶ on the clicked picture, `galHide`) and
+  `onFullChange` with no fullscreen element (the browser's own Esc) end it. Never key gallery layout off `fullActive()`:
+  with no preview up it is false while the screen is still the gallery's.
 - **Fullscreen** (user, v0.360.0: the corner picture was blown up): `galCornerRect` → `galFullRect` — bottom-right
   (`galAnchorDefault`, never the remembered place), as wide as `galFullW()` (the strip's widest line with every `n/N`
   measured as `N/N+`, digits as 8, canvas `measureText`, + ◀ ▶, gaps, padding, border), the picture as tall as that

@@ -67,7 +67,7 @@ finished their 3 rounds, then L8 (next page: 310 thumbnails). Doors scrolled pas
 (`ahG.dir`), `AH_SLIDE_CATCH` 20 while `ahG.caught` (set when a step shows a picture whose original was not in; cleared
 once those 20 are in); with Load all then `galp` its page from it that way, `galo` the rest that way + stand-ins +
 behind. `ahPri('slide')`: gals, gal (L17), galp, galo, galn; `ahHeld`: every other tag waits while a `gals` is waiting
-or loading; L17's walk holds `galo`. Thumbnail lines (L12/L20/L21) are direct, not in this queue. Chrome, eporner:
+or loading — the pump computes that once per start (`galsQ`), never per waiter: per waiter it was waiters² a pump (1,900 L17 waiters froze each slideshow step ~3 s, v0.469.0). L17's walk holds `galo`. Thumbnail lines (L12/L20/L21) are direct, not in this queue. Chrome, eporner:
 caught up in a 112-picture gallery → exactly 20 `gals`, `gal` 201 / `galn` 60 waiting behind them.
 **Built (v0.449.0), L24:** GIF thumbnails as first-frame stills + ▶ (GALLERY.md "L24"). Assumption, not confirmed by the
 user: a clip cell already has the site's still image as its thumbnail, so L24 for clips is only the ▶.
