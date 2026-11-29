@@ -71,6 +71,9 @@ UTC as local, so local would be ambiguous).
 
 ## Hover Zoom's wiring
 
+- `usLog.keep(n)`: the last n reads, the host summary recounted from them (each host's `last` kept so `since` stays
+  right). Used by HZ's menu export-then-trim (`docs/SETTINGS.md`).
+
 - `diagnose()` → `logBusy(url, r)` **before** `hardBlock()`, or every refusal reads as `slowed`.
   One row per host per page (`loggedBusy`); `out` is `first`, or `slowed` if the host was already
   one-at-a-time — the row that says the climb-down did not stop the refusals.

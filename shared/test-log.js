@@ -202,6 +202,18 @@ function rig(opts) {
     eq([r.lg.count(), Object.keys(r.data().hosts).length], [0, 0], 'clear empties rows and summary');
 }
 
+// ---- keep: the last n reads, the summary recounted from them
+{
+    const r = rig();
+    for (const h of ['a.com', 'b.com', 'b.com']) { const x = r.lg.start('range', { host: h }); x.req(); x.req(); x.end('done'); }
+    r.lg.keep(2);
+    const d = r.data();
+    eq([r.lg.count(), Object.keys(d.hosts)], [2, ['b.com']], 'keep drops the older reads and their hosts');
+    eq([d.hosts['b.com'].reads, d.hosts['b.com'].reqs], [2, 4], 'keep recounts the summary from the kept reads');
+    r.lg.keep(0);
+    eq(r.lg.count(), 0, 'keep(0) empties it');
+}
+
 // ---- Hover Zoom's wiring: its own hzLog / logBusy, pulled out of the script by name and run
 // against the real module. The browser cannot show this while its pane is hidden (HZ's hover
 // needs frames), so this is where the setting gate and the before-hardBlock order are held.

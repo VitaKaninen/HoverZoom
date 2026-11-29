@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.466.0
+// @version      0.467.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -9830,8 +9830,23 @@
             return { rows: d.rows.length, limits: d.rows.reduce((n, r) => n + r.ev.length, 0) };
         }
         const clear = () => write(blank());
+        // Only the last n reads kept; the per-host summary recounted from them (each host's last read time kept).
+        function keep(n) {
+            const d = read();
+            d.rows = n > 0 ? d.rows.slice(-n) : [];
+            const hosts = {};
+            for (const r of d.rows) {
+                const hs = hosts[r.h] || (hosts[r.h] = { reads: 0, reqs: 0, limits: 0, first: r.t, last: (d.hosts[r.h] || {}).last || 0 });
+                hs.reads++;
+                hs.reqs += r.n;
+                hs.limits += r.ev.length;
+                if (r.t < hs.first) hs.first = r.t;
+            }
+            d.hosts = hosts;
+            write(d);
+        }
 
-        return { init, enable, enabled, start, cutOpen, note, text, count, stats, clear,
+        return { init, enable, enabled, start, cutOpen, note, text, count, stats, clear, keep,
             retryAfterOf, retryAfterSecs };
     })();
     // ==== us-log end ====
@@ -14484,6 +14499,7 @@
             '.strip.one .r.pg{display:none}.strip .b[hidden]{display:none}' +
             '.strip.out{width:max-content}.strip.out .t{padding:0 6px}' +
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
+            '.strip .b.busy,.strip .b.busy:hover{background:#11111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.8);color:#89b4fa;cursor:progress}' +
             '.strip .b:hover{background:var(--btnHover)}.strip .b.faint{opacity:.35;cursor:default}.strip .b.faint:hover{background:var(--btn)}' +
             '.strip .no,.strip .b.gx{color:#f38ba8}' +
             '.strip .lt{color:#f9e2af}.strip .gr{color:#6c7086;font-weight:400}' +
@@ -15056,6 +15072,7 @@
     function galStripText(set) {
         const s = galSt;
         if (!s || !set) return;
+        galPgBusyCheck();
         if (galChain && galChain.land && galChain.land.href !== set.href && s.nums && s.nums.gal) { galPadFit(); return; }     // endless switching: the old numbers stay up, or the box narrows and the rows reshuffle (user)
         const known = galKnownN(set.href), reading = (galGrowing === set.href || !galListRead(set.href)) && !(known[1] && !galGrown.has(set.href)),     // "+" until the read past the HTML has ended, or a learned place gave the count
             base = galLists.get(set.href), n = Math.max(set.cells.length, base ? base.length : 0, known[0] || 0);
@@ -15163,6 +15180,7 @@
         galNoMoreText = text || 'No more pages';
         galNoMoreSet = galCur;
         galNoMoreUntil = Date.now() + GAL_NOMORE_MS;
+        galPgBusyOff();
         clearTimeout(galNoMoreT);
         galNoMoreT = setTimeout(function () { galNoMoreUntil = 0; if (galCur) galStripText(galCur); }, GAL_NOMORE_MS);
         if (galCur) galStripText(galCur);
@@ -15178,6 +15196,26 @@
             let f = parseFloat(getComputedStyle(t).fontSize) || 12;
             while (over(t) && f > 8) { f -= 0.5; t.style.fontSize = f + 'px'; }
         });
+    }
+
+    // ▶/◀ on the page row stay pressed from the press until the page or gallery on screen changes (user: a slow step looked like a missed click).
+    let galPgBusy = null;
+    const GAL_PG_BUSY_MS = 30000;
+    function galPgBusyOn(b) {
+        galPgBusyOff();
+        b.classList.add('busy');
+        galPgBusy = { b: b, href: galCur ? galCur.href : '', page: galCur ? galCur.page || 0 : 0, t: setTimeout(galPgBusyOff, GAL_PG_BUSY_MS) };
+    }
+    function galPgBusyOff() {
+        const g = galPgBusy;
+        if (!g) return;
+        galPgBusy = null;
+        clearTimeout(g.t);
+        g.b.classList.remove('busy');
+    }
+    function galPgBusyCheck() {
+        const g = galPgBusy;
+        if (g && (!galCur || galCur.href !== g.href || (galCur.page || 0) !== g.page)) galPgBusyOff();
     }
 
     // Before the gallery's pictures arrive.
@@ -15210,7 +15248,10 @@
                     e.stopPropagation();
                     if (e.button === 0 && b.classList.contains('faint') && cls === 'pg' && dir > 0) { if (galStepG && galEndless()) galRowStep(1); else galNoMore(); return; }
                     if (e.button !== 0 || b.classList.contains('faint')) return;
+                    if (cls === 'pg' && galPgBusy) return;      // still working on the last press
+                    if (cls === 'pg') galPgBusyOn(b);
                     act(dir);
+                    if (cls === 'pg') galPgBusyCheck();
                 });
                 if (act === galStep) twHoldOn(b, dir);
                 return b;
@@ -16892,7 +16933,7 @@
         const look = !!galLook;
         galLook = null;
         if (look) { lookDone(); actMomentPop('M3'); }
-        if (!look) ahGalClose(why);
+        if (!look) { ahGalClose(why); galPgBusyOff(); }
         galWant = null;
         galOn = false;
         galPeek = false;
@@ -18061,7 +18102,13 @@
         const cv = galFullW.cv || (galFullW.cv = document.createElement('canvas').getContext('2d'));
         let need = 0;
         [s.pgT, s.picT].forEach(function (t) {
-            const cs = getComputedStyle(t), size = t === s.pgT ? 11 : parseFloat(getComputedStyle(s.el).fontSize) || 12;
+            const fs = t.style.fontSize;
+            t.style.fontSize = '';
+            const cs = getComputedStyle(t), size = parseFloat(cs.fontSize) || 12;
+            const rg = document.createRange();
+            rg.selectNodeContents(t);
+            need = Math.max(need, rg.getBoundingClientRect().width);     // the text's own width at full size (never scrollWidth: a flex row is never narrower than itself)
+            t.style.fontSize = fs;
             const pic = t === s.picT && s.picW, segs = t.querySelectorAll('.sg').length;
             cv.font = (segs ? '700' : cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'system-ui, sans-serif');
             need = Math.max(need, cv.measureText(pic ? s.picW.replace(/\d/g, '8') : ahead(t.textContent)).width + segs * 14 + (pic ? 6 : 0));     // a segment's padding and border; the total's gap
@@ -20004,6 +20051,17 @@
         const st = predStore();
         return predHead(st.ev.length) + st.ev.map(function (e) { return JSON.stringify(e); }).join('\n');
     }
+    // The last n events kept, with the page line their first page started on.
+    function predKeep(n) {
+        predFlush();
+        const st = predStore(), k = st.ev.length - n;
+        if (k <= 0) return;
+        const keep = st.ev.slice(k);
+        if (keep[0].e !== 'page') { for (let i = k - 1; i >= 0; i--) if (st.ev[i].e === 'page') { if (st.ev[i].pg === keep[0].pg) keep.unshift(st.ev[i]); break; } }
+        st.ev = keep;
+        st.cut = Math.max(0, (st.cut || 0) - k);
+        try { GM_setValue(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+    }
     function predClear() { predBuf = []; predPage = null; predSaltMemo = null; predWait = null; try { GM_setValue(PRED_KEY, ''); } catch (e) { /* storage unavailable */ } }
 
     // ---- collected data: every log the script keeps, for the settings rows, Export all and Clear all. See docs/SETTINGS.md "Collected data".
@@ -20015,16 +20073,16 @@
                   const n = actBuf.reduce(function (a, b) { return a + 1 + (b.mom ? b.mom.lines.length : b.job ? b.job.kids.length : 0); }, 0);
                   return n ? n + ' lines' : '';
               },
-              text: actText, clear: actClear, anon: 'uthf' },
+              text: actText, clear: actClear, anon: 'uthf', keep: function () { if (actBuf.length > DATA_KEEP.activity) actBuf.splice(0, actBuf.length - DATA_KEEP.activity); } },
             { id: 'requests', name: 'Request log', key: 'logRequests', onToggle: function (on) { usLog.enable(on); },
               tip: 'Sites refusing pictures for being asked too fast. Hostnames only; Copy and Export replace them with site1, site2…',
               count: function () { const s = usLog.stats(); return s.rows ? s.rows + ' logged' + (s.limits ? ' · ' + s.limits + ' refused' : '') : ''; },
               text: function () { return usLog.text({ anon: true }); }, show: function () { return usLog.text(); }, anon: 'h',
-              clear: function () { usLog.clear(); } },
+              clear: function () { usLog.clear(); }, keep: function () { usLog.keep(DATA_KEEP.requests); } },
             { id: 'predict', name: 'Prediction log', key: 'predictLog',
               tip: 'In galleries: what you open, page and skip, beside what was loaded ahead. No addresses or names.',
               count: function () { predFlush(); const n = predStore().ev.length; return n ? n + ' logged' : ''; },
-              text: predText, clear: predClear, anon: '' },
+              text: predText, clear: predClear, anon: '', keep: function () { predKeep(DATA_KEEP.predict); } },
             { id: 'misses', name: 'Gallery links judged wrong', key: 'missLog',
               tip: 'Thumbnail links taken for the wrong kind of page, found out on arrival. Holds addresses.',
               count: function () {
@@ -20032,13 +20090,17 @@
                   const ok = Object.keys(log.hosts || {}).reduce(function (a, h) { return a + (log.hosts[h].ok || 0); }, 0);
                   return n || ok ? n + ' wrong' + (ok ? ' · ' + ok + ' right' : '') : '';
               },
-              text: missLogText, clear: function () { GM_setValue(MISS_LOG_KEY, ''); }, anon: 'uh' },
+              text: missLogText, clear: function () { GM_setValue(MISS_LOG_KEY, ''); }, anon: 'uh',
+              keep: function () { const log = missRead(MISS_LOG_KEY, {}); if (Array.isArray(log.rows) && log.rows.length > DATA_KEEP.misses) { log.rows = log.rows.slice(-DATA_KEEP.misses); GM_setValue(MISS_LOG_KEY, JSON.stringify(log)); } } },
             { id: 'rules', name: 'Built-in rules that keep missing', key: 'ruleHealth',
               tip: 'Site rules whose full-size guess keeps coming back “not found”. Off: nothing is counted or skipped.',
               count: function () { const n = brokenRules().length; return n ? n + ' missing' : ''; },
               text: brokenRulesText, clear: brokenRulesClear, anon: 'h' },
         ];
     }
+
+    // What the menu's export keeps of each log once the file is saved: enough to show what led up to a problem on the next page (user).
+    const DATA_KEEP = { activity: 40, requests: 30, predict: 150, misses: 10 };
 
     function dataStamp() {
         const d = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
@@ -20074,7 +20136,7 @@
     }
 
     // Every log in one file, a header over each; anon: names stripped as it is written (dataAnon), the stored logs untouched.
-    function dataExportAll(anon) {
+    function dataExportAll(anon, trim) {
         anon = anon === true;
         reloadSettings();
         if (predOn()) predSum('export');
@@ -20084,7 +20146,10 @@
             out.push('', '===== ' + l.name + ' (' + (c || 'empty') + (cfg[l.key] === false ? ', logging off' : '') + ') =====');
             if (c) out.push(anon ? dataAnon((l.show || l.text)(), l.anon || '', ctx) : (l.show || l.text)());
         });
-        saveTextFile('hover-zoom-data-' + (anon ? 'anon-' : '') + dataStamp() + '.txt', out.join('\n'), function () { toast('Collected data saved' + (anon ? ', anonymised' : ''), 3000); });
+        saveTextFile('hover-zoom-data-' + (anon ? 'anon-' : '') + dataStamp() + '.txt', out.join('\n'), function () {
+            if (trim) dataLogs().forEach(function (l) { if (l.keep) l.keep(); });
+            toast('Collected data saved' + (anon ? ', anonymised' : '') + (trim ? '; older records cleared, the latest kept' : ''), 3000);
+        });
     }
 
     function dataClearAll() {
@@ -22094,8 +22159,8 @@
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Hover Zoom settings', showPanel);
         GM_registerMenuCommand('Hover Zoom activity window', actOpen);
-        GM_registerMenuCommand('Export all collected data', function () { dataExportAll(false); });
-        GM_registerMenuCommand('Export all collected data, anonymised', function () { dataExportAll(true); });
+        GM_registerMenuCommand('Export collected data, then clear older records', function () { dataExportAll(false, true); });
+        GM_registerMenuCommand('Export collected data, anonymised, then clear older records', function () { dataExportAll(true, true); });
         refreshSiteMenu();
     }
 

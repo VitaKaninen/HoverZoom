@@ -195,8 +195,12 @@ once — two frames disagreeing about whether the site was listed.
 - **Menu commands are registered only when `window.top === window.self`.**
 - **The menu, in order** (`refreshSiteMenu`, then `Hover Zoom settings`): Enable/Disable for this site; ☑ Draw where the
   slideshow stops (`autoClose: false`); ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast; the panel's words since v0.426.0).
-  Fixed beside `Hover Zoom settings`: Hover Zoom activity window; Export all collected data (user v0.462.0, `dataExportAll`;
-  replaced v0.436.0's Export prediction log, which existed to get that log to Claude — export all does that too).
+  Fixed beside `Hover Zoom settings`: Hover Zoom activity window; Export collected data, then clear older records (and
+  its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`). Once the file is saved, each log's `keep` cuts it to
+  `DATA_KEEP` (activity 40 blocks, requests 30 reads, prediction 150 events with their page line, misses 10 rows; the
+  missing-rules list is state, never trimmed). Purpose: the next export holds only what is new plus what led up to it —
+  tokens, not privacy (the user: the panel's Clear buttons are for privacy). No `confirm()`: user's call, and a cancelled
+  save trims nothing. The panel's Export all does not trim.
 - **One label per setting, everywhere it appears** (v0.426.0): the panel, the right-click menu (`galMenuShow`) and
   the manager's menu use the same words, and the gallery's buttons' names (Endless mode, Show all galleries).
 - **Every destructive button asks first** (`confirm()`): Reset to defaults, widget colours reset, every Collected data

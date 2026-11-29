@@ -982,6 +982,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   its height and `.fly.pad` draws it `object-fit: contain` with bars at its sides. `galPlace` and a corner drag widen the
   same way — **never make a narrow picture taller to reach a minimum width** (the old `GAL_PIC_MIN_W / asp` height floor;
   the user keeps pictures small). In fullscreen `galFullRect` sets the width; `pad` only stops the crop there.
+  `galFullW` takes the larger of its canvas guess and each row's real text width at full size (a Range over the row,
+  v0.467.0: the guess measured the 12 px page row at 11 px and cut `G:` to `…`). **Never `scrollWidth`**: a `flex:1` row
+  is never narrower than itself, so the box could only grow (ran to the window's width).
+- **Pressed page button** (user v0.467.0: a slow ▶ looked like a missed click): ◀/▶ on the page row get `.busy` from the
+  press until `galPgBusyCheck` sees another gallery or page on screen (run by `galStripText`), `galNoMore`, `galHide`, or
+  `GAL_PG_BUSY_MS` (30 s). Presses while busy are ignored.
 - **Last** (`galLast`; user v0.430.0: finish this gallery without opening the next, which would mark it seen): the
   Endless box cycles Endless → Last → off (`galEndlessCycle`; menu: three radio dots). Last stops for good at the end
   of the gallery on screen — `galSeam` (note "End of this gallery: stopped (Last)", the self-playing slideshow too),
