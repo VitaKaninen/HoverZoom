@@ -1390,8 +1390,9 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     const cut = function (from, to) { const a = src.indexOf(from), b = src.indexOf(to, a); return src.slice(a, b); };
     const S = new Function('const GAL_GAP = 12, GAL_MIN_H = 120, GAL_FLY_FRAC = 0.2, POS_SNAP_EDGE = 16, POS_SNAP_CENTRE = 40, GAL_STRIP_H = 60, GAL_PIC_MIN_W = 196, GAL_PIC_MIN_H = 130, cfg = { galleryRows: 99 }, galCur = null;' + NL +
         cut('    function posPt(', '    // The window placed by a spec') +
-        cut('    function galRowLines(', '    // The strip\'s box') + cut('    function galSnapH(', '    function galFlyPut(') +
-        NL + 'return {galRowLines, galSnapH, galPagedRows, galLines, galEdgeOn, galEdgeAt, galPlace, galBoxSnap};')();
+        cut('    function galRowLines(', '    // The strip\'s box') + cut('    // The clicked picture\'s box on the rows', '    // The bars of a grid-placed') +
+        cut('    // Which row a box\'s top sits on', '    // The strip\'s width for its widest') +
+        NL + 'return {galRowLines, galGridBox, galGridRow, galPagedRows, galLines, galEdgeOn, galEdgeAt, galPlace, galBoxSnap};')();
     const r768 = S.galPagedRows(768), r900 = S.galPagedRows(900);
     eq('anchor: paged row lines come from the window height alone', r768, [12, 132, 150, 168, 288, 306, 324, 444, 462, 480, 600, 618, 636, 756]);
     eq('anchor: an edge on the margin is the margin, not the row line under it', S.galEdgeOn(756, S.galLines(768, r768)), { k: 'w', e: 'e', o: 12 });
@@ -1406,15 +1407,18 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     eq('anchor: a fixed box follows its edge line', S.galPlace({ ex: { l: { k: 'c' } }, y: { m: 's', o: 20 } }, 1, 0, 1000, 800, [], { w: 190, h: 60 }), { x: 500, y: 20, w: 190, h: 60 });
     eq('anchor: nothing on a line falls back to the remembered third and size', S.galPlace({ x: { m: 'e', o: -12 }, y: { m: 'e', o: -12 }, hf: 0.2 }, 1, 60, 1000, 800, []), { x: 792, y: 568, w: 196, h: 220 });     // 160 wide widens to GAL_PIC_MIN_W, same height
     eq('move snap: the right edge goes to the margin', S.galBoxSnap(1205, 300, 180, 100, 1400, 900, r900).x, 1208);
-    eq('resize snap: the strip counts in the box', S.galSnapH({ l: 1700, t: 800, w: 200, h: 260 }, 'tl', 110, [900], 1920, 1080, 60), 100);
     const L = [{ x: 0, y: 12, w: 160, h: 120 }, { x: 170, y: 12, w: 160, h: 120 }, { x: 0, y: 150, w: 160, h: 120 }, null];
     eq('snap: row lines are tops, bottoms and the gap middle', S.galRowLines(L), [12, 132, 141, 150, 270]);
-    const st = { l: 1700, t: 800, w: 200, h: 200 };     // bottom-right corner, dragging its top-left handle
-    eq('snap: the top edge lands on the nearest row line', S.galSnapH(st, 'tl', 155, [12, 132, 141, 150, 270, 852], 1920, 1080), 148);
-    eq('snap: the centre line counts', S.galSnapH(st, 'tl', 470, [12, 132, 141, 150, 270], 1920, 1080), 460);
-    eq('snap: only height lines count, never a width meeting a vertical line (the width follows the height)', S.galSnapH(st, 'tl', 930, [], 1920, 1080), 460);
-    eq('snap: a line past the size limits is never taken', S.galSnapH(st, 'tl', 980, [12], 1920, 1080), 460);
-    eq('snap: a padded box snaps by the picture\'s shape, not the padded width', S.galSnapH(st, 'tl', 690, [300], 600, 1080, 0, 0.5), 700);
+    const O = { W: 1400, h: 160, pitch: 172, n: 5, cap: 332, sh: 60, over: true, minW: 196 }, BR = { x: { m: 'e', o: -12 }, y: { m: 'e', o: -12 } };
+    eq('grid box: 2 rows by default, bottom-right, the strip inside', S.galGridBox(BR, 0.75, O), { x: 1184, y: 528, w: 204, h: 332, k: 2 });
+    eq('grid box: 1 row, the strip over the picture, never narrower than its controls', S.galGridBox(Object.assign({ k: 1 }, BR), 0.75, O), { x: 1192, y: 700, w: 196, h: 160, k: 1 });
+    eq('grid box: grown rows past two full-page rows drop it to 1 row', S.galGridBox(Object.assign({ k: 2 }, BR), 0.75, Object.assign({}, O, { h: 300, pitch: 312, n: 3 })).k, 1);
+    eq('grid box: grown rows under the cap keep 2', S.galGridBox(Object.assign({ k: 2 }, BR), 0.75, Object.assign({}, O, { h: 165, pitch: 167 })).k, 2);
+    eq('grid box: an old saved height near one row is 1 row', S.galGridBox(Object.assign({ h: 200 }, BR), 1, O).k, 1);
+    eq('grid box: a remembered row from the top', S.galGridBox({ k: 1, gy: { e: 's', i: 1 }, x: { m: 's', o: 12 } }, 1, O).y, 184);
+    eq('grid box: a one-row window holds 1 row', S.galGridBox({ k: 2, x: { m: 's', o: 12 } }, 1, Object.assign({}, O, { n: 1 })).k, 1);
+    eq('grid row: a box at the bottom counts from the bottom', S.galGridRow(528, 2, { n: 5, pitch: 172 }), { e: 'e', i: 0 });
+    eq('grid row: the second row counts from the top', S.galGridRow(190, 1, { n: 5, pitch: 172 }), { e: 's', i: 1 });
 }
 // ---- mark corners: clear of the page's badges, beside each other when one corner is left (nsfw.xxx card, measured).
 {

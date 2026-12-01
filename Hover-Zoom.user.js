@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.487.0
+// @version      0.488.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -5937,7 +5937,6 @@
     }
 
     function enterFull() {
-        if (galFly && !fullPrev && !galScreen) galKeepNow(null, galFly.asp);     // before lockScroll moves vpW
         if (galCur || galWant) galScreen = true;      // the gallery behind goes fullscreen too, and stays when the preview closes
         // Captured before anything moves: this is the only moment the pre-fullscreen state exists.
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
@@ -13389,6 +13388,7 @@
     const GAL_PIC_MIN_W = 160, GAL_PIC_MIN_H = 134;     // the clicked picture never smaller: its ⓘ ↗, ⤓ ✕ ⛶ and the readout / Endless / All column clear of each other (measured v0.423.0)
     const GAL_HD = 7;                   // a resize corner: the frame's 3 px border plus 2 px inside and out
     const GAL_STRIP_W = 190;            // their least width; wider under a wider picture
+    const GAL_STRIP_FONT_MIN = 8.5;     // px: the strip's text squeezes to this before the box widens for it
     const GAL_STRIP_GAP = 6;            // between the picture and the strip
     let galResizeAt = 0, galRefitTimer = 0;
     let galSt = null, galStripM = { m: 'in', side: 'b' };   // the strip, and where it is: in the picture's frame, docked to it, or out on its own
@@ -13428,7 +13428,7 @@
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
     let galFullBtn = null, galCloseBtn = null;      // the clicked picture's ⛶ and ✕
-    let galBoxKeep = null;                 // {u, W, H, asp}: the clicked picture's box outside fullscreen, reused while the window keeps that size
+    let galGridM = null;                   // the rows the clicked picture last sat on: {h, pitch, n}
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
     const GAL_DIAG_MS = 10000;          // an open that shows nothing this long after the press gets the diagnostics popup
@@ -14576,6 +14576,7 @@
             '.strip.own{border:3px solid var(--hzm);box-shadow:0 0 14px 2px var(--hzmg),0 8px 22px rgba(0,0,0,.6)}' +
             '.strip.edit:not(.in){outline:2px dashed #f9e2af;outline-offset:3px}' +
             '.fly .strip{position:relative;z-index:auto;flex:none;width:auto;border:0;border-radius:0;box-shadow:none}' +
+            '.fly.over .strip{position:absolute;left:0;right:0;bottom:0;background:rgba(17,17,27,.82)}.fly.overt .strip{top:0;bottom:auto}' +
             '.fly.edit.joined{outline:none}' +
             '.fly.edit.joined .pic,.fly.edit.joined .strip{outline:2px dashed #f9e2af;outline-offset:-3px}' +
             '.cell.go{cursor:pointer}' +
@@ -14676,10 +14677,12 @@
     }
 
     // Rows of one height spread over the viewport, split around the hole: the largest height that fits every shape,
-    // or, when that is under GAL_MIN_H, pages of GAL_MIN_H rows. {out: slots by index for `page`, pages: [[from, to]], page}.
+    // or, when that is under GAL_MIN_H, pages of GAL_MIN_H rows. {out: slots by index for `page`, pages: [[from, to]], page, bars, h, pitch, n}.
+    // hole: the bars, or a function (h, pitch, n) giving them for a row height (the clicked picture is a whole number of rows).
     function galRows(asp, hole, page, fill) {
-        const G = GAL_GAP, W = vpW(), H = vpH(), bars = [].concat(hole);
-        const free = function (y, h) {
+        const G = GAL_GAP, W = vpW(), H = vpH();
+        const barsAt = function (h, pitch, n) { return [].concat(typeof hole === 'function' ? hole(h, pitch, n) : hole); };
+        const free = function (y, h, bars) {
             let segs = [[G, W - G]];
             bars.forEach(function (b) {
                 if (b.y >= y + h - 0.5 || b.y + b.h <= y + 0.5) return;     // a bar touching a row (snapped to its edge) leaves it whole
@@ -14695,13 +14698,13 @@
         };
         const place = function (h, from, top) {
             top = top || G;
-            const n = Math.max(1, Math.floor((H - top) / (h + G)));
+            const n = Math.max(1, Math.floor((H - top) / (h + G) + 1e-6));
             const pitch = n > 1 ? (H - top - G - h) / (n - 1) : 0;
-            const out = [];
+            const bars = barsAt(h, pitch, n), out = [];
             let i = from || 0;
             for (let k = 0; k < n && i < asp.length; k++) {
                 const y = top + k * pitch;
-                free(y, h).forEach(function (s) {
+                free(y, h, bars).forEach(function (s) {
                     const row = [];
                     let used = 0;
                     while (i < asp.length) {
@@ -14719,7 +14722,7 @@
                     });
                 });
             }
-            return { out: out, all: i === asp.length, next: i };
+            return { out: out, all: i === asp.length, next: i, bars: bars, h: h, pitch: pitch, n: n };
         };
         const minH = Math.min(galPagedH(H).h, H - 2 * G);
         if (fill !== false && place(minH).all) {
@@ -14728,7 +14731,7 @@
                 const mid = (lo + hi) / 2, p = place(mid);
                 if (p.all) { best = p; lo = mid; } else hi = mid;
             }
-            return { out: best.out, pages: [[0, asp.length]], page: 0, fill: true };
+            return { out: best.out, pages: [[0, asp.length]], page: 0, fill: true, bars: best.bars, h: best.h, pitch: best.pitch, n: best.n };
         }
         const top = G, pages = [], ph = galPagedH(H).h;
         for (let s = 0; s < asp.length;) {
@@ -14736,8 +14739,8 @@
             pages.push([s, e]);
             s = e;
         }
-        const k = Math.min(Math.max(0, page | 0), pages.length - 1);
-        return { out: place(ph, pages[k][0], top).out, pages: pages, page: k };
+        const k = Math.min(Math.max(0, page | 0), pages.length - 1), p = place(ph, pages[k][0], top);
+        return { out: p.out, pages: pages, page: k, bars: p.bars, h: p.h, pitch: p.pitch, n: p.n };
     }
 
     // The last row's last run on page pg: the slots a picture still to come could respace. A Set of indexes.
@@ -14782,7 +14785,16 @@
     function galLayout(set, hole) {
         galLaidAt = performance.now();
         const whole = !!galLook || galWhole(set);
-        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole || galFedAll(set)), L = R.out;
+        const grid = !!galFly && !galLook && !galEdit;
+        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole || galFedAll(set)), L = R.out;
+        if (grid) {         // the clicked picture on whole rows of this layout, grown with them
+            const u = R.bars[0];
+            galGridM = { h: R.h, pitch: R.pitch, n: R.n };
+            const moved = !galHole || u.x !== galHole.x || u.y !== galHole.y || u.w !== galHole.w || u.h !== galHole.h || galFly.k !== u.k;
+            galFly.k = u.k;
+            hole = galHole = { x: u.x, y: u.y, w: u.w, h: u.h };
+            if (moved) galUnitPut(galHole);
+        }
         set.pages = R.pages;
         set.page = R.page;
         if (set.want != null && (R.page >= set.want || galWhole(set) || (set.want >= 1e9 && galFedAll(set)))) set.want = null;     // the last page: every picture known so far, not the read's end (user: back into a gallery stalled)
@@ -15025,6 +15037,8 @@
         s.el.classList.toggle('in', inside);
         s.el.classList.toggle('own', !!f && !inside);
         if (f) f.el.classList.toggle('joined', inside);
+        if (f) f.el.classList.toggle('over', inside && f.k === 1);
+        if (f) f.el.classList.toggle('overt', inside && f.k === 1 && m.side === 't');
         if (inside) {
             if (m.side === 't') { if (f.el.firstChild !== s.el) f.el.insertBefore(s.el, f.el.firstChild); }
             else if (f.pic0.nextSibling !== s.el) f.el.insertBefore(s.el, f.pic0.nextSibling);
@@ -15076,13 +15090,9 @@
 
     // The strip's height changes: an attached strip keeps the unit's height, so the picture narrows.
     function galStripReshape(change, set) {
-        const u0 = galAttH() ? galUnitRect() : null;
         change();
-        if (!u0) { galStripPlace(); return; }
-        const W = vpW(), ph = Math.max(48, u0.h - galStripH()), w = Math.min(W - 8, ph * galFly.asp);
-        const x = u0.x + u0.w / 2 > W / 2 ? u0.x + u0.w - w : u0.x;
-        galHole = { x: Math.max(0, Math.min(W - w, x)), y: u0.y, w: w, h: u0.h };
-        galUnitPut(galHole);
+        galStripPlace();
+        if (!galFly) return;
         setTimeout(function () { if (set && galCur === set && !galEdit) galPageWork(set, galLayout(set, galHole)); }, 0);
     }
 
@@ -15113,7 +15123,7 @@
 
     // The attached strip's height, which the picture's box includes.
     function galAttH() {
-        return galFly && (galStripM.m === 'in' || galStripM.m === 'dock') ? galStripH() : 0;
+        return galFly && (galStripM.m === 'dock' || (galStripM.m === 'in' && galFly.k !== 1)) ? galStripH() : 0;
     }
 
     function galFlyRect() {
@@ -15174,14 +15184,10 @@
     function galPadFit() {
         const f = galFly, sh = galAttH();
         if (!f || galEdit || !galSt || galSt.el.hidden) return;
-        const u = galUnitRect(), W = vpW(), pw = Math.round((u.h - sh) * (f.asp || 1));
-        const w = !sh ? u.w : Math.round(Math.min(W - 8, Math.max(pw, GAL_PIC_MIN_W, galFullW())));
+        const u = galUnitRect(), pw = Math.round((u.h - sh) * (f.asp || 1));
+        const w = Math.round(Math.min(vpW() - 2 * GAL_GAP, Math.max(pw, GAL_PIC_MIN_W, galStripM.m !== 'out' ? galStripLeastW() : 0)));
         f.el.classList.toggle('pad', w > pw + 2);
         if (Math.abs(w - u.w) <= 1) return;
-        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
-        galHole = { x: Math.round(Math.max(0, Math.min(W - w, x))), y: u.y, w: w, h: u.h };
-        galUnitPut(galHole);
-        galKeepNow(galHole, f.asp);
         setTimeout(function () { if (galCur && !galEdit) galPageWork(galCur, galLayout(galCur, galHole)); }, 0);
     }
 
@@ -15262,7 +15268,7 @@
         if (over(s.pgT) && s.pgPre && s.pgPre.parentNode) s.pgPre.remove();
         [s.pgT, s.picT].forEach(function (t) {
             let f = parseFloat(getComputedStyle(t).fontSize) || 12;
-            while (over(t) && f > 8) { f -= 0.5; t.style.fontSize = f + 'px'; }
+            while (over(t) && f > GAL_STRIP_FONT_MIN) { f -= 0.5; t.style.fontSize = f + 'px'; }
         });
     }
 
@@ -17064,7 +17070,7 @@
         galWant = null;
         galOn = false;
         galPeek = false;
-        galBoxKeep = null;
+        galGridM = null;
         const mine = galOwns(active) || !!(tour && tour.gal);       // a switch drops the old gallery's cells while its picture is still up
         if (mine) cancel();
         if (galCur) { galDrop(galCur, true); galCur = null; plVidsDrop(); galThumbKeep.clear(); }
@@ -18199,10 +18205,8 @@
         galStripOne = !galEndless();
         galStripDl = dlHere();
         const asp = hr.width && hr.height ? hr.width / hr.height : 1;
-        if (sw && !galBoxKept()) galKeepNow(null, galFly.asp);      // the box on screen is this window size's
         galStripM = pic ? galStripLoad(galAnchorRec(), galPagedRows(vpH())) : { m: 'in', side: 'b' };
-        galHole = (sw && galBoxKept(asp)) || galCornerRect(asp, pic && galStripM.m !== 'out' ? galStripH() : 0);
-        if (!sw) { galBoxKeep = null; galKeepNow(galHole, asp); }
+        galHole = galCornerRect(sw && galFly ? galFly.asp : asp);
         galWant = href;
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
         if (!sw) ahGalOpen();
@@ -18219,15 +18223,47 @@
         });
     }
 
-    // Where the clicked picture waits while its gallery is open, with sh px of attached strip: its remembered place, else bottom-right, a fifth of the window tall; its own shape (user).
-    // Once shown, its size stays the same in every window and fullscreen (user: one size in all modes); only its place follows the window.
-    function galCornerRect(asp, sh) {
-        const W = vpW(), H = vpH();
-        return galPlace(galAnchorRec(), asp || 1, sh, W, H, galAnchorRows(H), galBoxKeep ? galBoxSize(galBoxKeep.u, galBoxKeep.asp, asp, W, H) : null);
+    // Where the clicked picture waits while its gallery is open: its remembered rows on a full page's grid (galLayout moves it onto a grown gallery's rows).
+    function galCornerRect(asp) {
+        const H = vpH(), P = galPagedH(H), pitch = P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0;
+        return galGridBox(galAnchorRec(), asp || 1, galGridOpts(P.h, pitch, P.n));
+    }
+
+    // What the grid box needs to know besides the rows: the window, the 2-row cap (two full-page rows), the attached strip, the least width.
+    function galGridOpts(h, pitch, n) {
+        const W = vpW(), H = vpH(), P = galPagedH(H), p0 = P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0, m = galStripM.m;
+        return { W: W, h: h, pitch: pitch, n: n, cap: P.h + p0, sh: m === 'in' || m === 'dock' ? galStripH() : 0, over: m === 'in',
+            minW: Math.max(GAL_PIC_MIN_W, m !== 'out' ? galStripLeastW() : 0) };
+    }
+
+    // The clicked picture's box on the rows (h tall, pitch apart, n of them): rec.k rows tall (1 or 2; 2 drops to 1 past o.cap), on row rec.gy, the gap around it the cells'; the picture's own width, never under o.minW. Pure.
+    function galGridBox(rec, asp, o) {
+        const G = GAL_GAP, boxH = function (k) { return (k - 1) * o.pitch + o.h; };
+        let k = Math.round(+rec.k) || (+rec.h > 0 ? (+rec.h >= (boxH(1) + boxH(2)) / 2 ? 2 : 1) : 2);
+        k = Math.max(1, Math.min(2, k, o.n));
+        while (k > 1 && boxH(k) > o.cap + 0.5) k--;
+        const h = boxH(k), ph = Math.max(24, k === 1 && o.over ? h : h - o.sh);
+        const w = Math.min(o.W - 2 * G, Math.max(ph * asp, o.minW));
+        const gy = rec.gy || { e: rec.y && rec.y.m === 's' ? 's' : 'e', i: 0 };
+        const idx = Math.max(0, Math.min(o.n - k, gy.e === 's' ? gy.i : o.n - k - gy.i));
+        const ex = rec.ex || {}, l = galEdgeAt(ex.l, o.W), r = galEdgeAt(ex.r, o.W);
+        const x = l !== null ? l : r !== null ? r - w : posAxis(rec.x, w, o.W);
+        return { x: Math.round(Math.max(G, Math.min(o.W - G - w, x))), y: Math.round(G + idx * o.pitch), w: Math.round(w), h: Math.round(h), k: k };
+    }
+
+    // The bars of a grid-placed clicked picture for rows h tall: what galRows keeps clear of.
+    function galGridBars(h, pitch, n) {
+        return galBars(galGridBox(galAnchorRec(), galFly.asp || 1, galGridOpts(h, pitch, n)));
+    }
+
+    // Which row a box's top sits on, counted from the nearer end: {e, i}.
+    function galGridRow(y, k, M) {
+        const idx = Math.max(0, Math.min(M.n - k, M.pitch ? Math.round((y - GAL_GAP) / M.pitch) : 0));
+        return idx <= M.n - k - idx ? { e: 's', i: idx } : { e: 'e', i: M.n - k - idx };
     }
 
     // The strip's width for its widest line in this gallery: every "n/N" counted as "N/N", digits as 8 (no slack beside ◀ ▶: user).
-    function galFullW() {
+    function galFullW(least) {
         const s = galSt;
         if (!s || !galCur) return GAL_STRIP_W;
         const ahead = function (t) {
@@ -18238,17 +18274,20 @@
         [s.pgT, s.picT].forEach(function (t) {
             const fs = t.style.fontSize;
             t.style.fontSize = '';
-            const cs = getComputedStyle(t), size = parseFloat(cs.fontSize) || 12;
+            const cs = getComputedStyle(t), size = parseFloat(cs.fontSize) || 12, k = least ? Math.min(1, GAL_STRIP_FONT_MIN / size) : 1;
             const rg = document.createRange();
             rg.selectNodeContents(t);
-            need = Math.max(need, rg.getBoundingClientRect().width);     // the text's own width at full size (never scrollWidth: a flex row is never narrower than itself)
+            need = Math.max(need, rg.getBoundingClientRect().width * k);     // the text's own width at full size (never scrollWidth: a flex row is never narrower than itself)
             t.style.fontSize = fs;
             const pic = t === s.picT && s.picW, segs = t.querySelectorAll('.sg').length;
             cv.font = (segs ? '700' : cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'system-ui, sans-serif');
-            need = Math.max(need, cv.measureText(pic ? s.picW.replace(/\d/g, '8') : ahead(t.textContent)).width + segs * 14 + (pic ? 6 : 0));     // a segment's padding and border; the total's gap
+            need = Math.max(need, cv.measureText(pic ? s.picW.replace(/\d/g, '8') : ahead(t.textContent)).width * k + segs * 14 + (pic ? 6 : 0));     // a segment's padding and border; the total's gap
         });
         return Math.ceil(need + 2 * 20 + 2 * 4 + 8 + 6 + 2);      // ◀ ▶, their gaps, the strip's padding, the frame's border, rounding
     }
+
+    // The strip's width at the smallest text galStripSqueeze draws: an attached strip widens the box past the picture only beyond this (user: less padding).
+    function galStripLeastW() { return galFullW(true); }
 
     // The row lines a place is remembered against: a one-page gallery's own, else the paged grid's, which only the window's height decides.
     function galAnchorRows(H) {
@@ -18313,7 +18352,7 @@
         const f = galFly;
         if (!f) return;
         galMenuHide();
-        galEdit = { el: f.el, u: galUnitRect(), sm: Object.assign({}, galStripM) };
+        galEdit = { el: f.el, u: galUnitRect(), sm: Object.assign({}, galStripM), k: f.k };
         f.el.classList.add('edit');
         galFlyZ();
         galStripPlace();
@@ -18330,7 +18369,7 @@
         if (!keep || !galFly) {
             ed.el.classList.remove('asking');
             galStripM = ed.sm;
-            if (galFly) galUnitPut(ed.u); else galStripPlace();
+            if (galFly) { galFly.k = ed.k; galUnitPut(ed.u); } else galStripPlace();
             return;
         }
         galSave();
@@ -18339,38 +18378,12 @@
     // The clicked picture's place and its strip's remembered, and the gallery laid out around them.
     function galSave() {
         if (!galFly) return;
-        const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H);
-        galAnchorSave(Object.assign({ x: galAnchorAx(u.x, u.w, W), y: galAnchorAx(u.y, u.h, H),
-            hf: Math.round((u.h - (galAttH() ? GAL_STRIP_H : 0)) / H * 1000) / 1000, h: Math.round(u.h), strip: galStripRec(rows) }, galEdges(u, W, H, rows)));
+        const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H), k = galFly.k || 1;
+        const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
+        galAnchorSave({ x: galAnchorAx(u.x, u.w, W), ex: galEdges(u, W, H, rows).ex, k: k, gy: galGridRow(u.y, k, M), strip: galStripRec(rows) });
         galHole = u;
-        galKeepNow(u, galFly.asp);
         galStripPlace();
         if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
-    }
-
-    // Remember the clicked picture's box for this window size; its size is kept for every other one.
-    function galKeepNow(u, asp) {
-        galBoxKeep = { u: Object.assign({}, u || galUnitRect()), W: vpW(), H: vpH(), asp: asp || 1 };
-    }
-
-    // A kept box's size for a picture of shape asp in a W×H window: the same height, the width its shape gives (as wide as the strip's text, as galPadFit); null when smaller than its controls need.
-    function galBoxSize(u, kasp, asp, W, H) {
-        const sh = galAttH();
-        if (u.w < GAL_PIC_MIN_W - 1 || u.h - sh < GAL_PIC_MIN_H - 1) return null;
-        let w = u.w, h = Math.min(u.h, H);
-        if (asp && Math.abs(asp - kasp) > 0.02 * kasp) w = Math.max(GAL_UNIT_MIN_W, GAL_PIC_MIN_W, sh ? galFullW() : 0, (h - sh) * asp);
-        return { w: Math.round(Math.min(W - 8, w)), h: Math.round(h) };
-    }
-
-    // The remembered box if the window still has its size; a picture of another shape keeps its height and outer edge.
-    function galBoxKept(asp) {
-        const k = galBoxKeep, W = vpW();
-        if (!k || Math.abs(k.W - W) > 24 || Math.abs(k.H - vpH()) > 24) return null;     // a scrollbar's width either way
-        const u = k.u, z = galBoxSize(u, k.asp, asp, W, vpH());
-        if (!z) return null;     // smaller than its controls need: placed afresh
-        if (z.w === u.w) return Object.assign({}, u);
-        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - z.w : u.x;
-        return { x: Math.round(Math.max(0, Math.min(W - z.w, x))), y: u.y, w: z.w, h: u.h };
     }
 
     // The browser window resized: the clicked picture goes back to its remembered place for the new size (edges on a line follow it), and the gallery is laid out again on the page holding the same picture.
@@ -18383,40 +18396,22 @@
             galEditStop(false);
             galMenuHide();
             const set = galCur, H = vpH();
-            const fp = galFly ? galBoxKept(galFly.asp) : null;
-            if (galFly) dbg('gallery refit', { full: screenFull(), W: vpW(), H: H, kept: galBoxKeep ? galBoxKeep.W + 'x' + galBoxKeep.H + ' ' + galBoxKeep.u.w + 'x' + galBoxKeep.u.h : null, restored: !!fp });
+            if (galFly) dbg('gallery refit', { full: screenFull(), W: vpW(), H: H });
             if (galFly) {
                 const sl = galStripLoad(galAnchorRec(), galAnchorRows(H));
                 if (sl.m === 'out' && galStripM.m === 'out') galStripM.r = sl.r;
-                galHole = fp || galCornerRect(galFly.asp, galAttH());      // same window size: the same box (user: out of fullscreen, switches)
+                galHole = galCornerRect(galFly.asp);
+                galFly.k = galHole.k;
                 galUnitPut(galHole);
-            } else if (galHole) galHole = galCornerRect(galHole.w / galHole.h, 0);
+            } else if (galHole) galHole = galCornerRect(galHole.w / galHole.h);
             if (galVeilEl && galVeilEl.classList.contains('on')) galVeilEl.style.clipPath = galBlur.style.clipPath = galClip(galHole);
             if (!set) return;
             const p = set.pages && set.pages[set.page], keep = set.at >= 0 ? set.at : p ? p[0] : 0;
             let L = galLayout(set, galHole);
             const pg = galPageOf(set, keep);
             if (pg !== set.page) { set.page = pg; L = galLayout(set, galHole); }
-            if (galFly && !fp && set.pages.length === 1) {         // a one-page gallery's rows move with the picture: place it once more on the new ones
-                const u = galCornerRect(galFly.asp, galAttH());
-                if (u.x !== galHole.x || u.y !== galHole.y || u.w !== galHole.w || u.h !== galHole.h) { galHole = u; galUnitPut(u); L = galLayout(set, u); }
-            }
             galPageWork(set, L);
         });
-    }
-
-    // A corner drag's picture height, snapped: the moving top/bottom edge on a row's top or bottom, a gap's middle, the margin or the window's centre line; the nearest to the free height wins. st: the box with sh px of attached strip.
-    function galSnapH(st, corner, h0, lines, W, H, sh, asp) {
-        sh = sh || 0;
-        asp = asp || st.w / (st.h - sh);
-        const cands = [];     // height lines only: the width follows the height and the strip's text (user)
-        lines.concat([H / 2]).forEach(function (y) { cands.push((corner[0] === 'b' ? y - st.t : st.t + st.h - y) - sh); });
-        let best = h0, d = Infinity;
-        cands.forEach(function (h) {
-            if (!(h >= 48 && h <= H * 0.9 && h + sh <= H && h * asp <= W - 8)) return;
-            if (Math.abs(h - h0) < d) { d = Math.abs(h - h0); best = h; }
-        });
-        return best;
     }
 
     function galFlyPut(el, l, t, w, h) {
@@ -18471,8 +18466,9 @@
         const t0 = e.composedPath()[0], corner = t0 && t0.__hzCorner;
         let on = false;
         const u0 = galUnitRect(), sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
-        const ph0 = st.h - sh, asp = galFly.asp || st.w / ph0, minW = Math.max(GAL_PIC_MIN_W, sh ? galFullW() : 0), W = vpW(), H = vpH(), rows = galAnchorRows(H);
-        const ys = galLines(H, rows).map(function (x) { return x.v; });
+        const asp = galFly.asp || st.w / Math.max(1, st.h - sh), W = vpW(), H = vpH(), rows = galAnchorRows(H);
+        const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
+        const rowY = function (t, k) { return GAL_GAP + Math.max(0, Math.min(M.n - k, M.pitch ? Math.round((t - GAL_GAP) / M.pitch) : 0)) * M.pitch; };
         let dock = null;
         const move = function (ev) {
             if (!on) {
@@ -18484,18 +18480,13 @@
             const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
             let l = st.l, t = st.t, w = st.w, h = st.h;
             dock = null;
-            if (corner) {
-                const sx = corner[1] === 'r' ? 1 : -1, sy = corner[0] === 'b' ? 1 : -1;
-                const k = Math.max((st.w + sx * dx) / st.w, (ph0 + sy * dy) / ph0);
-                const lo = GAL_PIC_MIN_H;
-                let ph = Math.max(lo, Math.min(H * 0.9, ph0 * k));
-                if (!ev.ctrlKey) ph = Math.max(lo, galSnapH(st, corner, ph, ys, W, H, sh, asp));
-                w = ph * asp;
-                if (w > W - 8) { w = W - 8; ph = w / asp; }
-                w = Math.min(W - 8, Math.max(w, minW));     // narrower than its controls or the strip's text: bars at the sides
-                h = ph + sh;
+            if (corner) {     // 1 or 2 rows: past halfway to the other, it takes it (user)
+                const sy = corner[0] === 'b' ? 1 : -1, want = st.h + sy * dy, h1 = M.h, h2 = M.pitch + M.h;
+                galFly.k = M.n > 1 && want >= (h1 + h2) / 2 ? 2 : 1;
+                const b = galGridBox({ k: galFly.k, gy: { e: 's', i: 0 }, x: { m: 's', o: 0 } }, asp, galGridOpts(M.h, M.pitch, M.n));
+                w = b.w; h = b.h;
                 if (corner[1] === 'l') l = st.l + st.w - w;
-                if (corner[0] === 't') t = st.t + st.h - h;
+                t = rowY(corner[0] === 't' ? st.t + st.h - h : st.t, galFly.k);
             } else { l = st.l + dx; t = st.t + dy; }
             l = Math.max(0, Math.min(W - w, l));
             t = Math.max(0, Math.min(H - h, t));
@@ -18503,8 +18494,13 @@
                 const m = galStripM;
                 dock = m.m === 'out' && m.r ? galDockFor(m.r, { x: l, y: t, w: w, h: h }) : null;
                 if (dock) t = dock === 't' ? m.r.y + m.r.h : m.r.y - h;
-                else { const sn = galBoxSnap(l, t, w, h, W, H, rows); l = sn.x; t = sn.y; }
-            }
+                else {
+                    l = galBoxSnap(l, t, w, h, W, H, rows).x;
+                    if (l - GAL_GAP < M.h) l = GAL_GAP; else if (W - GAL_GAP - w - l < M.h) l = W - GAL_GAP - w;     // no gap too narrow for a cell beside it
+                    t = rowY(t, galFly.k || 1);
+                }
+            } else if (!corner) t = rowY(t, galFly.k || 1);
+            l = Math.max(GAL_GAP, Math.min(W - GAL_GAP - w, l));
             galUnitPut({ x: l, y: t, w: w, h: h });
         };
         const up = function () {
@@ -18756,7 +18752,7 @@
         void el.offsetWidth;
         el.classList.add('on');
         el.style.transform = 'none';
-        galFly = { el: el, img: img, pic: pic, href: href, asp: hr.width && hr.height ? hr.width / hr.height : 1, pic0: pw, hds: hds, src0: img.src };
+        galFly = { el: el, img: img, pic: pic, href: href, asp: hr.width && hr.height ? hr.width / hr.height : 1, pic0: pw, hds: hds, src0: img.src, k: galHole && galHole.k || 2 };
         setTimeout(galStoreTick, 0);     // after a closing preview's own removal
         galFlyZ();
         galStripBuild();
@@ -18836,15 +18832,10 @@
         dbg('gallery: the clicked picture is another shape than its card', { card: +f.asp.toFixed(3), picture: +asp.toFixed(3) });
         f.asp = asp;
         if (galEdit) return;
-        const u = galUnitRect(), W = vpW(), sh = galAttH();
-        const w = Math.round(Math.min(W - 8, Math.max((u.h - sh) * asp, GAL_PIC_MIN_W, sh ? galFullW() : 0)));
-        if (Math.abs(w - u.w) <= 1) return;
-        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
-        galHole = { x: Math.round(Math.max(0, Math.min(W - w, x))), y: u.y, w: w, h: u.h };
+        if (galCur) { galPageWork(galCur, galLayout(galCur, galHole)); return; }
+        galHole = galCornerRect(asp);
+        f.k = galHole.k;
         galUnitPut(galHole);
-        galKeepNow(galHole, asp);
-        galStripPlace();
-        if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
     }
 
     // A hovered door: its chip shows (with galleryChips off) and its pictures are read ahead.

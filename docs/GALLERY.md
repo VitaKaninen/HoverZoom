@@ -371,8 +371,8 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   sets the moment (`ahPageStep`: `fwd`/`back`) and the flip's `galPageWork` re-queues from the new page; a queue switch
   (`galBuild`, new href) sets `open` (M11). Turned off mid-gallery: the run cancelled, only `galh` from then on. Off
   = only `galh` (the plan's [Load all] lines skipped; until v0.437.0: from a preview through 2 pages on).
-  The clicked picture is never under `GAL_PIC_MIN_W`×`GAL_PIC_MIN_H` 160×134 (`galPlace`, drag `lo`, `galBoxKept`):
-  measured v0.423.0 at the floor (inner 173×128, the 3 px border eats 6): ⓘ ↗ 11–74 × 6–30, ⤓ ✕ from 103, the
+  The clicked picture is never under `GAL_PIC_MIN_W` 160 wide; since v0.488.0 the grid sets its height (one row may be
+  under `GAL_PIC_MIN_H` 134, user: shrink to one row, widen instead), so its controls can crowd at one row. Measured v0.423.0 at the floor (inner 173×128, the 3 px border eats 6): ⓘ ↗ 11–74 × 6–30, ⤓ ✕ from 103, the
   left column (readout 40 + Endless 20 + All 20, 4 px gaps) 34–122, ⛶ 135–162. Taller column = the height floor;
   Endless and All side by side would lower it ~24 px.
   A run stops at the **memory horizon** (`keepRoomFor(item)`, v0.420.0, user: "stay under the cap, drop things to
@@ -676,8 +676,8 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   (`galLines`): the window's edges, the gallery's margin (`GAL_GAP` in from each edge, so the gap to
   the window matches the cells'), the centre, and on y the row lines (`galAnchorRows`). A move snaps
   edges to any line within `POS_SNAP_EDGE` and the middle to the centre within `POS_SNAP_CENTRE`
-  (`galBoxSnap`). **A corner drag always snaps** (`galSnapH`, the strip's height counted): the moving
-  edge to the nearest line, x lines via the aspect. **Ctrl = free** (user v0.300.0; Alt was v0.299.0
+  (`galBoxSnap`) — since v0.488.0 y always lands on a row top and a corner drag picks 1 or 2 rows (see "sits on the
+  grid"). **Ctrl = free** (x only now) (user v0.300.0; Alt was v0.299.0
   and moved the whole browser window on the user's system). `galKeyDown` ignores Ctrl while editing,
   or a Ctrl tap mid-drag would close the gallery. Esc mid-drag restores the unit and the strip's
   place.
@@ -1006,9 +1006,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `GAL_TIP_P` blue and `G`/Gallery `GAL_TIP_G` green in both strip and tip (`showTip` takes [text, colour] parts).
   **A switch keeps the old numbers** (user v0.433.0): while `galChain.land` points elsewhere `galStripText` leaves the
   text and only runs `galPadFit`, and `galFlyOut` skips `galStripBlank` — blanking narrowed the box, then the rows
-  reshuffled when the numbers came back. `galBoxKept` also keeps the text's width.
+  reshuffled when the numbers came back.
 - **The box's least width** (`galPadFit`, run by every `galStripText`; user v0.431.0: keeps the picture small): outside
-  fullscreen, with the strip attached, the box is at least `galFullW()` (and `GAL_PIC_MIN_W`) wide; the picture keeps
+  fullscreen, with the strip attached, the box is at least `galStripLeastW()` (the text at 8.5 px, v0.488.0; was
+  `galFullW()`) and `GAL_PIC_MIN_W` wide; the picture keeps
   its height and `.fly.pad` draws it `object-fit: contain` with bars at its sides. `galPlace` and a corner drag widen the
   same way — **never make a narrow picture taller to reach a minimum width** (the old `GAL_PIC_MIN_W / asp` height floor;
   the user keeps pictures small). The same in fullscreen.
@@ -1056,31 +1057,21 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `galScreenOn`/`galScreenDone`, the END of `enterFull` and `restoreFull` (it reads `fullPrev`: synced earlier it drew
   the old state), and at build — never gate it on `isConnected` (an Endless switch builds the picture before it is
   attached: the icon stayed blank, v0.475.0). No `f` key (removed v0.474.0, user: never asked for it).
-- **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
-  growing to fill a paged screen, v0.301.0): paged rows were exactly `galleryRowMin` tall in any window — since
-  v0.486.0 they are `galleryRows` to a screen (see Pages), so they scale with the window height; a gallery that fits on one screen still grows (fill). The clicked
-  picture keeps `galBoxKeep`'s size everywhere (`galCornerRect` → `galBoxSize`, clamped to the window); only its place
-  follows the window's anchor. Drags and corner resizes work in fullscreen too and save as outside it.
-- **One box per window size** (`galBoxKeep` {u, W, H, asp}; `galKeepNow`, `galKept`; user v0.365.0): set at a user's open,
-  a drag/resize (`galSave`) and the top of `enterFull` (before `lockScroll` widens `vpW`); reused by every refit and
-  every queue switch (`galMiddle` with `land`) while the window is within 24 px of it. A picture of
-  another shape keeps the height and outer edge. Recomputing from the anchor gave another size each time: it snaps to
-  the current gallery's rows (a one-page gallery's own), so switches and leaving fullscreen changed it (pane: 213×214 →
-  209×211; user: about double on leaving fullscreen in LibreWolf). Never re-recorded by a refit: a refit mid-transition
-  (fullscreen exit, viewport not settled) would store a wrong box. A switch at a new window size records the box on
-  screen first. Debug line `gallery refit {full, W, H, kept, restored}`. The pane's viewport emulation stops sending
-  `resize` after a few changes: dispatch one by hand when testing this.
+- **The clicked picture sits on the grid** (user v0.488.0; replaces v0.365.0's per-window-size box, v0.474.0's one size in
+  every mode and v0.477.0's remembered px height — all three are gone, with `galBoxKeep`/`galBoxKept`/`galSnapH`):
+  `galGridBox` (pure, tested) = exactly 1 or 2 rows tall (`rec.k`) on the rows of the current layout, on row `rec.gy`
+  ({e, i}, from the nearer end), the gap `G` around it like a cell; width = the picture's at that height, never under
+  `GAL_PIC_MIN_W` or the strip at its smallest text (`galStripLeastW`, `GAL_STRIP_FONT_MIN` 8.5 px: user, too much
+  padding when the box was as wide as the full-size strip text). `galRows` takes the box as a function of row height
+  (`galGridBars`), so a fill gallery grows the picture with its rows; 2 rows drop to 1 past `cap` = two full-page rows
+  (user: a gallery of few pictures needs no gigantic picture; their 252 px example was put as two full-page rows so it
+  works at any window size). `galLayout` moves the box onto the rows it got (`galGridM` = those rows). One row: an `in`
+  strip lies over the picture's bottom (`.fly.over`; `galAttH` 0), the picture keeps the full row. Corner drag = 1 ↔ 2
+  rows past halfway; a move snaps to row tops, and to the side margin within one row height (no gap too narrow for a
+  cell). Saved: `k`, `gy`, `x`, `ex`, `strip` — no px size. Old records: `h` picks k, `y.m` picks the end.
 - **The box takes the full-size picture's shape** (v0.487.0, `galFlyReshape` from `galFlyUpgrade`'s load): `galFly.asp`
   starts as the page card's shape, and pmatehunter's home cards are landscape crops of some portrait sets, so the
   portrait original sat in a landscape box with ~50 % bars (user report). Keeps the height, refits the width.
-- **Remembered height, fitted width** (user v0.477.0): `galSave` stores the box's px height `h` in the anchor record;
-  `galPlace` uses it in any window (clamped to H) and sets the width from the picture's shape, never under
-  `GAL_PIC_MIN_W` or the strip's text (`galPadFit` corrects once the text exists). Edges on lines no longer set the
-  size when `h` is known: row lines differ per gallery and per window height, so the old "both y edges on lines" height
-  changed between galleries. When a kept size cannot span both lines, the edge on a window line wins, else the
-  anchored end (`m: 'e'`): placing from a top row line moved the box up in fullscreen. A corner resize snaps on
-  height lines only (`galSnapH`, the picture's own `asp`): the width is derived, so a width meeting a vertical line
-  never sets the height, and a padded box's width/height ratio is not the picture's.
 - **Wheel in a gallery or fullscreen**: flips; a click on the picture makes it zoom (`docs/TOUR.md`, `wheelFlips`).
 - **Page row end** (user v0.424.0): the total of P (when `!ch.on`: nothing further anywhere) and of G (last gallery
   queued) turn red (`galStripPg`, `.no`); without endless the total turns red on the last page once `galWhole`. ▶
