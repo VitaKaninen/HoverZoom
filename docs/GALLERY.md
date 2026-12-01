@@ -144,11 +144,11 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   cleared by `galMove`/`galScroll`) — the tick and disc then shift by one slot when it appears.
   Open door's chip = yellow ✕, `galChipsSync()` on every open/close. No first-uses text (user: "just
   show the icon"; GM `hoverZoomPeekHints` left unread).
-- **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row floor is `galMinH()` =
-  `cfg.galleryRowMin` (user v0.301.0, default 120, never under 48). If everything fits at the floor
-  the binary search grows the rows from there; else pages, whose rows also grow to fill the height
-  (`galPagedH`: as many rows as fit at the floor, then the spare height shared out; user: "any extra
-  room is taken up by expanding the images, they never go smaller"). Not shared out evenly: v0.422.0 counted each
+- **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row height is `galMinH()` =
+  `cfg.galleryRowMin` ("Gallery row height", default 120, never under 48). If everything fits at it
+  the binary search grows the rows from there; else pages at exactly that height, spread down the screen
+  (`galPagedH`; v0.474.0, user: thumbnails the same size windowed and fullscreen — before, paged rows grew to fill
+  the height, v0.301.0, so each window size drew another size). Not shared out evenly: v0.422.0 counted each
   picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
   looked worse). A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
@@ -985,7 +985,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   fullscreen, with the strip attached, the box is at least `galFullW()` (and `GAL_PIC_MIN_W`) wide; the picture keeps
   its height and `.fly.pad` draws it `object-fit: contain` with bars at its sides. `galPlace` and a corner drag widen the
   same way — **never make a narrow picture taller to reach a minimum width** (the old `GAL_PIC_MIN_W / asp` height floor;
-  the user keeps pictures small). In fullscreen `galFullRect` sets the width; `pad` only stops the crop there.
+  the user keeps pictures small). The same in fullscreen.
   `galFullW` takes the larger of its canvas guess and each row's real text width at full size (a Range over the row,
   v0.467.0: the guess measured the 12 px page row at 11 px and cut `G:` to `…`). **Never `scrollWidth`**: a `flex:1` row
   is never narrower than itself, so the box could only grow (ran to the window's width).
@@ -1019,16 +1019,22 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
 - **Gallery fullscreen** (`galScreen`, `G17`, user v0.470.0): fullscreen entered with a gallery open belongs to the
   gallery. `fullPrev`/`fullActive()` stay the *preview's* fullscreen; `screenFull()` (either) is what gallery layout,
   `vpW`/`vpH` and the widget fade read. Under `galScreen`, `leaveFull` only restores and closes the preview (no
-  `exitFullscreen`, scroll lock kept); `galScreenLeave` (Esc in `onPinKey`, ⛶ on the clicked picture, `galHide`) and
+  `exitFullscreen`, scroll lock kept); `galScreenLeave` (Esc in `onPinKey`, `galHide`) and
   `onFullChange` with no fullscreen element (the browser's own Esc) end it. Never key gallery layout off `fullActive()`:
   with no preview up it is false while the screen is still the gallery's.
-- **Fullscreen** (user, v0.360.0: the corner picture was blown up): `galCornerRect` → `galFullRect` — bottom-right
-  (`galAnchorDefault`, never the remembered place), as wide as `galFullW()` (the strip's widest line with every `n/N`
-  measured as `N/N+`, digits as 8, canvas `measureText`, + ◀ ▶, gaps, padding, border), the picture as tall as that
-  width gives, ≤ `GAL_FULL_FRAC` 0.45 of the screen (v0.360.0 had 0.1: portraits were cropped, user).
+- **⛶ on the clicked picture steps one level** (`galFullStart`, user v0.474.0: they press it to close the slideshow and
+  kept leaving fullscreen instead): windowed → `galScreenOn` + slideshow fullscreen; `galScreen && fullActive()` →
+  `leaveFull` (slideshow closes, gallery stays fullscreen); `galScreen` alone → `galScreenLeave`. `galFullSync` draws
+  corners out (windowed) or in (fullscreen) and sets the tip for the next press; run on mouseenter of the picture and the
+  button and from `galScreenOn`/`galScreenDone`/`enterFull`. No `f` key (removed v0.474.0, user: never asked for it).
+- **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
+  growing to fill a paged screen, v0.301.0): paged rows are exactly `galleryRowMin` tall in any window (`galPagedH`),
+  the spare height goes into the gaps between rows; a gallery that fits on one screen still grows (fill). The clicked
+  picture keeps `galBoxKeep`'s size everywhere (`galCornerRect` → `galBoxSize`, clamped to the window); only its place
+  follows the window's anchor. Drags and corner resizes work in fullscreen too and save as outside it.
 - **One box per window size** (`galBoxKeep` {u, W, H, asp}; `galKeepNow`, `galKept`; user v0.365.0): set at a user's open,
   a drag/resize (`galSave`) and the top of `enterFull` (before `lockScroll` widens `vpW`); reused by every refit and
-  every queue switch (`galMiddle` with `land`) while the window is within 24 px of it, outside fullscreen. A picture of
+  every queue switch (`galMiddle` with `land`) while the window is within 24 px of it. A picture of
   another shape keeps the height and outer edge. Recomputing from the anchor gave another size each time: it snaps to
   the current gallery's rows (a one-page gallery's own), so switches and leaving fullscreen changed it (pane: 213×214 →
   209×211; user: about double on leaving fullscreen in LibreWolf). Never re-recorded by a refit: a refit mid-transition
@@ -1049,9 +1055,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   up a press off it does the same (user v0.363.0; a press on an item still acts). `galInfoPress` is the first
   window-capture `mousedown` (bound at boot beside `midSaveClick`, so it runs before every other capture listener),
   and `galInfoAfter` eats that press's mouseup / click / auxclick / dblclick / contextmenu until the next press
-  (≤ 5 s; 1.5 s let a slow click through). `galStripText` refits when that width moves
-  (`galFullLast`); `enterFull`/`restoreFull` call `galRefit` (a maximise fallback fires no `resize`). No drags or
-  corner resizes while `fullActive()`, and a drag there is not a click (`held`), so nothing is saved to the anchor.
+  (≤ 5 s; 1.5 s let a slow click through). `enterFull`/`restoreFull` call `galRefit` (a maximise fallback fires no `resize`).
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) and `galStripFade` ran at a switch while the new picture
   still sat at its card, so in fullscreen both stayed hidden until the pointer moved.

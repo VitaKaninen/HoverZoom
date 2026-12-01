@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.473.0
+// @version      0.474.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -5866,6 +5866,7 @@
         if (!document.fullscreenElement && req && document.fullscreenEnabled) {
             try { const p = req.call(de); fullApi = true; if (p && p.catch) p.catch(function () { fullApi = false; }); } catch (e) { fullApi = false; }     // inside the press, or the browser refuses it
         }
+        galFullSync();
     }
     // The gallery gives the screen back, the preview's fullscreen with it.
     function galScreenLeave() {
@@ -5880,6 +5881,7 @@
         galScreen = false;
         if (!fullPrev) { fullApi = false; unlockScroll(); }
         if (galCur || galWant) galRefit();
+        galFullSync();
     }
 
     // Fullscreening the DOCUMENT leaves the page scrollable underneath, so its scrollbar is still
@@ -5922,7 +5924,7 @@
 
     function enterFull() {
         if (galFly && !fullPrev && !galScreen) galKeepNow(null, galFly.asp);     // before lockScroll moves vpW
-        if (galCur || galWant) galScreen = true;      // the gallery behind goes fullscreen too, and stays when the preview closes
+        if (galCur || galWant) { galScreen = true; galFullSync(); }      // the gallery behind goes fullscreen too, and stays when the preview closes
         // Captured before anything moves: this is the only moment the pre-fullscreen state exists.
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
         // is not the one that went in. See E57.
@@ -6818,7 +6820,6 @@
         switch (e.key) {
             case 'Escape': unplace(); break;
             case ' ': if (mediaEl === vidEl) togglePlay(); else handled = false; break;
-            case 'f': case 'F': toggleFull(); break;
             case 'm': case 'M': if (mediaEl === vidEl) toggleMute(); else handled = false; break;
             // ← → [ ] step; ↑ ↓ turn the page (screens, or a gallery's pages); the keyboard never pans.
             case 'ArrowLeft': case '[': tourNav(-1, e.repeat, true); break;
@@ -13407,8 +13408,7 @@
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
-    const GAL_FULL_FRAC = 0.45;         // in fullscreen, at most this of the screen tall (a portrait is not cropped below that); its width is the strip's text
-    let galFullLast = 0;                // the width galFullRect last gave
+    let galFullBtn = null;              // the clicked picture's ⛶
     let galBoxKeep = null;                 // {u, W, H, asp}: the clicked picture's box outside fullscreen, reused while the window keeps that size
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
@@ -14590,6 +14590,7 @@
             '.fly .tools span{display:flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
             '.fly .tools span:hover{background:#313244;color:#89b4fa}' +
+            '.fly .tools span .fsi{display:block;width:14px;height:14px}' +
             '.fly .tools span{pointer-events:auto}' +
             '.fly .tools span:not(.fd){opacity:.6;transition:opacity .15s ease}.fly:hover .tools span:not(.fd){opacity:1}' +     // ✕ ⛶ rest at 60 %, as the preview's ✕ (user)
             '.fly .tools .fd,.fly .endl>*,.fly .endl>.hzst{opacity:0;pointer-events:none;transition:opacity .15s ease}' +
@@ -14888,10 +14889,10 @@
         return Math.max(48, +cfg.galleryRowMin || GAL_MIN_H);
     }
 
-    // A paged gallery's rows in a window H tall: as many as fit at the minimum, grown to fill the height.
+    // A paged gallery's rows in a window H tall: the set row height in every window, as many as fit, spread down the height (user: one size in all modes).
     function galPagedH(H) {
         const G = GAL_GAP, m = Math.min(galMinH(), H - 2 * G), n = Math.max(1, Math.floor((H - G) / (m + G)));
-        return { n: n, h: Math.max(m, Math.floor((H - G) / n - G)) };
+        return { n: n, h: m };
     }
 
     // The row lines of a paged gallery in a window H tall: they depend on nothing else.
@@ -15135,7 +15136,6 @@
         s.pgN.classList.toggle('faint', ch ? !(byG ? ch.galOn : ch.on) : total < 2);
         s.picP.classList.toggle('faint', !n || (!!ch && !ch.picBack));
         s.picN.classList.toggle('faint', !n || (!!ch && !ch.picOn));
-        if (galFly && screenFull() && !galEdit && Math.abs(Math.min(vpW() * 0.4, galFullW()) - galFullLast) > 1) galRefit();     // the text needs another width
         galPadFit();
         galStripHidesPreview();     // the row may have come to a still pointer
     }
@@ -15145,7 +15145,7 @@
         const f = galFly, sh = galAttH();
         if (!f || galEdit || !galSt || galSt.el.hidden) return;
         const u = galUnitRect(), W = vpW(), pw = Math.round((u.h - sh) * (f.asp || 1));
-        const w = screenFull() || !sh ? u.w : Math.round(Math.min(W - 8, Math.max(pw, GAL_PIC_MIN_W, galFullW())));     // fullscreen: its own width (galFullRect), bars only
+        const w = !sh ? u.w : Math.round(Math.min(W - 8, Math.max(pw, GAL_PIC_MIN_W, galFullW())));
         f.el.classList.toggle('pad', w > pw + 2);
         if (Math.abs(w - u.w) <= 1) return;
         const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
@@ -16048,9 +16048,13 @@
         return p ? p[0] : 0;
     }
 
-    // ⛶ on the clicked picture: this gallery's slideshow fullscreen, from the picture in the preview, else this page's first.
+    // ⛶ on the clicked picture, one step at a time: windowed → slideshow fullscreen; a fullscreen slideshow → closed, the gallery stays fullscreen; the gallery fullscreen → windowed.
     function galFullStart() {
-        if (screenFull()) { if (galScreen) galScreenLeave(); else leaveFull(); return; }      // in fullscreen it leaves (user)
+        if (screenFull()) {
+            if (galScreen && fullActive()) leaveFull(); else if (galScreen) galScreenLeave(); else leaveFull();
+            galFullSync();
+            return;
+        }
         if (!galCur) return;
         galScreenOn();      // inside the press, or the browser refuses it
         galRefit();
@@ -16061,6 +16065,18 @@
         const at = galFullAt(galCur);
         dbg('gallery: ⛶ slideshow from picture ' + (at + 1), { of: galCur.pics.length });
         tourFromStart(1, true, at).then(full, full);
+        galFullSync();
+    }
+
+    // Its icon and tip for what a press does now: corners out to go fullscreen, corners in for one step back.
+    function galFullSync() {
+        const b = galFullBtn;
+        if (!b || !b.isConnected) return;
+        const full = screenFull(), p = b.__hzPath;
+        if (p) p.setAttribute('d', full ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
+        setTip(b, !full ? 'Fullscreen slideshow, from the picture in the preview (else the first on this page)'
+            : galScreen && fullActive() ? 'Close the slideshow; the gallery stays fullscreen'
+            : 'Leave fullscreen; the gallery stays open');
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -17364,7 +17380,18 @@
         const dl = tool('⤓', 'Download every picture of this gallery not saved yet, into the folder under Settings, Saving · works once the whole page has been read · click again to stop',
             function () { galDownloadAll(href); }, null, true);
         tool('✕', 'Close the gallery', function () { galHide('hole'); });
-        tool('⛶', 'Slideshow fullscreen, from the picture in the preview (else the first on this page) · in fullscreen: leave it', function () { galFullStart(); }, low);
+        const fb = galFullBtn = tool('', '', function () { galFullStart(); }, low);
+        const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'fsi');
+        fp.setAttribute('fill', 'none'); fp.setAttribute('stroke', 'currentColor'); fp.setAttribute('stroke-width', '2.4');
+        fp.setAttribute('stroke-linecap', 'round'); fp.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(fp);
+        fb.appendChild(svg);
+        fb.__hzPath = fp;
+        fb.addEventListener('mouseenter', galFullSync);
+        pw.addEventListener('mouseenter', galFullSync);
+        galFullSync();
         pw.appendChild(bar);
         pw.appendChild(low);
         galDlBtn = { href: href, btn: dl };
@@ -18139,16 +18166,10 @@
     }
 
     // Where the clicked picture waits while its gallery is open, with sh px of attached strip: its remembered place, else bottom-right, a fifth of the window tall; its own shape (user).
+    // Once shown, its size stays the same in every window and fullscreen (user: one size in all modes); only its place follows the window.
     function galCornerRect(asp, sh) {
-        if (screenFull()) return galFullRect(asp, sh);
-        return galPlace(galAnchorRec(), asp || 1, sh, vpW(), vpH(), galAnchorRows(vpH()));
-    }
-
-    // Fullscreen: bottom-right, as wide as the strip's text will need, the picture short (user: small, its size set by the text).
-    function galFullRect(asp, sh) {
-        const W = vpW(), H = vpH(), w = Math.min(W * 0.4, galFullW()), ph = Math.min(w / (asp || 1), H * GAL_FULL_FRAC);
-        galFullLast = w;
-        return galPlace(galAnchorDefault(), asp || 1, sh, W, H, galPagedRows(H), { w: w, h: Math.round(ph + sh) });
+        const W = vpW(), H = vpH();
+        return galPlace(galAnchorRec(), asp || 1, sh, W, H, galAnchorRows(H), galBoxKeep ? galBoxSize(galBoxKeep.u, galBoxKeep.asp, asp, W, H) : null);
     }
 
     // The strip's width for its widest line in this gallery: every "n/N" counted as "N/N", digits as 8 (no slack beside ◀ ▶: user).
@@ -18273,21 +18294,29 @@
         if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
     }
 
-    // Remember the clicked picture's box (outside fullscreen only) for this window size.
+    // Remember the clicked picture's box for this window size; its size is kept for every other one.
     function galKeepNow(u, asp) {
-        if (!screenFull()) galBoxKeep = { u: Object.assign({}, u || galUnitRect()), W: vpW(), H: vpH(), asp: asp || 1 };
+        galBoxKeep = { u: Object.assign({}, u || galUnitRect()), W: vpW(), H: vpH(), asp: asp || 1 };
+    }
+
+    // A kept box's size for a picture of shape asp in a W×H window: the same height, the width its shape gives (as wide as the strip's text, as galPadFit); null when smaller than its controls need.
+    function galBoxSize(u, kasp, asp, W, H) {
+        const sh = galAttH();
+        if (u.w < GAL_PIC_MIN_W - 1 || u.h - sh < GAL_PIC_MIN_H - 1) return null;
+        let w = u.w, h = Math.min(u.h, H);
+        if (asp && Math.abs(asp - kasp) > 0.02 * kasp) w = Math.max(GAL_UNIT_MIN_W, GAL_PIC_MIN_W, sh ? galFullW() : 0, (h - sh) * asp);
+        return { w: Math.round(Math.min(W - 8, w)), h: Math.round(h) };
     }
 
     // The remembered box if the window still has its size; a picture of another shape keeps its height and outer edge.
     function galBoxKept(asp) {
         const k = galBoxKeep, W = vpW();
-        if (!k || screenFull() || Math.abs(k.W - W) > 24 || Math.abs(k.H - vpH()) > 24) return null;     // a scrollbar's width either way
-        const u = k.u;
-        if (u.w < GAL_PIC_MIN_W - 1 || u.h - galAttH() < GAL_PIC_MIN_H - 1) return null;     // smaller than its controls need: placed afresh
-        if (!asp || Math.abs(asp - k.asp) <= 0.02 * k.asp) return Object.assign({}, u);
-        const w = Math.min(W - 8, Math.max(GAL_UNIT_MIN_W, GAL_PIC_MIN_W, galAttH() ? galFullW() : 0, (u.h - galAttH()) * asp));     // as wide as the strip's text, as galPadFit
-        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
-        return { x: Math.round(Math.max(0, Math.min(W - w, x))), y: u.y, w: Math.round(w), h: u.h };
+        if (!k || Math.abs(k.W - W) > 24 || Math.abs(k.H - vpH()) > 24) return null;     // a scrollbar's width either way
+        const u = k.u, z = galBoxSize(u, k.asp, asp, W, vpH());
+        if (!z) return null;     // smaller than its controls need: placed afresh
+        if (z.w === u.w) return Object.assign({}, u);
+        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - z.w : u.x;
+        return { x: Math.round(Math.max(0, Math.min(W - z.w, x))), y: u.y, w: z.w, h: u.h };
     }
 
     // The browser window resized: the clicked picture goes back to its remembered place for the new size (edges on a line follow it), and the gallery is laid out again on the page holding the same picture.
@@ -18386,7 +18415,7 @@
         if (e.button !== 0 || !galFly) return;
         if (galFly.el.classList.contains('asking')) galJoin(false);
         const t0 = e.composedPath()[0], corner = t0 && t0.__hzCorner;
-        let on = false, held = false;
+        let on = false;
         const u0 = galUnitRect(), sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
         const ph0 = st.h - sh, asp = galFly.asp || st.w / ph0, minW = Math.max(GAL_PIC_MIN_W, sh ? galFullW() : 0), W = vpW(), H = vpH(), rows = galAnchorRows(H);
         const ys = galLines(H, rows).map(function (x) { return x.v; }), xs = galLines(W).map(function (x) { return x.v; });
@@ -18394,7 +18423,6 @@
         const move = function (ev) {
             if (!on) {
                 if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
-                if (screenFull()) { held = true; return; }      // fullscreen: size and place are fixed, and a drag is not a click
                 on = true;
                 galEditStart();
             }
@@ -18428,7 +18456,7 @@
         const up = function () {
             window.removeEventListener('mousemove', move, true);
             window.removeEventListener('mouseup', up, true);
-            if (!on) { if (!corner && !held) galHide('hole'); return; }
+            if (!on) { if (!corner) galHide('hole'); return; }
             if (!galEdit) return;
             galEditStop(true);
             if (dock) galDock(dock);
@@ -18446,7 +18474,7 @@
         let on = false, dock = null;
         const move = function (ev) {
             if (!on) {
-                if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4 || screenFull()) return;
+                if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
                 on = true;
                 galEditStart();
                 galDetach();
@@ -22140,8 +22168,8 @@
             'A blue corner, bottom-right, on each gallery picture whose full size is loaded: a hover shows it at once.').el.addEventListener('change', galCellMarksSoon);
         check('galleryPreload', 'Read the galleries on screen ahead of a click',
             'One at a time, nearest the pointer first, so a gallery opens at once. Stops on this page if the site refuses a request.').el.addEventListener('change', galMarkSoon);
-        num('galleryRowMin', 'Smallest gallery row',
-            'In px. Rows grow to fill the window but never get shorter than this; a gallery that would need shorter rows is split into pages. (default: 120)', 48, 2000, 1)
+        num('galleryRowMin', 'Gallery row height',
+            'In px. The height of the thumbnails in a gallery, the same in a window and in fullscreen; a gallery that does not fit on one screen is split into pages. One that fits grows its rows to fill the screen. (default: 120)', 48, 2000, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
         const foot = document.createElement('div');
         foot.className = 'foot';

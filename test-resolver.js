@@ -1336,8 +1336,9 @@ const galPH = function (min) {
     eq('gallery: 683 pictures make pages', big.pages.length > 1, true);
     eq('  the pages cover every picture once', big.pages.reduce(function (n, p) { return n + p[1] - p[0]; }, 0), 683);
     const bh = big.out[big.pages[0][0]].h;
-    eq('  rows at least the floor, grown to fill the height', bh >= 120 && 8 * (bh + 12) + 12 <= 1080 && 8 * (bh + 13) + 12 > 1080, true);
-    eq('row minimum: 200 px gives fewer, taller rows', galPH(200)(1080), { n: 5, h: 201 });
+    eq('  rows at the set height, whatever the window (user: one size in all modes)', bh, 120);
+    eq('row height: 200 px gives fewer rows of 200', galPH(200)(1080), { n: 5, h: 200 });
+    eq('row height: the same in a shorter window', galPH(120)(932).h, galPH(120)(1080).h);
     eq('row minimum: under 48 is held at 48', galPH(10)(400).h >= 48, true);
     eq('  page 1 places only its own', big.out.filter(Boolean).length, big.pages[0][1] - big.pages[0][0]);
     const last = rows(four3(683), hole, 999), lp = big.pages[big.pages.length - 1];
@@ -1381,11 +1382,11 @@ const galPH = function (min) {
         cut('    function galRowLines(', '    // The strip\'s box') + cut('    function galSnapH(', '    function galFlyPut(') +
         NL + 'return {galRowLines, galSnapH, galPagedRows, galLines, galEdgeOn, galEdgeAt, galPlace, galBoxSnap};')();
     const r768 = S.galPagedRows(768), r900 = S.galPagedRows(900);
-    eq('anchor: paged row lines come from the window height alone', r768, [12, 151, 157, 163, 302, 309, 315, 454, 460, 466, 605, 611, 617, 756]);
+    eq('anchor: paged row lines come from the window height alone', r768, [12, 132, 150, 168, 288, 306, 324, 444, 462, 480, 600, 618, 636, 756]);
     eq('anchor: an edge on the margin is the margin, not the row line under it', S.galEdgeOn(756, S.galLines(768, r768)), { k: 'w', e: 'e', o: 12 });
-    const onRow = S.galEdgeOn(611, S.galLines(768, r768));
+    const onRow = S.galEdgeOn(618, S.galLines(768, r768));
     eq('anchor: an edge on a low row line counts from the bottom', onRow, { k: 'r', e: 'e', i: 2 });
-    eq('anchor: that line in a taller window', S.galEdgeAt(onRow, 900, r900), 746);
+    eq('anchor: that line in a taller window', S.galEdgeAt(onRow, 900, r900), 753);
     eq('anchor: a line past the rows is gone', S.galEdgeAt({ k: 'r', e: 's', i: 40 }, 900, r900), null);
     const rec = { ey: { t: onRow, b: { k: 'w', e: 'e', o: 12 } }, ex: { r: { k: 'w', e: 'e', o: 12 } } };
     eq('anchor: both y edges on lines set the height, the strip included; narrower than the controls floor it widens, never taller (bars at the sides)', S.galPlace(rec, 0.75, 60, 1400, 900, r900), { x: 1192, y: 710, w: 196, h: 190 });
