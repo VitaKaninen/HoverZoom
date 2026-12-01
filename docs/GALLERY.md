@@ -517,6 +517,12 @@ done ones off the page on screen go (`galClipTrim`). Fixture: `gallery-gif.html`
 
 ## L24: GIF thumbnails as their first frame (v0.449.0)
 
+**A cut thumbnail aborts its read** (v0.481.0): `galThumbCut` calls the record's `gif.stop()` → `rangeGet`'s `ctl.abort`
+(the GM request's `abort()`), no later round starts, and the cached promise is dropped so its page asks again. Before,
+only the `<img>` stopped: skipping ~5 pages of GIFs fast left dozens of GM reads running on the thumbnail host (a
+server ignoring Range sends the whole file), and the next gallery's thumbnails there failed after 42–50 s (export
+2026-12-01).
+
 A cell whose thumbnail path ends `.gif` (`isGifUrl`) gets `gifStill(thumb)`: ranged GM_xhr reads (`rangeGet`'s
 `from`, 64 KB, then on to 256 KB, 1 MB, 2 MB, never re-reading), `gifFrameEnd` finds where frame 1's image data ends,
 a trailer byte is appended and the cell shows that blob (`img.__hzStill`). More frames after it = `gifAnim` (▶). The

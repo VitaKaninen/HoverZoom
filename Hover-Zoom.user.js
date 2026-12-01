@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.480.0
+// @version      0.481.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2606,7 +2606,7 @@
     // One small ranged GET, with the status and headers kept. GM_xmlhttpRequest, not fetch: the
     // file is usually on a CDN that sends no CORS headers, and GM_xhr is not subject to the
     // page's CSP either.
-    function rangeGet(url, n, ms, from) {
+    function rangeGet(url, n, ms, from, ctl) {
         return new Promise(function (res) {
             if (typeof GM_xmlhttpRequest !== 'function') { res(null); return; }
             let done = false;
@@ -2614,7 +2614,7 @@
             // GM's own timeout does not cover a pending permission dialog. See E51.
             setTimeout(function () { fin({ status: 0, timedOut: true, headers: '' }); }, ms + 500);
             try {
-                GM_xmlhttpRequest({
+                const req = GM_xmlhttpRequest({
                     method: 'GET', url: url, responseType: 'arraybuffer', timeout: ms,
                     headers: { Range: 'bytes=' + (from || 0) + '-' + ((from || 0) + n - 1) },
                     // Only the head, whatever the server made of the Range header.
@@ -2631,6 +2631,7 @@
                     onerror: function () { fin({ status: 0, netError: true, headers: '' }); },
                     ontimeout: function () { fin({ status: 0, timedOut: true, headers: '' }); },
                 });
+                if (ctl) ctl.abort = function () { try { if (req && req.abort) req.abort(); } catch (x) { /* settled */ } fin(null); };
             } catch (e) { fin(null); }
         });
     }
@@ -16261,6 +16262,7 @@
             galThumbLive.delete(img);
             img.onload = img.onerror = null;
             img.removeAttribute('src');
+            if (r.gif && r.gif.stop) r.gif.stop();     // its first-frame read too, or it keeps the thumbnail host busy
             r.item.__cut = why;
             ahT('thumb', { tag: r.tag || 'shown', u: r.item.thumb, cut: why }, r.job);
             r.resolve(null);
@@ -16307,13 +16309,15 @@
             } else return -2;
         }
     }
-    // A GIF's first frame as a blob address, and whether more frames follow; null = use the file itself.
-    function gifStill(url) {
+    // A GIF's first frame as a blob address, and whether more frames follow; null = use the file itself. ctl.stop() aborts the read (a cut thumbnail).
+    function gifStill(url, ctl) {
         if (gifStills.has(url)) return gifStills.get(url);
         const pr = (async function () {
             let b = new Uint8Array(0);
             for (let n = GIF_STILL_STEP; n <= GIF_STILL_MAX; n *= 4) {
-                const r = await rangeGet(url, n - b.length, 8000, b.length);     // on from the last read's end
+                if (ctl && ctl.cut) return null;
+                const r = await rangeGet(url, n - b.length, 8000, b.length, ctl);     // on from the last read's end
+                if (ctl && ctl.cut) return null;
                 if (!r || !r.bytes || !(r.status === 206 || (r.status === 200 && !b.length))) return null;
                 const all = new Uint8Array(b.length + r.bytes.length);
                 all.set(b); all.set(r.bytes, b.length); b = all;
@@ -16328,6 +16332,7 @@
             return null;
         })().catch(function () { return null; });
         gifStills.set(url, pr);
+        if (ctl) ctl.stop = function () { ctl.cut = true; if (ctl.abort) ctl.abort(); if (gifStills.get(url) === pr) gifStills.delete(url); };     // asked again when its page shows
         return pr;
     }
     function isGifUrl(u) { try { return /\.gif$/i.test(new URL(u, location.href).pathname); } catch (e) { return false; } }
@@ -16349,7 +16354,8 @@
             img.decoding = 'async';
             if (noReferrerHere()) img.referrerPolicy = 'no-referrer';
             delete item.__cut;
-            galThumbLive.set(img, { item: item, tag: tag, job: job, resolve: resolve });
+            const gif = {};
+            galThumbLive.set(img, { item: item, tag: tag, job: job, resolve: resolve, gif: gif });
             img.onload = function () {
                 galThumbLive.delete(img);
                 img.onload = img.onerror = null;
@@ -16369,7 +16375,7 @@
                 galThumbLive.delete(img); img.onload = img.onerror = null; galThumbSettled(item.thumb); ahT('thumb', { tag: tag || 'shown', u: item.thumb, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: 0 }, job); resolve(null);
             };
             if (isGifUrl(item.thumb) && !blobRefused) {
-                gifStill(item.thumb).then(function (st) {
+                gifStill(item.thumb, gif).then(function (st) {
                     if (!galThumbLive.has(img)) return;     // cut meanwhile
                     if (st) { img.__hzStill = true; if (st.anim) { item.gifAnim = true; galCellMarksSoon(); } }
                     img.src = st ? st.url : item.thumb;
