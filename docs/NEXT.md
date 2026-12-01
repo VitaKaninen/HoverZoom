@@ -27,11 +27,23 @@ slugs, marks over the site's z 8 card overlay, button beside a top badge); a gal
 wrong problem (v0.484.0 reverted by v0.485.0); rows-per-page setting `galleryRows` 5 + floor 120 (v0.486.0); the box
 taking the full-size picture's shape (v0.487.0); and the grid redesign of the clicked picture (v0.488.0, GALLERY.md
 "sits on the grid"); v0.489.0 strip ◀ ▶ against its text, least width = the text as it is (box opened padded until a corner drag). Not checked in a browser: the fill path in a live gallery (Endless kept the Chrome test from
-filling), window resize and fullscreen with the grid. Last thing offered: if the 1-row picture's buttons overlap, move
-them into the side padding — not answered; the user is testing v0.488.0.
+filling), window resize and fullscreen with the grid.
+
+**Handoff (second session of 2026-12-01, v0.490.0–v0.495.0, all on pmatehunter.com, tested live in Chrome):** the
+user asked (1) why a gallery opened large then shrank to 2 pages → the frame read took the site's Playboy banner
+(→ `/go/playboy/`) as picture 13; v0.490.0 refuses a card shape linking to pages beside one linking to its files, and
+`galRows` crops a too-wide picture instead of an empty page; v0.491.0 renamed the kept-list keys; (2) a 15-picture
+gallery read 68 → the related slider outnumbered it and became `domSig`; v0.492.0 applies the rule to the commonest
+shape too (`fileSigs`); (3) leave browser tabs open → global CLAUDE.md line; (4) 1-row clicked picture: RAM readout,
+Endless and ⛶ sat under the strip → v0.493.0/v0.494.0 `--hzsh` lift; (5) video cards showed 46+/53 and lost the chip
+on hover, "can it preview the video?" → v0.495.0 video pages (`pageMainVideo`, `videoPageOf`, kind `'video'`, no chip,
+poster previews; the `.mp4` plays only under videoMode `'all'`). Kept-list keys are now `hzGalLists5` etc. — rename
+again whenever the picker changes. Not checked: the `.mp4` actually playing under 'all'; a top-placed strip
+(`.overt`). Last offered: make the video play under "Looping clips only" too (one line) — not answered.
 
 ## Waiting on the user (ask only if they bring it up)
 
+- Video pages under videoMode 'clips' preview the poster, not the `.mp4` (v0.495.0): offered to play it there too.
 
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
   2026-11-28, not answered.
