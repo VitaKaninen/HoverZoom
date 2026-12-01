@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.474.0
+// @version      0.475.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -13408,7 +13408,7 @@
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
-    let galFullBtn = null;              // the clicked picture's ⛶
+    let galFullBtn = null, galCloseBtn = null;      // the clicked picture's ⛶ and ✕
     let galBoxKeep = null;                 // {u, W, H, asp}: the clicked picture's box outside fullscreen, reused while the window keeps that size
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
@@ -16048,16 +16048,11 @@
         return p ? p[0] : 0;
     }
 
-    // ⛶ on the clicked picture, one step at a time: windowed → slideshow fullscreen; a fullscreen slideshow → closed, the gallery stays fullscreen; the gallery fullscreen → windowed.
+    // ⛶ on the clicked picture: windowed → the gallery and a slideshow fullscreen; then it toggles the slideshow, never leaving fullscreen (user).
     function galFullStart() {
-        if (screenFull()) {
-            if (galScreen && fullActive()) leaveFull(); else if (galScreen) galScreenLeave(); else leaveFull();
-            galFullSync();
-            return;
-        }
+        if (fullActive()) { leaveFull(); galFullSync(); return; }
         if (!galCur) return;
-        galScreenOn();      // inside the press, or the browser refuses it
-        galRefit();
+        if (!galScreen) { galScreenOn(); galRefit(); }      // inside the press, or the browser refuses it
         const full = function () {
             if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();     // no slideshow: the gallery alone stays fullscreen
         };
@@ -16068,15 +16063,21 @@
         galFullSync();
     }
 
-    // Its icon and tip for what a press does now: corners out to go fullscreen, corners in for one step back.
+    // ✕ on the clicked picture, one level back: a fullscreen slideshow closes, then fullscreen ends, then the gallery closes (user).
+    function galCloseStep() {
+        if (fullActive()) leaveFull(); else if (galScreen) galScreenLeave(); else { galHide('hole'); return; }
+        galFullSync();
+    }
+
+    // ⛶ and ✕ icon and tips for what a press does now: ⛶ corners in while a fullscreen slideshow is up, out otherwise.
     function galFullSync() {
-        const b = galFullBtn;
+        const b = galFullBtn, x = galCloseBtn, sl = fullActive();
+        if (x && x.isConnected) setTip(x, sl ? 'Close the slideshow; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
         if (!b || !b.isConnected) return;
-        const full = screenFull(), p = b.__hzPath;
-        if (p) p.setAttribute('d', full ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
-        setTip(b, !full ? 'Fullscreen slideshow, from the picture in the preview (else the first on this page)'
-            : galScreen && fullActive() ? 'Close the slideshow; the gallery stays fullscreen'
-            : 'Leave fullscreen; the gallery stays open');
+        const p = b.__hzPath;
+        if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
+        setTip(b, sl ? 'Close the slideshow; the gallery stays fullscreen'
+            : 'Fullscreen slideshow, from the picture in the preview (else the first on this page)' + (galScreen ? '' : '; the gallery goes fullscreen too'));
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -17379,7 +17380,8 @@
         };
         const dl = tool('⤓', 'Download every picture of this gallery not saved yet, into the folder under Settings, Saving · works once the whole page has been read · click again to stop',
             function () { galDownloadAll(href); }, null, true);
-        tool('✕', 'Close the gallery', function () { galHide('hole'); });
+        const xb = galCloseBtn = tool('✕', '', galCloseStep);
+        xb.addEventListener('mouseenter', galFullSync);
         const fb = galFullBtn = tool('', '', function () { galFullStart(); }, low);
         const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
         svg.setAttribute('viewBox', '0 0 24 24');

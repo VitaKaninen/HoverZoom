@@ -518,7 +518,8 @@ Turn Endless back on afterwards.
      Close the preview (✕). **Expect:** the gallery stays fullscreen. Press ↓ / ▶ on the page row: still fullscreen.
      Press Esc. **Expect:** fullscreen ends, the gallery stays open. Then ⛶ on the clicked picture (corners out): slideshow
      fullscreen, the icon's corners point in. Press it: **Expect** the slideshow closes, still fullscreen. Press it again:
-     **Expect** windowed, the gallery open. `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
+     **Expect** the slideshow again. Then ✕ on the clicked picture three times: **Expect** slideshow closed, then
+     windowed, then the gallery closed (v0.475.0). `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.
 9b.1b **Skip a switching gallery** (v0.470.0, `G18`). Endless on, on a gallery's last page, press ▶ and, before the next
      gallery shows (a gif/video one is slowest), ▶ again. **Expect:** the second press moves straight on to the gallery after

@@ -1022,11 +1022,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `exitFullscreen`, scroll lock kept); `galScreenLeave` (Esc in `onPinKey`, `galHide`) and
   `onFullChange` with no fullscreen element (the browser's own Esc) end it. Never key gallery layout off `fullActive()`:
   with no preview up it is false while the screen is still the gallery's.
-- **⛶ on the clicked picture steps one level** (`galFullStart`, user v0.474.0: they press it to close the slideshow and
-  kept leaving fullscreen instead): windowed → `galScreenOn` + slideshow fullscreen; `galScreen && fullActive()` →
-  `leaveFull` (slideshow closes, gallery stays fullscreen); `galScreen` alone → `galScreenLeave`. `galFullSync` draws
-  corners out (windowed) or in (fullscreen) and sets the tip for the next press; run on mouseenter of the picture and the
-  button and from `galScreenOn`/`galScreenDone`/`enterFull`. No `f` key (removed v0.474.0, user: never asked for it).
+- **⛶ and ✕ on the clicked picture** (user v0.475.0: ⛶ never leaves fullscreen; ✕ backs out one level): ⛶
+  (`galFullStart`) windowed → `galScreenOn` + slideshow fullscreen (two levels); then it toggles the slideshow —
+  `fullActive()` → `leaveFull`, else a slideshow from `galFullAt`. ✕ (`galCloseStep`): `fullActive()` → `leaveFull`;
+  `galScreen` → `galScreenLeave`; else `galHide('hole')`. `galFullSync` draws ⛶'s corners in while a fullscreen
+  slideshow is up, out otherwise, and sets both tips; run on mouseenter of the picture, ⛶ and ✕ and from
+  `galScreenOn`/`galScreenDone`/`enterFull`. No `f` key (removed v0.474.0, user: never asked for it).
 - **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
   growing to fill a paged screen, v0.301.0): paged rows are exactly `galleryRowMin` tall in any window (`galPagedH`),
   the spare height goes into the gaps between rows; a gallery that fits on one screen still grows (fill). The clicked
