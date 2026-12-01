@@ -15,8 +15,9 @@ Queues (each kind below names its own). They do not know about each other; all s
   (M13 not built) = the old order, `gal`+`galo` equal taking turns → `galn` → `count` → `main`. Reasons: GALLERY.md.
   **Stalled slots** (v0.479.0): a thumbnail (`ahImg`) not in after `AH_THUMB_STALL_MS` frees its `ahPics` slot and keeps
   loading. Export 2026-12-01: 6 `gal1` thumbnails of the next gallery hung 43 s on the site's side, held all 6 slots, and
-  every `origs` run in that window made 0 requests (hover originals, page originals, next galleries all stopped); the
-  line was ~8 % used. Originals keep their slot (a 10 MB file legitimately takes seconds; `probeImage` has its own deadline).
+  every `origs` run in that window made 0 requests (hover originals, page originals, next galleries all stopped).
+  The user's line is ~95 Mbps through a VPN (93 ms idle, 0.9–1.8 s under load), and browsing ran it near full, so a
+  thumbnail may be slow from the line rather than the site. Originals keep their slot (a 10 MB file legitimately takes seconds; `probeImage` has its own deadline).
 - **direct**: no queue, the browser's own connection limit only.
 
 | ID | What | When, now | Queue |
