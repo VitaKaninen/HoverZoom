@@ -26,7 +26,7 @@ reads stop on a cut); pmatehunter.com galleries not detected (v0.482.0 slug-site
 slugs, marks over the site's z 8 card overlay, button beside a top badge); a gallery row-height report that was the
 wrong problem (v0.484.0 reverted by v0.485.0); rows-per-page setting `galleryRows` 5 + floor 120 (v0.486.0); the box
 taking the full-size picture's shape (v0.487.0); and the grid redesign of the clicked picture (v0.488.0, GALLERY.md
-"sits on the grid"). Not checked in a browser: the fill path in a live gallery (Endless kept the Chrome test from
+"sits on the grid"); v0.489.0 strip ◀ ▶ against its text, least width = the text as it is (box opened padded until a corner drag). Not checked in a browser: the fill path in a live gallery (Endless kept the Chrome test from
 filling), window resize and fullscreen with the grid. Last thing offered: if the 1-row picture's buttons overlap, move
 them into the side padding — not answered; the user is testing v0.488.0.
 
