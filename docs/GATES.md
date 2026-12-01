@@ -356,6 +356,17 @@ things were true and each cost a version:
   `opSeen()` → `areaLearn`, id = the link. A covered refused hover that watches the full time with no player is a
   strike; 3 drop the area. The dormant-player refusal itself stays live (a fact of this page).
   `test-pages/own-player.html`: cards 1–3 teach, 4–5 refused, `#ctl` previews.
+- **Exception: a teaser clip** (v0.498.0, user: "if they are not showing the whole clip, that is enough reason to
+  bring it here"). Under `'all'` only. A refused card whose link wraps its own clip (`teaserCard`: a `<video>` with a
+  plain-file src within 4 ancestors; a `blob:` player such as YouTube's never qualifies) asks once per link
+  (`teaserCheck`, `teaserSeen`): read the linked page — off-site by GM_xhr (`anyPageText`), since window fetch is
+  refused by CORS — take its `pageMainVideo`, and compare lengths from metadata (`videoLength`, detached muted
+  element, never played). Full ≥ clip × `TEASER_LONGER` 1.3 (user's number; not 10×) → `teaserFor(el)` lets the
+  card past `playerSurfaceReason`/`videoLinkRefused`, `playerArrived` stops withdrawing it, `eligible()` maps a hover
+  on the now-covered card to its `<img>`, and the hover is replayed if the pointer is still there. `resolve()` probes
+  every `<source>` and previews the largest. The site's caption overlay over its in-place clip is not used as a
+  signal (it needs a post-hover watch; many good clips carry a title badge). pmatehunter `/sort/videos/`: 5 s clip
+  → xerotica 356 s, 1280×720.
 
 v0.104.0 shipped the opposite — holding the preview *over* the arrived player — and the user's
 first look said it: "since the video is playing behind it, the preview should not be showing at

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.497.0
+// @version      0.498.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2696,7 +2696,11 @@
         const site = function (h) { return h.split('.').slice(-2).join('.'); };     // cdn.pmatehunter.com is pmatehunter.com's
         if (!u || !isVideoUrl(u.href) || site(u.hostname) !== site(new URL(base).hostname)) return null;
         try { p = v.getAttribute('poster') ? new URL(v.getAttribute('poster'), base).href : null; } catch (e) { p = null; }
-        return { url: u.href, poster: p && looksLikeImage(p) ? p : null };
+        const urls = [u.href];
+        v.querySelectorAll('source[src]').forEach(function (x) {
+            try { const w = new URL(x.getAttribute('src'), base); if (isVideoUrl(w.href) && site(w.hostname) === site(u.hostname) && urls.indexOf(w.href) < 0) urls.push(w.href); } catch (e) { /* not a URL */ }
+        });
+        return { url: u.href, urls: urls, poster: p && looksLikeImage(p) ? p : null };
     }
 
     // This site's pictures lead to galleries: a learned door area here, or a door area read as galleries this visit.
@@ -2710,6 +2714,94 @@
     // A link already read as a video page whose video a preview would play: never skipped unread.
     function videoPagePlays(href) {
         return doorIsVideo(href) && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries());
+    }
+
+    // ---- teaser clips: a card's own short clip of a longer video on the page it links to
+    const TEASER_LONGER = 1.3;      // the linked video at least this many times the clip's length
+    const TEASER_KEEP = 300;
+    const teaserSeen = new Map();   // link href -> Promise while read, then {urls, clip, full} or null
+
+    // A video file's length in seconds, read from its metadata by a detached, muted element never played; NaN if unknown.
+    function videoLength(url) {
+        return new Promise(function (res) {
+            const v = document.createElement('video');
+            let done = false;
+            const fin = function (d) { if (done) return; done = true; try { v.removeAttribute('src'); v.load(); } catch (e) { /* gone */ } res(d); };
+            v.muted = true;
+            v.preload = 'metadata';
+            v.onloadedmetadata = function () { fin(v.duration); };
+            v.onerror = function () { fin(NaN); };
+            setTimeout(function () { fin(NaN); }, IMAGE_PROBE_MS);
+            v.src = url;
+        });
+    }
+
+    // A page's HTML from any site: this site's by fetch, another's by GM_xhr (fetch would be refused by CORS).
+    function anyPageText(href) {
+        let same = false;
+        try { same = new URL(href, location.href).origin === location.origin; } catch (e) { return Promise.resolve(null); }
+        if (same) return pageText(href).p.then(function (r) { return r.text ? { text: r.text, url: href } : null; });
+        return new Promise(function (res) {
+            if (typeof GM_xmlhttpRequest !== 'function') { res(null); return; }
+            let done = false;
+            const fin = function (v) { if (!done) { done = true; res(v); } };
+            setTimeout(function () { fin(null); }, IMAGE_PROBE_MS);
+            try {
+                GM_xmlhttpRequest({ method: 'GET', url: href, timeout: IMAGE_PROBE_MS,
+                    onload: function (r) {
+                        if (r.status < 200 || r.status >= 300 || !/text\/html|application\/xhtml/i.test(r.responseHeaders || '')) { fin(null); return; }
+                        fin({ text: r.responseText, url: r.finalUrl || href });
+                    },
+                    onerror: function () { fin(null); }, ontimeout: function () { fin(null); } });
+            } catch (e) { fin(null); }
+        });
+    }
+
+    // The card around el under videoMode 'all': its link and its own clip (a <video> playing a plain file), or null.
+    function teaserCard(el) {
+        const a = el && closestAcross(el, 'a[href]');
+        if (!a || !videoPreviewsOn() || cfg.videoMode !== 'all') return null;
+        let n = el.nodeType === 1 ? el : el.parentElement;
+        for (let up = 0; n && up < 4; up++, n = n.parentElement) {
+            if (up > 0 && n.querySelectorAll('img').length > 1) break;
+            const v = n.tagName === 'VIDEO' ? n : n.querySelector('video');
+            if (!v) continue;
+            const s = v.getAttribute('src') ? v : v.querySelector('source[src]');
+            let u = '';
+            try { u = s ? new URL(s.getAttribute('src'), location.href).href : ''; } catch (e) { u = ''; }
+            if (!u || !isVideoUrl(u)) return null;
+            return { href: a.href.split('#')[0], clip: u };
+        }
+        return null;
+    }
+
+    // The settled verdict for el's card: {urls, clip, full} when its link holds a longer cut of its clip; else null.
+    function teaserFor(el) {
+        const c = teaserCard(el);
+        const v = c && teaserSeen.get(c.href);
+        return v && !v.then ? v : null;
+    }
+
+    // Reads el's linked page once and settles whether its clip is a teaser; resolves to the verdict.
+    function teaserCheck(el) {
+        const c = teaserCard(el);
+        if (!c) return Promise.resolve(null);
+        if (teaserSeen.has(c.href)) return Promise.resolve(teaserSeen.get(c.href));
+        const p = (async function () {
+            const pg = await anyPageText(c.href);
+            if (!pg) return null;
+            const mv = pageMainVideo(new DOMParser().parseFromString(pg.text, 'text/html'), pg.url);
+            if (!mv || mv.urls.indexOf(c.clip) >= 0) return null;
+            const lens = await Promise.all([videoLength(c.clip), videoLength(mv.url)]);
+            const clip = lens[0], full = lens[1];
+            const ok = clip > 0 && full >= clip * TEASER_LONGER;
+            dbg('teaser check', { link: c.href, clip: clip, full: full, verdict: ok ? 'a teaser: the full video previews' : 'not a teaser' });
+            return ok ? { urls: mv.urls, clip: clip, full: full } : null;
+        })().catch(function () { return null; });
+        teaserSeen.set(c.href, p);
+        if (teaserSeen.size > TEASER_KEEP) teaserSeen.delete(teaserSeen.keys().next().value);
+        p.then(function (v) { if (teaserSeen.get(c.href) === p) teaserSeen.set(c.href, v); });
+        return p;
     }
 
     // A video page: a main video, and its pictures (els) lead to other pages, not to their own files.
@@ -3101,6 +3193,17 @@
             if (onHit) onHit(hit);
         }
 
+        const tz = el.ownerDocument === document ? teaserFor(el) : null;
+        if (tz) {
+            const dims = await Promise.all(tz.urls.map(function (u) { return probe(u, token.fresh, token); }));
+            let top = null;
+            dims.forEach(function (d, i) {
+                if (d && d.video && (!top || d.w * d.h > top.w * top.h))
+                    top = { url: tz.urls[i], w: d.w, h: d.h, video: true, duration: d.duration, display: d.display, trusted: true,
+                        from: 'the full video (' + Math.round(tz.full) + ' s) on the page this ' + Math.round(tz.clip) + ' s clip links to' };
+            });
+            if (top && !token.cancelled) { dbg('hit (the full video behind a teaser clip)', top); emit(top); return top; }
+        }
         // Learned per area: a linked page that never holds the original is skipped, bar a recheck. See E15.
         const ownLink = !skipLinkedPage(el) && el.ownerDocument === document ? linkTarget(el) : null;
         const lt = ownLink || (!skipLinkedPage(el) && el.ownerDocument === document && !closestAcross(el, 'a[href]') ? cardLink(el) : null);
@@ -8165,7 +8268,9 @@
         if (direct) return direct;
         if (typeof x !== 'number') return null;
         const under = coveredMedia(el, x, y);
-        return under ? eligibleDirect(under) : null;
+        if (under) return eligibleDirect(under);
+        const a = teaserFor(el) && closestAcross(el, 'a[href]');     // the site's clip now covers the card's picture
+        return a ? eligibleDirect(a.querySelector('img')) : null;
     }
 
     function eligibleDirect(el) {
@@ -8177,14 +8282,16 @@
         let why;
         if (el.tagName === 'VIDEO') {
             if (!videoPreviewsOn()) return 'a <video>, and video previews are off (videoMode: ' + cfg.videoMode + ')';
+            if (teaserFor(el)) return 'a card\'s teaser clip: its picture previews the full video';
             if (!gifLike(el)) return 'a <video> that is not a clip — ' + notGifBecause(el);
             if ((why = playerSurfaceReason(el))) return 'playerGate: ' + why;
             if ((why = videoLinkRefused(el))) return 'videoLinkGate: ' + why;
             return blocked(shownUrl(el)) ? 'its URL matches the block list' : null;
         }
         if (NEVER[el.tagName]) return 'a <' + el.tagName.toLowerCase() + '> is never previewed';
-        if ((why = playerSurfaceReason(el))) return 'playerGate: ' + why;
-        if ((why = videoLinkRefused(el))) return 'videoLinkGate: ' + why;
+        const tz = teaserFor(el);
+        if (!tz && (why = playerSurfaceReason(el))) return 'playerGate: ' + why;
+        if (!tz && (why = videoLinkRefused(el))) return 'videoLinkGate: ' + why;
         if ((why = doorReason(el))) return 'doorGate: ' + why;
         if (cfg.skipFurniture && (why = decorativeReason(el))) return 'decorativeGate (skipFurniture is on): ' + why;
         // Before the <img> branch, because these are the furniture rules that apply to one.
@@ -8515,6 +8622,16 @@
         const el = eligible(e.target, e.clientX, e.clientY);
         if (debugOn()) dbg('hover', hoverReport(e.target, el, e));
         if (!el && e.target.tagName === 'IMG' && /^videoLinkGate/.test(refusal(e.target) || '')) opWatch(e.target);
+        const tc = !el ? teaserCard(e.target) : null;
+        if (tc && active && teaserFor(active) && teaserCard(active).href === tc.href) return;     // the site's own clip and overlay over our card
+        if (tc && e.isTrusted && !teaserSeen.has(tc.href)) {
+            teaserCheck(e.target).then(function (v) {
+                if (!v || placed || active) return;
+                const at = document.elementFromPoint(pointer.x, pointer.y);
+                const ac = at && teaserCard(at);
+                if (ac && ac.href === tc.href) onOver({ target: at, clientX: pointer.x, clientY: pointer.y, isTrusted: false });
+            });
+        }
         if (!el) { const door = doorAt(e.target, e.clientX, e.clientY); if (door) doorHover(door, e.clientX, e.clientY); }
         if (!el) {
             if (!active || active.contains(e.target)) return;
@@ -8699,6 +8816,7 @@
     // A player now covers the picture we are previewing. Chromium's mouseover for a layout change
     // under a still pointer is best-effort, so this is asked by geometry, not waited for. See E61.
     function playerArrived(el) {
+        if (teaserFor(el)) return false;
         const over = overVideoSurface(el);
         if (!over) return false;
         withdrawn('over a laid-out <video> rectangle (' + over + ')');
