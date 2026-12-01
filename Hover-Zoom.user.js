@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.496.0
+// @version      0.497.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2707,6 +2707,11 @@
         return false;
     }
 
+    // A link already read as a video page whose video a preview would play: never skipped unread.
+    function videoPagePlays(href) {
+        return doorIsVideo(href) && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries());
+    }
+
     // A video page: a main video, and its pictures (els) lead to other pages, not to their own files.
     function videoPageOf(doc, base, els) {
         if (!pageMainVideo(doc, base)) return false;
@@ -2747,7 +2752,7 @@
             try { og = { url: new URL(vid, pageUrl.href).href }; } catch (e) { /* fall through */ }
         }
         const mv = !og && pageMainVideo(doc, pageUrl.href);
-        if (mv && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries())) og = { url: mv.url };     // a video page's one video
+        if (mv && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries())) og = { url: mv.url, mainVideo: true };     // a video page's one video
         if (!og) {
             const img = metaContent(doc, ['og:image:secure_url', 'og:image', 'twitter:image:src',
                 'twitter:image']);
@@ -3101,7 +3106,7 @@
         const lt = ownLink || (!skipLinkedPage(el) && el.ownerDocument === document && !closestAcross(el, 'a[href]') ? cardLink(el) : null);
         const lchain = lt ? domChain(el) : '', lpath = pagePath();
         let lfetched = false, lpage = null;
-        const lskip =lt && !token.recheck && areaRule('linkAreas', lchain, lpath) && Math.random() >= LINK_RECHECK;
+        const lskip = lt && !token.recheck && !videoPagePlays(lt.href) && areaRule('linkAreas', lchain, lpath) && Math.random() >= LINK_RECHECK;
         if (lskip) dbg('linked page skipped — pages linked from here have never held the original', { link: lt.href });
         const look = siteLookup(el, shown, null, !!lt);
         const linked = (look || (!lt || lskip ? Promise.resolve(null) : linkedMedia(lt))).then(async function (page) {
@@ -3116,7 +3121,7 @@
             // thumbnail is often a square crop of a portrait original. See v0.58.0 and v0.90.0.
             if (page.declared && page.declared.url !== shown && (!pair || page.declared.url === pair))
                 tries.push({ url: page.declared.url,
-                    named: !!page.same || !!(shown && sameStem(page.declared.url, shown)),
+                    named: !!page.same || !!page.declared.mainVideo || !!(shown && sameStem(page.declared.url, shown)),
                     from: 'the page the thumbnail links to (og: media)' });
             page.body.forEach(function (u) {
                 if (shown && u !== shown && sameStem(u, shown))

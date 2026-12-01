@@ -210,6 +210,10 @@ the search** — the candidate loop breaks the moment `trusted` is set. It does 
   under `'all'`, and under `'clips'` on a site whose pictures lead to galleries (`siteHasGalleries`: a `doorAreas`
   rule for the host, or an area read as galleries this visit) — user v0.496.0: there a poster in a preview window is
   useless, play the video. Elsewhere under `'clips'`, and always under `'none'`, its `poster` is declared instead.
+  A link already read as a video page (`doorIsVideo`) whose video would play (`videoPagePlays`) is never skipped by a
+  `linkAreas` rule (v0.497.0: pmatehunter's home had learned "links here never hold the original", so the page was
+  never read and the guessed `_masonry_800` still showed). Its video counts as `named` (passes `sameShape`: a 16:9
+  video behind a 3:2 card).
 - **When `og:` is the share card, the page's own markup is the answer · v0.56.0.** A site may point
   `og:image` at the *thumbnail* — the share card wants a small square, not the original. evilmilk.com
   does exactly this: `/pictures/X.htm` declares `og:image` = `/thumbs/X_s.jpg`, the 140×140 already on
