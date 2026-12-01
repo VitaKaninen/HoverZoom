@@ -57,6 +57,15 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
 - Built v0.464.0 from the gaps below: `at`, `ls`, `pat`, the halt once, request-log `origs` pace names its tags (`galp 12 galo 40`).
   Built v0.465.0: hover wait (`pv.ms`, `miss`). Not built: position on the page (the user's rule above), `q` before
   cuts (not confirmed wrong).
+## Findings, export 2026-12-01 (v0.470.0, 4 sites, Endless)
+
+- Same shape as 11-28: page steps 306, median 17 ms; Endless arrivals 161, median 850 ms, 77 % of all waiting.
+  Arrival with 0 thumbs ahead 118/161 (median 975 ms, 179 s total); with some ahead median 67 ms.
+- New cause, from the activity log: L17's job for the **next** gallery (`i === c.at + 1`) ends "stopped" 67–150 ms
+  after it starts, every time, and is never queued again; only "2 galleries ahead" loads. Suspected race (not yet
+  run): `galShow` → `galPageWork` → `ahGalAhead()` and `galShow`'s own `ahGalAhead()` start two walks in one tick;
+  walk 2 sees `g.warm.has(h)` still true (walk 1 deletes it only after its `Promise.all` settles) and skips it.
+
 - Log gaps hit in this analysis: `pv` has no wait ms; `i` is gallery-wide and page sizes
   vary, so position on the page cannot be derived (add `pi`); `q` at a press is read after its cuts (read it before);
   `open` sw:1 gives no L17 state for that gallery (none / list read / thumbs n); request-log `origs` rows carry no
