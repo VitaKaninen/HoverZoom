@@ -20,7 +20,20 @@ learning "in as many ways as possible" (place, page, row/column, shape), helpful
 reference card → all built v0.464.0 (PRELOAD.md L17a/L26, GALLERY.md "Hover patterns", SETTINGS.md export,
 LOADING-REFERENCE.md). Last offer: colour as a pattern key (costs a re-fetch per thumbnail) — not answered.
 
+**Handoff (session of 2026-12-01):** the user asked for, in order: slow page/gallery steps (stalled thumbnails hold
+slots → v0.479.0); empty gallery cells after skipping GIF pages (v0.480.0 cell falls back to the original, v0.481.0 GIF
+reads stop on a cut); pmatehunter.com galleries not detected (v0.482.0 slug-site related strip, v0.483.0 id-ending
+slugs, marks over the site's z 8 card overlay, button beside a top badge); a gallery row-height report that was the
+wrong problem (v0.484.0 reverted by v0.485.0); rows-per-page setting `galleryRows` 5 + floor 120 (v0.486.0); the box
+taking the full-size picture's shape (v0.487.0); and the grid redesign of the clicked picture (v0.488.0, GALLERY.md
+"sits on the grid"). Not checked in a browser: the fill path in a live gallery (Endless kept the Chrome test from
+filling), window resize and fullscreen with the grid. Last thing offered: if the 1-row picture's buttons overlap, move
+them into the side padding — not answered; the user is testing v0.488.0.
+
 ## Waiting on the user (ask only if they bring it up)
+
+- The clicked picture at 1 row is under the 134 px its controls were measured for (GALLERY.md, `GAL_PIC_MIN_H`): if
+  they crowd, move them into the side padding. Offered 2026-12-01.
 
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
   2026-11-28, not answered.
