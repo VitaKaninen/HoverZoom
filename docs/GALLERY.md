@@ -151,9 +151,8 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   Open door's chip = yellow ✕, `galChipsSync()` on every open/close. No first-uses text (user: "just
   show the icon"; GM `hoverZoomPeekHints` left unread).
 - **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row height is `galMinH()` =
-  `cfg.galleryRowMin` ("Gallery row height", default 120, never under 48). Rows are exactly that height, always
-  (v0.484.0, user: "set to 120px, but they are showing at 200px" — a gallery that fitted used to grow its rows to fill
-  the screen, kept by v0.474.0; now it is one page of set-height rows). Pages at that height, spread down the screen
+  `cfg.galleryRowMin` ("Gallery row height", default 120, never under 48). If everything fits at it
+  the binary search grows the rows from there; else pages at exactly that height, spread down the screen
   (`galPagedH`; v0.474.0, user: thumbnails the same size windowed and fullscreen — before, paged rows grew to fill
   the height, v0.301.0, so each window size drew another size). Not shared out evenly: v0.422.0 counted each
   picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
@@ -1058,7 +1057,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   attached: the icon stayed blank, v0.475.0). No `f` key (removed v0.474.0, user: never asked for it).
 - **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
   growing to fill a paged screen, v0.301.0): paged rows are exactly `galleryRowMin` tall in any window (`galPagedH`),
-  the spare height goes into the gaps between rows; a gallery that fits on one screen no longer grows either (v0.484.0). The clicked
+  the spare height goes into the gaps between rows; a gallery that fits on one screen still grows (fill). The clicked
   picture keeps `galBoxKeep`'s size everywhere (`galCornerRect` → `galBoxSize`, clamped to the window); only its place
   follows the window's anchor. Drags and corner resizes work in fullscreen too and save as outside it.
 - **One box per window size** (`galBoxKeep` {u, W, H, asp}; `galKeepNow`, `galKept`; user v0.365.0): set at a user's open,

@@ -1338,7 +1338,7 @@ const galPH = function (min) {
     const small = rows(four3(20), hole, 0);
     eq('gallery: 20 pictures fit on one page', small.pages.length, 1);
     eq('  every one placed', small.out.filter(Boolean).length, 20);
-    eq('  rows at the set height, never grown to fill (user v0.484.0)', small.out[0].h, 120);
+    eq('  rows taller than the floor', small.out[0].h >= 120, true);
     const big = rows(four3(683), hole, 0);
     eq('gallery: 683 pictures make pages', big.pages.length > 1, true);
     eq('  the pages cover every picture once', big.pages.reduce(function (n, p) { return n + p[1] - p[0]; }, 0), 683);
@@ -1354,6 +1354,8 @@ const galPH = function (min) {
     // Stable layout (v0.435.0): a later picture never moves a shown one.
     const open = new Function('vpW', 'vpH', 'GAL_GAP', 'galMinH', 'galPagedH', 'GAL_PG_TOP', src.slice(a, b) + NL + 'return galOpenRow;')
         (function () { return 1920; }, function () { return 1080; }, 12, function () { return 120; }, galPH(120), 30);
+    eq('gallery: fill off keeps 20 pictures at the paged row height', rows(four3(20), hole, 0, false).out[0].h, big.out[big.pages[0][0]].h);
+    eq('  fill on reports it', [!!small.fill, !!big.fill], [true, false]);
     const shapes = [1.5, 0.7, 1.3, 1, 0.8, 1.6, 1.2, 0.75, 1.4, 1, 1.1, 0.9, 1.3, 0.6, 1.5, 1.2, 0.8, 1, 1.4, 0.7];
     const p40 = rows(shapes.concat(shapes, shapes, shapes, shapes, shapes, shapes, shapes, shapes, shapes), hole, 0, false);
     let stable = true;
