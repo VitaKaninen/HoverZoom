@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.494.0
+// @version      0.495.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2686,6 +2686,32 @@
         return out;
     }
 
+    // A page's one main video: its only <video> playing a file from the page's own site (any subdomain); {url, poster} or null.
+    function pageMainVideo(doc, base) {
+        const vids = doc.querySelectorAll('video');
+        if (vids.length !== 1) return null;
+        const v = vids[0], s = v.getAttribute('src') ? v : v.querySelector('source[src]');
+        let u = null, p = null;
+        try { u = s && new URL(s.getAttribute('src'), base); } catch (e) { u = null; }
+        const site = function (h) { return h.split('.').slice(-2).join('.'); };     // cdn.pmatehunter.com is pmatehunter.com's
+        if (!u || !isVideoUrl(u.href) || site(u.hostname) !== site(new URL(base).hostname)) return null;
+        try { p = v.getAttribute('poster') ? new URL(v.getAttribute('poster'), base).href : null; } catch (e) { p = null; }
+        return { url: u.href, poster: p && looksLikeImage(p) ? p : null };
+    }
+
+    // A video page: a main video, and its pictures (els) lead to other pages, not to their own files.
+    function videoPageOf(doc, base, els) {
+        if (!pageMainVideo(doc, base)) return false;
+        let linked = 0, files = 0;
+        (els || []).forEach(function (el) {
+            const a = el.closest && el.closest('a[href]');
+            if (!a) return;
+            linked++;
+            try { if (looksLikeImage(new URL(a.getAttribute('href'), base).href)) files++; } catch (e) { /* not a link */ }
+        });
+        return files * 2 < linked || !linked;
+    }
+
     // What a fetched page says its media is: what it declares, and what its markup holds.
     // The og:image THIS page declares for itself. A linked page repeating it is showing the site's
     // share card, which says nothing about the picture. See E48.
@@ -2712,6 +2738,8 @@
         if (vid && videoPreviewsOn() && isVideoUrl(vid)) {
             try { og = { url: new URL(vid, pageUrl.href).href }; } catch (e) { /* fall through */ }
         }
+        const mv = !og && pageMainVideo(doc, pageUrl.href);
+        if (mv && videoPreviewsOn() && cfg.videoMode === 'all') og = { url: mv.url };     // a video page's one video: plays only under 'all', as a video link would
         if (!og) {
             const img = metaContent(doc, ['og:image:secure_url', 'og:image', 'twitter:image:src',
                 'twitter:image']);
@@ -2723,6 +2751,7 @@
                 } catch (e) { /* none */ }
             }
         }
+        if (!og && mv && mv.poster) og = { url: mv.poster };     // else its poster, the still the site made for it
         const grid = gridMedia(doc, pageUrl.href);
         const pathOf = function (u) { try { const x = new URL(u); return x.pathname + x.search; } catch (e) { return u; } };
         const gridPaths = new Set(Array.from(grid).map(pathOf));        // one file, any CDN host
@@ -7230,9 +7259,14 @@
         const e = (cfg.doorAreas || {})[pageHost()];
         if (!e || !e.rules || !e.rules.length || el.ownerDocument !== document) return null;
         const lt = doorLink(el);
-        if (!lt) return null;
+        if (!lt || doorIsVideo(lt.href)) return null;
         const r = vdRuleFor(e, doorChainOf(domChain(el), lt.href), pagePath());
         return r ? 'it leads to a page of other pictures, as thumbnails like it here have (' + r.dom + ' on ' + r.path + ')' : null;
+    }
+
+    // A link read as a video page: never a door, whatever its area says.
+    function doorIsVideo(href) {
+        try { const h = String(href).split('#')[0]; return galDoorKinds.get(h) === 'video' || galKindsKept()[h] === 'video'; } catch (e) { return false; }     // boot: declared below
     }
 
     // A hover's door verdict into doorAreas; a rule appearing or going recounts the widget.
@@ -13334,10 +13368,10 @@
     const GAL_FADE_MS = 200;
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
-    const GAL_KEPT_KEY = 'hzGalLists4';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
+    const GAL_KEPT_KEY = 'hzGalLists5';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
     const GAL_KEPT_MS = Infinity;
-    const GAL_KINDS_KEY = 'hzDoorKinds4';  // sessionStorage: {href: 'gallery'}, a link read once as a gallery is not read again in this tab
-    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2', 'hzGalLists3', 'hzDoorKinds3', 'hzGalCounts3'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
+    const GAL_KINDS_KEY = 'hzDoorKinds5';  // sessionStorage: {href: 'gallery' | 'video'}, a link read once as either is not read again in this tab
+    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2', 'hzGalLists3', 'hzDoorKinds3', 'hzGalCounts3', 'hzGalLists4', 'hzDoorKinds4', 'hzGalCounts4'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
     const GAL_TRIES = 4;                // bigger sizes tried per thumbnail
     const GAL_LAZY = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-echo', 'data-defer-src', 'data-url'];
     const GAL_MAX = Infinity;           // every picture the page has
@@ -13484,7 +13518,19 @@
 
     // The gallery: the largest group of pictures on the page that share one ancestor chain.
     function galPick(doc, href) {
-        return galGroup(doc, href).slice(0, GAL_MAX).map(function (x) { return galItem(x.el, x.thumb, href); });
+        const g = galGroup(doc, href);
+        if (videoPageOf(doc, href, g.map(function (x) { return x.el; }))) { galVideoPage(href); return []; }
+        return g.slice(0, GAL_MAX).map(function (x) { return galItem(x.el, x.thumb, href); });
+    }
+
+    // A link found to be a video page: not a gallery, kept for the tab, and its cards stop being doors.
+    function galVideoPage(href) {
+        if (galDoorKinds.get(href) === 'video') return;
+        galDoorKinds.set(href, 'video');
+        galKindKeep(href, 'video');
+        dbg('door leads to: a video page', { href: href });
+        galMarkSoon();
+        setTimeout(twRecount, 0);
     }
 
     // The fetched page's biggest group of like-placed pictures, as [{el, thumb}].
@@ -13586,7 +13632,7 @@
         const p = galKindRead(href).then(async function (k) {
             said(href, k);
             if (k) galDoorKinds.set(href, k);
-            if (k === 'results') {          // one gallery with odd file names must not decide the area: a second door has to agree
+            if (k === 'results' || k === 'video') {          // one gallery with odd file names (or one video page) must not decide the area: a second door has to agree
                 const other = galKindOther(key, href);
                 if (other) actTotal(aj, 2);
                 const k2 = other ? await galKindRead(other) : null;
@@ -13594,6 +13640,7 @@
                 dbg('door kind: second opinion', { first: href, other: other, kind: k2 });
                 if (k2 && k2 !== 'results') k = k2;
             }
+            if (k === 'video') k = null;        // a video page says nothing about its area's other links
             actEnd(aj, k ? 'done' : 'failed', k === 'gallery' ? 'yes: ' + many + ' galleries get a gallery button' : k === 'results' ? 'no: ' + many + ' links lead to more results, not galleries' : 'could not tell; a hover asks again');
             galKindDone.set(key, k);
             setTimeout(twRecount, 0);       // a settled area may make this a page of galleries
@@ -13625,6 +13672,7 @@
         const doc = live || await fetchDoc(href);
         if (!doc) return null;
         const pics = galGroup(doc, href), pages = [];
+        if (videoPageOf(doc, href, pics.map(function (x) { return x.el; }))) { galVideoPage(href); return 'video'; }
         const k = { pics: pics.length, linked: 0, images: 0, checked: 0, leaves: 0 };
         const went = new Set();
         pics.forEach(function (x) {
@@ -14360,6 +14408,7 @@
             sent = true;
             clearTimeout(quietT); clearTimeout(capT);
             if (obs) obs.disconnect();
+            if (videoPageOf(document, location.href, all.map(function (x) { return x.el; }))) { post([], true, 'a video page: its pictures lead to other pages'); return; }
             mine(all).then(function (items) {
                 const end = !grow || foreign >= GAL_FOREIGN_END;
                 post(items, end);
@@ -16834,7 +16883,7 @@
         if (set.pages[set.page].join('-') !== before || set.pv) galPageWork(set, L);     // new cells may be on the pages whose originals load
     }
 
-    const GAL_COUNTS_KEY = 'hzGalCounts4';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
+    const GAL_COUNTS_KEY = 'hzGalCounts5';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
     const GAL_COUNTS_MAX = 3000;
     let galCountsMemo = null;
     function galCountsAll() {

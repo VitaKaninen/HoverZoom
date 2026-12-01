@@ -204,6 +204,11 @@ the search** — the candidate loop breaks the moment `trusted` is set. It does 
 - **`og:video` before `og:image`**, because on a post that has both, the video IS the post and the
   image is its poster frame. `isVideoUrl()` gates it: `og:video` is frequently a player *page* (an
   embed URL), which would never load.
+- **A page's one main video counts as declared** (`pageMainVideo`, v0.495.0, pmatehunter `-video/` pages: no `og:`
+  at all, one `<video>` with a `source` on `cdn.` of the same site, the rest of the page a related-galleries slider).
+  Only its one `<video>` whose file is on the page's own site (last two host labels; an ad's is elsewhere). It plays
+  only under `videoMode` `'all'`, as a video link would (`'clips'` cannot tell a clip from a full video before
+  loading it); otherwise its `poster` is declared instead.
 - **When `og:` is the share card, the page's own markup is the answer · v0.56.0.** A site may point
   `og:image` at the *thumbnail* — the share card wants a small square, not the original. evilmilk.com
   does exactly this: `/pictures/X.htm` declares `og:image` = `/thumbs/X_s.jpg`, the 140×140 already on
