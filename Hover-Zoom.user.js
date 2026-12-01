@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.499.0
+// @version      0.500.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2799,6 +2799,41 @@
         return !!a && holds(a.getBoundingClientRect(), x, y);
     }
 
+    // A note beside the pointer while a teaser card is checked: 'checking' until the verdict, 'found' until the preview opens.
+    let tzNoteEl = null, tzNoteHref = '', tzNoteTimer = 0;
+    function tzNote(href, kind) {
+        buildViewer();
+        if (!tzNoteEl) { tzNoteEl = document.createElement('div'); tzNoteEl.className = 'tznote'; tzNoteEl.setAttribute('translate', 'no'); root.appendChild(tzNoteEl); }
+        tzNoteHref = href;
+        tzNoteEl.textContent = kind === 'found' ? 'Full video found — loading it' : 'Hold here — checking for the full video';
+        tzNoteEl.classList.toggle('found', kind === 'found');
+        tzNoteEl.classList.add('on');
+        tzNoteMove(pointer.x, pointer.y);
+        document.addEventListener('mousemove', tzNoteFollow, true);
+        clearInterval(tzNoteTimer);
+        const until = Date.now() + 10000;
+        tzNoteTimer = setInterval(function () {      // gone once the preview shows, or after 10 s
+            if (Date.now() > until || (kind === 'found' && box && box.classList.contains('on'))) tzNoteHide();
+        }, 150);
+    }
+    function tzNoteMove(x, y) {
+        if (!tzNoteEl) return;
+        const m = viewportBox(), w = tzNoteEl.offsetWidth, h = tzNoteEl.offsetHeight;
+        tzNoteEl.style.left = Math.round(x + 18 + w > m.w ? x - 12 - w : x + 18) + 'px';
+        tzNoteEl.style.top = Math.round(y + 20 + h > m.h ? y - 12 - h : y + 20) + 'px';
+    }
+    function tzNoteFollow(e) {
+        const t = teaserAt(e.clientX, e.clientY), c = t && teaserCard(t);
+        if (!c || c.href !== tzNoteHref) { tzNoteHide(); return; }
+        tzNoteMove(e.clientX, e.clientY);
+    }
+    function tzNoteHide() {
+        clearInterval(tzNoteTimer);
+        document.removeEventListener('mousemove', tzNoteFollow, true);
+        if (tzNoteEl) tzNoteEl.classList.remove('on');
+        tzNoteHref = '';
+    }
+
     // The settled verdict for el's card: {urls, clip, full} when its link holds a longer cut of its clip; else null.
     function teaserFor(el) {
         const c = teaserCard(el);
@@ -3739,6 +3774,9 @@
             '.bigchip{position:fixed;z-index:3;display:none;width:28px;height:28px;box-sizing:border-box;align-items:center;justify-content:center;' +
                 'border-radius:8px;background:#1e1e2e;border:1px solid #45475a;cursor:pointer;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.6)}',
             '.bigchip.on{display:flex}.bigchip:hover{background:#313244}.bigchip svg{width:16px;height:16px;fill:#89b4fa}',
+            '.tznote{position:fixed;z-index:3;display:none;pointer-events:none;white-space:nowrap;padding:3px 8px;border-radius:6px;' +
+                'background:#1e1e2e;border:1px solid #45475a;color:#cdd6f4;font:12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.6)}',
+            '.tznote.on{display:block}.tznote.found{color:#a6e3a1}',
             '.spin{position:fixed;width:' + SPIN_SIZE + 'px;height:' + SPIN_SIZE + 'px;',
             'display:none;pointer-events:none;',
             'filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}',
@@ -8652,12 +8690,16 @@
         if (!el && e.target.tagName === 'IMG' && /^videoLinkGate/.test(refusal(e.target) || '')) opWatch(e.target);
         if (!el && teaserHeld(e.clientX, e.clientY)) return;     // the site's own clip and overlay over our card
         const tEl = !el ? teaserAt(e.clientX, e.clientY) : null, tc = tEl && teaserCard(tEl);
-        if (tc && e.isTrusted && !teaserSeen.has(tc.href)) {
+        const tSeen = tc && teaserSeen.get(tc.href);
+        if (tc && e.isTrusted && (!teaserSeen.has(tc.href) || (tSeen && tSeen.then)) && tzNoteHref !== tc.href) {
+            tzNote(tc.href, 'checking');
             teaserCheck(tEl).then(function (v) {
-                if (!v || placed || active) return;
                 const at = teaserAt(pointer.x, pointer.y);
                 const ac = at && teaserCard(at);
-                if (ac && ac.href === tc.href) onOver({ target: at, clientX: pointer.x, clientY: pointer.y, isTrusted: false });
+                const here = !!ac && ac.href === tc.href;
+                if (!v || !here || placed || active) { if (tzNoteHref === tc.href) tzNoteHide(); return; }
+                tzNote(tc.href, 'found');
+                onOver({ target: at, clientX: pointer.x, clientY: pointer.y, isTrusted: false });
             });
         }
         if (!el) { const door = doorAt(e.target, e.clientX, e.clientY); if (door) doorHover(door, e.clientX, e.clientY); }

@@ -367,6 +367,13 @@ things were true and each cost a version:
   every `<source>` and previews the largest. The site's caption overlay over its in-place clip is not used as a
   signal (it needs a post-hover watch; many good clips carry a title badge). pmatehunter `/sort/videos/`: 5 s clip
   → xerotica 356 s, 1280×720.
+  - Only the link that **wraps** the clip is the card (`a.querySelector('video')`); the caption link beside it is not.
+  - The clip's length comes from the site's own element (`clipLength`); a second load of the same file waits behind
+    the site's (measured 10 s, vs 300 ms) — `videoLength` only after 1.5 s with no metadata.
+  - The site's caption overlay sits outside the link, over the picture: card lookups go by `elementsFromPoint`
+    (`teaserAt`), and `teaserHeld` keeps the preview while the pointer is in the card's rect (`onOver`, `onOut`).
+  - `tzNote`: a note beside the pointer, "Hold here — checking for the full video" (user v0.500.0) → "Full video found
+    — loading it" until the window shows; hidden when the pointer leaves the card, on "not a teaser", or after 10 s.
 
 v0.104.0 shipped the opposite — holding the preview *over* the arrived player — and the user's
 first look said it: "since the video is playing behind it, the preview should not be showing at
