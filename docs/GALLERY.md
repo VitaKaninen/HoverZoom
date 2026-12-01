@@ -1008,7 +1008,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   text and only runs `galPadFit`, and `galFlyOut` skips `galStripBlank` — blanking narrowed the box, then the rows
   reshuffled when the numbers came back.
 - **The box's least width** (`galPadFit`, run by every `galStripText`; user v0.431.0: keeps the picture small): outside
-  fullscreen, with the strip attached, the box is at least `galStripLeastW()` (the text at 8.5 px, v0.488.0; was
+  fullscreen, with the strip attached, the box is at least `galStripLeastW()` (the text as it is, at 8.5 px, ◀ ▶ against it — v0.489.0, user: no room kept for numbers to grow; was
   `galFullW()`) and `GAL_PIC_MIN_W` wide; the picture keeps
   its height and `.fly.pad` draws it `object-fit: contain` with bars at its sides. `galPlace` and a corner drag widen the
   same way — **never make a narrow picture taller to reach a minimum width** (the old `GAL_PIC_MIN_W / asp` height floor;

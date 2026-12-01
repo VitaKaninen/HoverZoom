@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.488.0
+// @version      0.489.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14552,7 +14552,7 @@
             '.strip{position:fixed;z-index:4;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 4px;box-sizing:border-box;cursor:move;' +
             'background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);' +
             'font:12px/1 system-ui,sans-serif;pointer-events:auto;box-shadow:var(--shadow);user-select:none}' +
-            '.strip .r{display:flex;align-items:center;gap:4px;height:24px}' +
+            '.strip .r{display:flex;align-items:center;justify-content:center;gap:0;height:24px}' +
             '.strip.one .r.pg{display:none}.strip .b[hidden]{display:none}' +
             '.strip.out{width:max-content}.strip.out .t{padding:0 6px}' +
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
@@ -14566,7 +14566,7 @@
             '.strip input.ask{width:4.5em;box-sizing:border-box;margin:0 auto;padding:1px 4px;font:inherit;text-align:center;color:var(--text);' +
             'background:var(--btn);border:1px solid var(--accent);border-radius:4px;outline:none;cursor:text}' +
             '.strip .askw{display:block;white-space:nowrap;text-overflow:clip;font-size:11px;cursor:default}.strip .askw input.ask{width:3.5em;margin:0 3px}' +
-            '.strip .t{cursor:text;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
+            '.strip .t{cursor:text;flex:0 1 auto;min-width:0;padding:0 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
             '.strip .dl{flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;height:' + (GAL_STRIP_DL - 4) + 'px;padding:0 2px;font:11px/14px system-ui,sans-serif}' +
             '.strip .dl .top{display:flex;align-items:center;gap:6px}.strip .dl .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
             '.strip .dl .x,.strip .dl .fb{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;white-space:nowrap}.strip .dl .x:hover,.strip .dl .fb:hover{background:var(--btnHover)}.strip .dl .fb[hidden]{display:none}' +
@@ -18279,11 +18279,12 @@
             rg.selectNodeContents(t);
             need = Math.max(need, rg.getBoundingClientRect().width * k);     // the text's own width at full size (never scrollWidth: a flex row is never narrower than itself)
             t.style.fontSize = fs;
+            if (least) return;     // the text as it is, no room kept for its numbers to grow (user: no padding it does not need)
             const pic = t === s.picT && s.picW, segs = t.querySelectorAll('.sg').length;
             cv.font = (segs ? '700' : cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'system-ui, sans-serif');
             need = Math.max(need, cv.measureText(pic ? s.picW.replace(/\d/g, '8') : ahead(t.textContent)).width * k + segs * 14 + (pic ? 6 : 0));     // a segment's padding and border; the total's gap
         });
-        return Math.ceil(need + 2 * 20 + 2 * 4 + 8 + 6 + 2);      // ◀ ▶, their gaps, the strip's padding, the frame's border, rounding
+        return Math.ceil(need + 2 * 20 + 2 * 3 + 8 + 6 + 2);      // ◀ ▶ against the text (user), its 3 px sides, the strip's padding, the frame's border, rounding
     }
 
     // The strip's width at the smallest text galStripSqueeze draws: an attached strip widens the box past the picture only beyond this (user: less padding).
