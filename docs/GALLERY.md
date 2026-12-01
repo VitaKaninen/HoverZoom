@@ -458,6 +458,14 @@ moves** except on a resize, a hole move, or a declared size proving wrong.
 - Not fixed: the main page's loading ahead and the open gallery can ask for the same thumbnail at once (seen
   on d8, uncached; pre-existing).
 
+## A cell whose thumbnail fails shows its original (v0.480.0, user 2026-12-01)
+
+`galThumbUseOrig`: a thumbnail that errors, or is still loading when its item's image original is found
+(`galOrigNote`, `galFlyUpgrade` → `galThumbOrigFound`), loads the original into the same `<img>`, once
+(`__hzOrig`). Export 2026-12-01: the thumbnail host failed every file after 42–50 s while the originals' host served
+each in ~1.5 s, so the page showed blue ready corners over empty cells. The cell's shape then follows the original
+(`galEarlyDone` relayouts on an aspect change; a cropped thumbnail becomes the whole picture).
+
 ## Cell marks: cover and ready corners (v0.441.0–v0.442.0, user 2026-11-27)
 
 **Their blue, and the corner picture's frame (`.fly`, `.strip.own`), is `#063685`** (user v0.454.0): Dark Reader's

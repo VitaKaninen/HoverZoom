@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.479.0
+// @version      0.480.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -16269,6 +16269,21 @@
         return n;
     }
 
+    // A thumbnail failed or still loading while its original is found: the cell shows the original instead (thumbnail host down, user 2026-12-01). True = swapped.
+    function galThumbUseOrig(img, item) {
+        const h = item && item.hit;
+        if (!h || h.video || !h.url || h.url === item.thumb || img.__hzOrig) return false;
+        img.__hzOrig = true;
+        delete img.__hzStill;
+        img.src = h.url;
+        return true;
+    }
+    // An item's original was found: its thumbnails still in flight switch to it.
+    function galThumbOrigFound(item) {
+        if (!item || !item.hit) return;
+        galThumbLive.forEach(function (r, img) { if (r.item === item && !img.complete) galThumbUseOrig(img, item); });
+    }
+
     // ---- L24: a GIF thumbnail shows its first frame only, read with a ranged GET; the whole file waits for a hover
     const GIF_STILL_STEP = 65536, GIF_STILL_MAX = 1 << 21;
     const gifStills = new Map();     // thumb url -> Promise<{url, anim}|null>
@@ -16350,6 +16365,7 @@
             };
             img.onerror = function () {
                 if (img.__hzStill) { delete img.__hzStill; delete item.gifAnim; img.src = item.thumb; return; }     // the page refuses blob: — the file itself
+                if (galThumbUseOrig(img, item)) return;
                 galThumbLive.delete(img); img.onload = img.onerror = null; galThumbSettled(item.thumb); ahT('thumb', { tag: tag || 'shown', u: item.thumb, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: 0 }, job); resolve(null);
             };
             if (isGifUrl(item.thumb) && !blobRefused) {
@@ -17166,6 +17182,7 @@
     function galOrigNote(it, hit, own) {
         if (!it || own.cutNow) return;
         if (hit && hit.video) galCellMarksSoon();     // its cell gets ▶
+        else if (hit) galThumbOrigFound(it);
         const was = !!it.hqFail;
         it.hqFail = !hit;
         it.hqWhy = hit ? null : (own.tries || []).slice();
@@ -18780,7 +18797,7 @@
         if (it && galCur && galCur.href === f.href && !galCur.coverItem) { galCur.coverItem = it; galCellMarksSoon(); }
         let hit = null;
         if (it) { if (!it.link) galLinksPick(list); hit = await galLinkedHit(it, f.pic, tok); }
-        if (it && hit && !hit.video) { it.hit = hit; plKeepImage(hit, it); }     // its cell's hover is then instant, and dotted
+        if (it && hit && !hit.video) { it.hit = hit; plKeepImage(hit, it); galThumbOrigFound(it); }     // its cell's hover is then instant, and dotted
         if (!hit) {
             let cands = [];
             try { cands = collectCandidates(f.pic).map(function (c) { return c.url; }).filter(function (u) { return u !== src && !isVideoUrl(u); }).slice(0, GAL_TRIES); } catch (e) { /* none */ }
