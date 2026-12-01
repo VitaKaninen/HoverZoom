@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.486.0
+// @version      0.487.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -18821,9 +18821,30 @@
         if (!hit || hit.video || galFly !== f) return;
         const big = new Image();
         const src2 = hit.display || hit.url;
-        big.onload = function () { actLineSet('L16', 'done'); if (galFly === f || f.el.isConnected) f.img.src = src2; };
+        big.onload = function () {
+            actLineSet('L16', 'done');
+            if (galFly === f || f.el.isConnected) f.img.src = src2;
+            if (galFly === f && big.naturalWidth && big.naturalHeight) galFlyReshape(f, big.naturalWidth / big.naturalHeight);
+        };
         big.src = src2;
         dbg('gallery: the clicked picture at full size', { from: src, to: hit.url });
+    }
+
+    // The full-size picture is another shape than the page's card (a landscape crop of a portrait set): the box keeps its height and takes the picture's width.
+    function galFlyReshape(f, asp) {
+        if (!(asp > 0) || Math.abs(asp - f.asp) <= 0.02 * f.asp) return;
+        dbg('gallery: the clicked picture is another shape than its card', { card: +f.asp.toFixed(3), picture: +asp.toFixed(3) });
+        f.asp = asp;
+        if (galEdit) return;
+        const u = galUnitRect(), W = vpW(), sh = galAttH();
+        const w = Math.round(Math.min(W - 8, Math.max((u.h - sh) * asp, GAL_PIC_MIN_W, sh ? galFullW() : 0)));
+        if (Math.abs(w - u.w) <= 1) return;
+        const x = u.x + u.w / 2 > W / 2 ? u.x + u.w - w : u.x;
+        galHole = { x: Math.round(Math.max(0, Math.min(W - w, x))), y: u.y, w: w, h: u.h };
+        galUnitPut(galHole);
+        galKeepNow(galHole, asp);
+        galStripPlace();
+        if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
     }
 
     // A hovered door: its chip shows (with galleryChips off) and its pictures are read ahead.

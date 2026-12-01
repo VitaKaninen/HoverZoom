@@ -1070,6 +1070,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   (fullscreen exit, viewport not settled) would store a wrong box. A switch at a new window size records the box on
   screen first. Debug line `gallery refit {full, W, H, kept, restored}`. The pane's viewport emulation stops sending
   `resize` after a few changes: dispatch one by hand when testing this.
+- **The box takes the full-size picture's shape** (v0.487.0, `galFlyReshape` from `galFlyUpgrade`'s load): `galFly.asp`
+  starts as the page card's shape, and pmatehunter's home cards are landscape crops of some portrait sets, so the
+  portrait original sat in a landscape box with ~50 % bars (user report). Keeps the height, refits the width.
 - **Remembered height, fitted width** (user v0.477.0): `galSave` stores the box's px height `h` in the anchor record;
   `galPlace` uses it in any window (clamped to H) and sets the width from the picture's shape, never under
   `GAL_PIC_MIN_W` or the strip's text (`galPadFit` corrects once the text exists). Edges on lines no longer set the
