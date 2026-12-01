@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.501.0
+// @version      0.502.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2801,14 +2801,16 @@
 
     // A note beside the pointer while a teaser card is checked: 'checking' until the verdict, 'found' until the preview opens.
     let tzNoteEl = null, tzNoteHref = '', tzNoteTimer = 0;
-    function tzNote(href, kind) {
+    function tzNote(href, kind, el, x, y) {
         buildViewer();
         if (!tzNoteEl) { tzNoteEl = document.createElement('div'); tzNoteEl.className = 'tznote'; tzNoteEl.setAttribute('translate', 'no'); root.appendChild(tzNoteEl); }
         tzNoteHref = href;
+        const t = el || teaserAt(pointer.x, pointer.y);
+        if (t) titlesHide(t);
         tzNoteEl.textContent = kind === 'found' ? 'Full video found — loading it' : 'Hold here — checking for the full video';
         tzNoteEl.classList.toggle('found', kind === 'found');
         tzNoteEl.classList.add('on');
-        tzNoteMove(pointer.x, pointer.y);
+        tzNoteMove(x === undefined ? pointer.x : x, y === undefined ? pointer.y : y);
         document.addEventListener('mousemove', tzNoteFollow, true);
         clearInterval(tzNoteTimer);
         const until = Date.now() + 10000;
@@ -2832,6 +2834,7 @@
         document.removeEventListener('mousemove', tzNoteFollow, true);
         if (tzNoteEl) tzNoteEl.classList.remove('on');
         tzNoteHref = '';
+        if (!active) titlesBack();
     }
 
     // The settled verdict for el's card: {urls, clip, full} when its link holds a longer cut of its clip; else null.
@@ -5576,7 +5579,24 @@
         return 250;
     }
 
+    // The page's title tooltips on el and its near ancestors, held back while our window or note shows; put back after.
+    let heldTitles = [];
+    function titlesHide(el) {
+        for (let n = el, up = 0; n && n.nodeType === 1 && up < 6; n = n.parentElement, up++) {
+            if (n === document.body) break;
+            const t = n.getAttribute('title');
+            if (t === null || heldTitles.some(function (x) { return x[0] === n; })) continue;
+            heldTitles.push([n, t]);
+            n.removeAttribute('title');
+        }
+    }
+    function titlesBack() {
+        heldTitles.forEach(function (x) { if (!x[0].hasAttribute('title')) x[0].setAttribute('title', x[1]); });
+        heldTitles = [];
+    }
+
     function showViewer(res, pointer) {
+        if (active) titlesHide(active);
         buildViewer();
         hzRaise();
         stopDecodeWait();
@@ -5835,6 +5855,7 @@
     let hideTimer = 0;          // one teardown at a time, or an older hide clears a newer fade
 
     function hideViewer() {
+        if (!tzNoteHref) titlesBack();
         if (!box) return;
         if (vidEl) vidEl.pause();   // sound must not outlive the window; setMedia() restarts it
         hideTip();
@@ -8573,6 +8594,7 @@
         if (token) token.cancelled = true;
         token = null;
         active = null;
+        if (!tzNoteHref) titlesBack();
         activeSmall = false;
         activeCovered = false;
         activeShown = null;
@@ -8692,13 +8714,13 @@
         const tEl = !el ? teaserAt(e.clientX, e.clientY) : null, tc = tEl && teaserCard(tEl);
         const tSeen = tc && teaserSeen.get(tc.href);
         if (tc && e.isTrusted && (!teaserSeen.has(tc.href) || (tSeen && tSeen.then)) && tzNoteHref !== tc.href) {
-            tzNote(tc.href, 'checking');
+            tzNote(tc.href, 'checking', tEl, e.clientX, e.clientY);
             teaserCheck(tEl).then(function (v) {
                 const at = teaserAt(pointer.x, pointer.y);
                 const ac = at && teaserCard(at);
                 const here = !!ac && ac.href === tc.href;
                 if (!v || !here || placed || active) { if (tzNoteHref === tc.href) tzNoteHide(); return; }
-                tzNote(tc.href, 'found');
+                tzNote(tc.href, 'found', at);
                 onOver({ target: at, clientX: pointer.x, clientY: pointer.y, isTrusted: false });
             });
         }

@@ -375,7 +375,11 @@ things were true and each cost a version:
   - `tzNote`: a note beside the pointer, "Hold here — checking for the full video" (user v0.500.0) → "Full video found
     — loading it" until the window shows; hidden when the pointer leaves the card, on "not a teaser", or after 10 s.
     Drawn ABOVE-right of the pointer (v0.501.0): the card link's `title` makes the browser's own tooltip, which sits
-    below the pointer over every page layer and cannot be moved; the page's `title` is left alone.
+    below the pointer over every page layer and cannot be moved.
+  - **Page `title` tooltips are held back while our window or note shows** (user v0.502.0, every site):
+    `titlesHide(el)` strips `title` from the element and ≤ 5 ancestors (below `<body>`) into `heldTitles`;
+    `titlesBack()` puts them back from `hideViewer()` and `cancel()` — both skip while `tzNoteHref` is set, or the
+    replayed hover's own `cancel()` restored it for the 160 ms between "found" and the window opening.
 
 v0.104.0 shipped the opposite — holding the preview *over* the arrived player — and the user's
 first look said it: "since the video is playing behind it, the preview should not be showing at
