@@ -32,8 +32,6 @@ them into the side padding — not answered; the user is testing v0.488.0.
 
 ## Waiting on the user (ask only if they bring it up)
 
-- The clicked picture at 1 row is under the 134 px its controls were measured for (GALLERY.md, `GAL_PIC_MIN_H`): if
-  they crowd, move them into the side padding. Offered 2026-12-01.
 
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
   2026-11-28, not answered.
