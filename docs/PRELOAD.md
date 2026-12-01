@@ -13,6 +13,10 @@ Queues (each kind below names its own). They do not know about each other; all s
   (`ahPri(tag, ahMoment())`): no gallery = `count` → `main`; a gallery open (M6–M9) = `galh` → `galp` → `galo`/`gal`
   (M6 `galo` first) → `galn`, with `galk` (L26) before `galp` and `gal1` (L17a) before `galp` except in a click-open M6, `count`/`main` paused, all but `galh` held while its thumbnails arrive; a slideshow
   (M13 not built) = the old order, `gal`+`galo` equal taking turns → `galn` → `count` → `main`. Reasons: GALLERY.md.
+  **Stalled slots** (v0.479.0): a thumbnail (`ahImg`) not in after `AH_THUMB_STALL_MS` frees its `ahPics` slot and keeps
+  loading. Export 2026-12-01: 6 `gal1` thumbnails of the next gallery hung 43 s on the site's side, held all 6 slots, and
+  every `origs` run in that window made 0 requests (hover originals, page originals, next galleries all stopped); the
+  line was ~8 % used. Originals keep their slot (a 10 MB file legitimately takes seconds; `probeImage` has its own deadline).
 - **direct**: no queue, the browser's own connection limit only.
 
 | ID | What | When, now | Queue |

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.478.0
+// @version      0.479.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -19618,9 +19618,15 @@
     async function ahRun(g, tag, fn, tok) {
         const free = await ahSlot(g, tag, tok);
         if (!free) return null;
-        try { return await fn(); } finally { free(); }
+        try { return await fn(free); } finally { free(); }
     }
-    function ahImg(item, tag, job, slot, tok) { return ahRun(ahPics, slot || tag, function () { return galImg(item, tag, job); }, tok); }
+    // A thumbnail not in after AH_THUMB_STALL_MS gives its slot back and keeps loading: stalled ones must not hold the line (PRELOAD.md "Stalled slots").
+    function ahImg(item, tag, job, slot, tok) {
+        return ahRun(ahPics, slot || tag, function (free) {
+            const t = setTimeout(function () { dbg('loading ahead: a stalled thumbnail gave back its slot', item.thumb); free(); }, AH_THUMB_STALL_MS);
+            return galImg(item, tag, job).finally(function () { clearTimeout(t); });
+        }, tok);
+    }
     // An item's original, loaded through the hover's own probe, so a preview finds it.
     function ahOrig(item, tag, tok) {
         if (item.hqTried && item.hit) return Promise.resolve(item.hit);     // found already: no slot, no line
