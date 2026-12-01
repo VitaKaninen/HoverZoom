@@ -43,8 +43,6 @@ again whenever the picker changes. Not checked: the `.mp4` actually playing unde
 
 ## Waiting on the user (ask only if they bring it up)
 
-- Video pages under videoMode 'clips' preview the poster, not the `.mp4` (v0.495.0): offered to play it there too.
-
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
   2026-11-28, not answered.
 

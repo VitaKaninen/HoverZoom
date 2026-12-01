@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.495.0
+// @version      0.496.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2699,6 +2699,14 @@
         return { url: u.href, poster: p && looksLikeImage(p) ? p : null };
     }
 
+    // This site's pictures lead to galleries: a learned door area here, or a door area read as galleries this visit.
+    function siteHasGalleries() {
+        const e = (cfg.doorAreas || {})[pageHost()];
+        if (e && e.rules && e.rules.length) return true;
+        for (const k of galKindDone.values()) if (k === 'gallery') return true;
+        return false;
+    }
+
     // A video page: a main video, and its pictures (els) lead to other pages, not to their own files.
     function videoPageOf(doc, base, els) {
         if (!pageMainVideo(doc, base)) return false;
@@ -2739,7 +2747,7 @@
             try { og = { url: new URL(vid, pageUrl.href).href }; } catch (e) { /* fall through */ }
         }
         const mv = !og && pageMainVideo(doc, pageUrl.href);
-        if (mv && videoPreviewsOn() && cfg.videoMode === 'all') og = { url: mv.url };     // a video page's one video: plays only under 'all', as a video link would
+        if (mv && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries())) og = { url: mv.url };     // a video page's one video
         if (!og) {
             const img = metaContent(doc, ['og:image:secure_url', 'og:image', 'twitter:image:src',
                 'twitter:image']);

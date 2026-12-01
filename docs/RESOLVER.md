@@ -207,8 +207,9 @@ the search** — the candidate loop breaks the moment `trusted` is set. It does 
 - **A page's one main video counts as declared** (`pageMainVideo`, v0.495.0, pmatehunter `-video/` pages: no `og:`
   at all, one `<video>` with a `source` on `cdn.` of the same site, the rest of the page a related-galleries slider).
   Only its one `<video>` whose file is on the page's own site (last two host labels; an ad's is elsewhere). It plays
-  only under `videoMode` `'all'`, as a video link would (`'clips'` cannot tell a clip from a full video before
-  loading it); otherwise its `poster` is declared instead.
+  under `'all'`, and under `'clips'` on a site whose pictures lead to galleries (`siteHasGalleries`: a `doorAreas`
+  rule for the host, or an area read as galleries this visit) — user v0.496.0: there a poster in a preview window is
+  useless, play the video. Elsewhere under `'clips'`, and always under `'none'`, its `poster` is declared instead.
 - **When `og:` is the share card, the page's own markup is the answer · v0.56.0.** A site may point
   `og:image` at the *thumbnail* — the share card wants a small square, not the original. evilmilk.com
   does exactly this: `/pictures/X.htm` declares `og:image` = `/thumbs/X_s.jpg`, the 140×140 already on
