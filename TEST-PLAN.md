@@ -14,11 +14,11 @@ Spec: `docs/GALLERY.md` "Loading ahead". IDs such as `G13` are in `INTERACTION.m
 0.1 **Version.** Open Hover Zoom's settings. The grey line at the bottom right must show the version you
     expect (v0.395.0 or later).
 
-0.2 **Debug on.** Settings → *Enable debug mode*. Reload the page. In the console (F12 → Console), type
+0.2 **Debug on.** Settings → Advanced → *Debug mode*. Reload the page. In the console (F12 → Console), type
     `loading ahead` in the filter box. Every decision in this plan prints a line starting
     `loading ahead:`. The other lines to watch for are `gallery originals:` and `gallery preload stopped:`.
 
-0.3 **Request log on.** Settings → *Keep a request log*, on by default. It holds the `gallery` and
+0.3 **Request log on.** Settings → Advanced → Collected data → *Request log* ☑, on by default. It holds the `gallery` and
     `aheadwarm` rows.
 
 0.4 **Network panel.** Open F12 → Network and leave *Disable cache* **off**, or test 10 means nothing.
@@ -206,7 +206,7 @@ Test pages:
     - A click-open (not Endless) keeps the old order: this gallery's full size first.
 
 4.9 **Learned places load first** (v0.464.0, L26). On one site, open 5+ galleries and in each preview the first and
-    the last picture, then close it. Settings → Galleries: the row under "Learn which pictures…" names them.
+    the last picture, then close it. Settings → Sites → Learned on this site: the "Gallery pictures you look at" row names them.
     - **Expect:** the next gallery opened loads those two originals first (activity line L26 done before L23); a
       preview of them is instant. Forget clears the row.
 
@@ -324,11 +324,11 @@ Test pages:
     - **Prediction log:** after a few galleries and page steps, the manager's menu → *Export all collected data*.
       **Expect:** a save dialog for `hover-zoom-data-<date>_<time>.txt`; its Prediction log section has lines with
       `open`, `page`, `ready`, `pv`, `gsum`, `sum`, and no address, site name or file name anywhere.
-    - **Collected data** (v0.462.0, Settings → Advanced → Diagnostics): five rows, each ☑ · count · Copy / Show /
+    - **Collected data** (v0.462.0, Settings → Advanced): five rows, each ☑ · count · Copy / Show /
       Export / Clear. **Expect:** an empty log's buttons are greyed; every Clear and Clear all asks first; Export all
       saves one file with a section per log. Untick Activity and reload: Activity stays `empty` and the activity
       window gets nothing.
-    - **Memory full:** on a gallery bigger than the memory cap (Settings → *Memory for an open gallery*; set it
+    - **Memory full:** on a gallery bigger than the memory cap (Settings → Advanced → *Memory for an open gallery*; set it
       to 64 to try it), **expect** `memory keep: dropped …` and then `gallery originals: memory full`, and no more
       original requests until you page on.
 
@@ -531,9 +531,11 @@ Turn Endless back on afterwards.
      150 %.
 9b.4 **No previews while typing in Settings.** Click into a number box in Settings, then move over a thumbnail.
      **Expect:** no preview until you click elsewhere.
-9b.5 **One label per setting.** Right-click the widget: the entries read as in Settings (Never cover the widget,
-     Fade the widgets away from the pointer, Endless mode, Show all galleries…). The manager's menu reads
-     ☑ Enable debug mode. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
+9b.5 **One label per setting.** Right-click the widget on a page with galleries: only Endless mode, Load all of a
+     gallery's originals when it opens, and All settings… (v0.503.0). The manager's menu reads ☑ Enable debug mode.
+9b.5a **Settings tabs.** Open Settings: tabs Preview · Window · Slideshow · Galleries · Saving · Sites · Advanced,
+     and ? in the title bar. **Expect:** each row explains itself in a tip on hover; ? shows the help and a second
+     press goes back to the tab you were on; reload with the panel open and it comes back on the same tab. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
 9b.6 **◀ ▶ have no tooltips** on either widget; ⇅ says "Start / stop the slideshow".
 9b.7 **Destructive buttons ask.** Settings → Reset to defaults, the request log's Clear, a learned-gallery Forget:
      each asks first; Cancel leaves everything as it was.

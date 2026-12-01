@@ -2,16 +2,44 @@
 
 The settings panel, how `cfg` is read and written, the per-tab staleness trap, the site and block list editors, the manager's menu command, and the in-window controls that are not stored settings.
 
-## Tuning knobs folded into constants (v0.317.0, user)
+## The panel: tabs, one line per row, the rest in hover text (user, v0.503.0)
 
-Retired as settings, fixed at their old defaults; sections below that discuss them describe the
-behaviour, not a panel row: `fadeMs` 200, `barIdleMs` 500, `barFadeMs` 250, `shadowSize` 24,
-`shadowStrength` 50 %, `spinnerTheme` auto, `tourFadeTo` (gone: v0.319.0 fades by distance, `TW_FADE_PX`), `posPerSite` on,
-`tourWorkers` 6 (`PL_WORKERS`), `preloadAhead` all (12 under data saver), `preloadMB` automatic,
-`tourHoldRate` none, `wheelRange` gone (the wheel steps over the widget itself). Kept on purpose:
-`displayScale` (left at 1 on a scaled display it makes the readout wrong — below) and `galleryRowMin`
-(asked for by the user, v0.301.0). The panel's debug row is labelled *Enable debug mode*; it also
-gates the failure reason and ↻ (`E53`, `E56`).
+**This section is the authority on the panel's layout.** Older sections below describe earlier
+layouts (one long scroll, an Advanced fold, a "How it works" button) where they disagree.
+
+- **Tabs:** Preview · Window · Slideshow · Galleries · Saving · Sites · Advanced, plus **?** in the
+  title bar for the help pane (a second press returns to the tab it came from, `panelHelpFrom`).
+  The open tab is `panelTab`, kept in the per-tab panel state, so a re-render or reload stays on it.
+  Built by `tab(id, title)` in `openPanel()`; everything after a `tab()` call mounts into its pane.
+- **A row is a short label and its control.** `row()` puts the explanation (and the default) in
+  `setTip(row, …)`, never a hint line under the label. List editors take `opts.tip` the same way.
+- **The user's slimming rule:** a setting most people would never touch is not offered; its
+  behaviour is fixed at the old default. Ask before retiring one (user approves each cut).
+- **Retired v0.503.0, fixed at:** `minDisplayed` 16 (`MIN_DISPLAYED`), `smallBelow` 48
+  (`SMALL_BELOW`), `emojiSize` 200 (`EMOJI_SIZE`), `minRatio` 1 (sizeGate is "any bigger"), `maxZoom`
+  32 (`MAX_ZOOM`), `cornerRadius` 6, `shadow` on, `barStillFade` on, `tourMinDisplayed` 128
+  (`TOUR_MIN`), `tourLoadMore` on, `tourSkipDupes` on, `tourCrossPage` on, `saveConvertFrom` AVIF
+  only, `saveJpegQuality` 92 %, `galleryEndlessStop` on, `galleryEndlessViewed` off,
+  `galleryPattern` on (its Forget row is on Sites), `galleryCoverMark`/`galleryReadyMark`/`galleryChips`
+  on (the ▦ chip always shows: a gallery user must see which thumbnails are galleries — user),
+  `bigChip` on, `keepClearWidget`/`keepClearStatus` off, `hotkeyToggle` off (its tab-wide off switch
+  `hzOff` went with it).
+- **Merged v0.503.0:** `galleryPreload` + `doorScan` into `hoverPreload` (*Load ahead*: off is the
+  data saver); `gallerySavedMarks` into `galleryTicks` (*Mark seen and saved results*).
+- **`galleryRowMin` became `galMinH()`:** 60 % of a full-screen row (`screen.availHeight / galleryRows`),
+  never under 48; `GAL_MIN_H` 120 only when the screen height is unknown. Stateless, and it scales
+  with the display, where a fixed 120 px was right for a ~1080 px screen only.
+- **Kept on purpose:** `displayScale` (below), `wheelZoomStep`, both memory caps (Advanced),
+  `saveRename`, and `tourFade` (on trial: the user turned it off once via the `tourFadeOff1`
+  migration to judge whether it earns its row).
+- **The widget/gallery right-click menu** (`galMenuShow`) holds only Endless, Load all, and the
+  actions; every other setting lives in the panel alone.
+
+Earlier retirements (v0.317.0), fixed at: `fadeMs` 200, `barIdleMs` 500, `barFadeMs` 250,
+`shadowSize` 24, `shadowStrength` 50 %, `spinnerTheme` auto, `tourFadeTo` (fades by distance,
+`TW_FADE_PX`), `posPerSite` on, `tourWorkers` 6 (`PL_WORKERS`), `preloadAhead` all (12 under data
+saver), `preloadMB` automatic, `tourHoldRate` none, `wheelRange` gone. The debug row also gates the
+failure reason and ↻ (`E53`, `E56`).
 
 ## Everything saves as it is changed (v0.40.0)
 

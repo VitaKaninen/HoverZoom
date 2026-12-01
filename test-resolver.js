@@ -1325,11 +1325,14 @@ eq('template: forbidden characters go', N.fillNameTemplate('[page_title]', { tit
 eq('template: an unknown token stays', N.fillNameTemplate('[nope] [num]', { num: '7', now: NOW }), '[nope] 7');
 eq('template: the original name', N.fillNameTemplate('[site] - [page_title] - [orig_name]', { site: 'Wikipedia', title: 'Red panda', name: '0001', now: NOW }), 'Wikipedia - Red panda - 0001');
 eq('template: all empty', N.fillNameTemplate('[site] - ([page_title])', { now: NOW }), '');
-// ---- gallery pages: rows never under the minimum (cfg.galleryRowMin); past that the set is laid out as pages, rows grown to fill.
-const galPH = function (min, rows) {
+// ---- gallery pages: rows never under the minimum (60 % of a full-screen row); past that the set is laid out as pages, rows grown to fill.
+const galPHs = function (screenH, rows) {
     const a = src.indexOf('    function galMinH('), b = src.indexOf('    // The row lines of a paged gallery');
-    return new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.slice(a, b) + NL + 'return galPagedH;')({ galleryRowMin: min, galleryRows: rows || 99 }, 12, 120);
+    return new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', 'screen', src.slice(a, b) + NL + 'return { galPagedH, galMinH };')({ galleryRows: rows || 99 }, 12, 120, { availHeight: screenH });
 };
+const galPH = function (min, rows) { return galPHs(min * (rows || 99) / 0.6, rows).galPagedH; };      // a screen whose floor is `min`
+eq('row minimum: a 1040 px screen at 5 rows', galPHs(1040, 5).galMinH(), 125);
+eq('row minimum: a 700 px screen at 5 rows', galPHs(700, 5).galMinH(), 84);
 eq('rows per page: 5 rows fill a 1080 window', galPH(120, 5)(1080), { n: 5, h: 201.6 });
 eq('rows per page: a shorter window, 5 smaller rows', galPH(120, 5)(800).n, 5);
 eq('rows per page: rows never under the smallest; fewer of them instead', galPH(120, 5)(600), { n: 4, h: 120 });

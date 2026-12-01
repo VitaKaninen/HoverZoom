@@ -157,8 +157,8 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   Open door's chip = yellow ✕, `galChipsSync()` on every open/close. No first-uses text (user: "just
   show the icon"; GM `hoverZoomPeekHints` left unread).
 - **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row height is `galPagedH(H)` — `cfg.galleryRows`
-  ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` = `cfg.galleryRowMin`
-  ("Smallest gallery row", default 120, never under 48); then as many rows of that height as fit (user v0.486.0: the
+  ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` (60 % of a full-screen row,
+  never under 48 — the setting retired v0.503.0, see SETTINGS.md); then as many rows of that height as fit (user v0.486.0: the
   clicked picture snaps to row lines, so rows should be a share of the screen; this reverses v0.474.0's fixed px height,
   which kept thumbnails one size windowed and fullscreen). If everything fits at that height the binary search grows
   the rows from there (fill; user v0.485.0 reverted a v0.484.0 that dropped fill); else pages at exactly that height. Not shared out evenly: v0.422.0 counted each

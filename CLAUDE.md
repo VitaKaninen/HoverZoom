@@ -143,11 +143,11 @@ the time you would look one up the symptom has already been misdiagnosed. (The s
 - **No format allowlist.** Extension never decides eligibility. The only gate is
   `bigEnough()`, measured by loading the candidate: by default (`sizeGate` off, v0.168.0) "would
   the window draw it larger than the page does", so every picture previews, enlarged up to
-  `zoomLimit` (4); with `sizeGate` on, "is it `minRatio` times what is displayed". A candidate the
+  `zoomLimit` (4); with `sizeGate` on, "is it bigger than what is displayed". A candidate the
   linked page *declares* skips the guessing checks but **not** that gate (v0.40.0 — see
   [`docs/RESOLVER.md`](docs/RESOLVER.md)), and the page's own file beats it when bigger.
-- **No hardcoded size caps.** `minDisplayed` / `minRatio` / `smallBelow` are settings (16 / 1 / 48).
-  Under `smallBelow` only avatars and emoji preview (v0.175.0, user's call — see `P14` in
+- **Size floors are named constants, not settings** (user v0.503.0, slimming the panel; they were
+  settings so nothing was hardcoded): `MIN_DISPLAYED` 16, `SMALL_BELOW` 48. Under `SMALL_BELOW` only avatars and emoji preview (v0.175.0, user's call — see `P14` in
   [`docs/GATES.md`](docs/GATES.md)); that replaced "nothing singles out icons or avatars".
 - **Per-element probe state.** No shared lock, no `.one()`. `probeCache` is keyed by URL and
   every probe has both `onload` and `onerror`.

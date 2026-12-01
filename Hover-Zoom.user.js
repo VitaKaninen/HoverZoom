@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.502.0
+// @version      0.503.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -249,34 +249,19 @@
         // when to zoom
         activation: 'hover',        // 'hover' (the hotkey holds previews back) | 'modifier' (only while it is held)
         modifierKey: 'ctrl',        // the hotkey: 'ctrl' | 'alt' | 'shift'
-        hotkeyToggle: false,        // 'hover': a lone tap turns previews off in this tab until the next
         hoverDelay: 120,            // ms before resolving
         galleryMiddle: false,       // a middle-click on a result opens its gallery (else the ▦ chip's click does)
         galleryEndless: true,       // at a gallery's end the next one on the page opens (☐ Endless on the clicked picture)
         galleryLoadAll: true,
-        galleryPattern: true,       // learn which gallery positions this site's previews land on (last 20 galleries) and load those first
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
         galleryKeepMB: 1024,        // memory for an open gallery's pictures: 2 pages behind the user and everything ahead
         keepMB: 512,                // memory for pictures loaded ahead elsewhere; the oldest go first       // an open gallery's originals load at once; off: only from a preview on (☐ Load all on the clicked picture)
-        galleryEndlessViewed: false,    // endless also queues galleries already seen or visited
-        galleryEndlessStop: true,       // endless: a step past a gallery's end stops there once with a note; the next crosses
-        galleryChips: true,         // the ▦ chip on every gallery thumbnail; off: only on the one under the pointer
-        galleryTicks: true,         // seen / visited ticks on results
-        gallerySavedMarks: true,    // saved discs on results and in galleries
-        galleryCoverMark: true,     // a blue border, inside the cell, on the cover's picture in its gallery
-        galleryReadyMark: true,     // a blue corner on gallery pictures whose full size is held
-        galleryPreload: true,       // read the first page of every gallery on screen ahead of a click
-        galleryRows: 5,             // rows of thumbnails on a gallery page, while each is at least galleryRowMin tall
-        galleryRowMin: 120,         // px: gallery rows never shorter; fewer rows then, past that, pages
-        hoverPreload: true,         // load the page's pictures ahead of the user, as far as they show interest
-        minDisplayed: 16,           // ignore images displayed smaller than this, whatever they are
-        smallBelow: 48,             // px: smaller pictures preview only as an avatar or an emoji
+        galleryTicks: true,         // seen ticks and saved discs on results and in galleries
+        galleryRows: 5,             // rows of thumbnails on a gallery page, while each is at least galMinH() tall
+        hoverPreload: true,         // all loading ahead: the page's pictures, the galleries on screen, door scans
         smallAvatars: true,         // a small, square picture whose original is big
-        smallEmoji: true,           // an emoji: a plain enlargement beside the pointer at emojiSize
-        emojiSize: 200,             // px
-        sizeGate: false,            // only preview when the original is minRatio times what is drawn
-        minRatio: 1,                // full size must be this much bigger; below 1 previews anything
-        bigChip: true,              // a picture the page already draws full size: a chip on it opens the preview anyway
+        smallEmoji: true,           // an emoji: a plain enlargement beside the pointer at EMOJI_SIZE
+        sizeGate: false,            // only preview when the original is bigger than what is drawn
         videoMode: 'clips',         // 'none' | 'clips' (animated clips) | 'all' (+ links to a video page)
         skipFurniture: true,        // never preview the page's own furniture: its background, a
         siteMode: 'blacklist',      // 'blacklist' | 'whitelist'
@@ -287,33 +272,22 @@
         // the slideshow ("tour" in the code) — next/previous through the page's pictures
         tourButtons: true,          // the widget: ◀ ▶ and the counter, in its own box
         tourFade: false,            // the widgets fade out with the pointer's distance, gone at TW_FADE_PX
+        tourFadeOff1: true,         // migrated: tourFade turned off once (user, v0.503.0, trying it off)
         widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
         tourKeyStart: true,         // → (←) with nothing open starts the slideshow at the first (last) picture
-        tourMinDisplayed: 128,      // the tour's own floor: longer side as drawn, px; emoji and badges fall under it
-        tourLoadMore: true,         // the scroll excursion that makes a lazy page load more
-        tourCrossPage: true,        // harvest the next page in the background
-        tourSkipDupes: true,        // the slideshow shows each picture once
 
         // placed mode
         wheelZoomStep: 15,          // % per wheel notch
-        maxZoom: 32,                // hard ceiling, multiples of natural size
         displayScale: 1,            // the OS display scaling, divided back out of the readout
 
         // how to display
         zoomLimit: 4,               // ceiling on the opening scale; the window still fits it
         position: 'auto',           // 'auto' (centred, under the pointer when the centre misses it) | 'cursor' | 'under' | 'remember' (the last drop, kept for good)
-        keepClearWidget: false,     // never let the preview go under the widget (it is nudged aside when there is room either way)
-        keepClearStatus: false,     // never let the preview reach the strip where the browser shows a link's address
         borderWidth: 1,
         borderColor: '#45475a',
-        cornerRadius: 6,
         barMode: 'hover',           // 'always' | 'hover' (only once pinned) | 'off' — the status bar
-        barStillFade: true,         // 'hover': fade once the pointer is still for barIdleMs()
-        shadow: true,
         smoothing: 'auto',          // 'auto' | 'pixelated' | 'crisp-edges' — image-rendering
         saveConvert: 'off',         // saving converts to: 'off' | 'png' | 'jpg' | 'webp'
-        saveConvertFrom: 'avif',    // ...which files: 'avif' | 'modern' (AVIF, WebP, JPEG XL)
-        saveJpegQuality: 92,        // %, for 'jpg' and 'webp'
         saveRename: 'always',       // 'off' | 'meaningless' (0001.jpg, image.jpg) | 'always'
         saveRenameV2: true,         // migrated: a stored 'meaningless' (the old default) became 'always' once
         saveNameTemplate: '[site] - [page_title] - [orig_name]',
@@ -329,7 +303,6 @@
         countAreas: {},             // gallery host -> {rules, samples, idleDays}: where its gallery pages state their picture count (L13 split)
         badgeAreas: {},             // results-page host -> {rules, samples, idleDays}: where a door's card carries its gallery's picture count
         pagerAreas: {},             // gallery host -> {rules, samples, idleDays}: where its gallery pages put a pager whose last page gives the count
-        doorScan: true,             // read a few linked pages of every grid of linked thumbnails, so doors are known before a hover
         doorScanned: {},            // host -> {chain|path: {day, v}}: scanned grids that formed no door rule
         taughtRules: {},            // image host -> [{re, to, ex, one?, made}]: where the original lives, shown by the user
         areasAgedOn: 0,             // the day areaAgeAll() last ran
@@ -353,7 +326,21 @@
         'showEvenIfNotLarger', 'previewVideos', 'previewOverPlayer', 'barFade', 'showStatusBar',
         'frameMargin', 'borderMode', 'pinButton', 'tourScrubRate', 'wheelZone', 'tourWindow', 'zoomFactor', 'wheelReach',
         'tourFadeTo', 'preloadAhead', 'preloadMB', 'tourWorkers', 'tourHoldRate', 'wheelRange', 'posPerSite', 'fadeMs',
-        'barIdleMs', 'barFadeMs', 'shadowSize', 'shadowStrength', 'spinnerTheme'];
+        'barIdleMs', 'barFadeMs', 'shadowSize', 'shadowStrength', 'spinnerTheme',
+        'hotkeyToggle', 'galleryPattern', 'galleryEndlessViewed', 'galleryEndlessStop', 'galleryChips', 'gallerySavedMarks',
+        'galleryCoverMark', 'galleryReadyMark', 'galleryPreload', 'galleryRowMin', 'minDisplayed', 'smallBelow', 'emojiSize',
+        'minRatio', 'bigChip', 'tourMinDisplayed', 'tourLoadMore', 'tourCrossPage', 'tourSkipDupes', 'maxZoom',
+        'keepClearWidget', 'keepClearStatus', 'cornerRadius', 'barStillFade', 'shadow', 'saveConvertFrom', 'saveJpegQuality',
+        'doorScan'];
+
+    // Settings retired v0.503.0, fixed at their old defaults.
+    const MIN_DISPLAYED = 16;       // px: nothing drawn smaller previews
+    const SMALL_BELOW = 48;         // px: smaller pictures preview only as an avatar or an emoji
+    const EMOJI_SIZE = 200;         // px
+    const TOUR_MIN = 128;           // px, longer side: the slideshow's floor
+    const MAX_ZOOM = 32;            // multiples of natural size
+    const CORNER_RADIUS = 6;        // px
+    const JPEG_QUALITY = 0.92;      // converted saves
 
     // The retirements that DO convert.
     function migrate(o) {
@@ -369,13 +356,12 @@
         }
         // "Centred in the window" is "Where I last put it", whose default is the centre.
         if (o.position === 'center' || o.position === 'last') o.position = 'auto';
-        // "Preview images that are already full size" is a minRatio below 1 now.
-        if (o.showEvenIfNotLarger && !(o.minRatio < 1)) o.minRatio = 0.9;
         // Two checkboxes became two three-way modes. `barFade` answered "may they fade" for the
         // pair; a zero frame margin was the only way to turn the border visual off.
         if (o.barMode === undefined && (o.barFade !== undefined || o.showStatusBar !== undefined)) {
             o.barMode = o.showStatusBar === false ? 'off' : (o.barFade === false ? 'always' : 'hover');
         }
+        if (!o.tourFadeOff1) { o.tourFade = false; o.tourFadeOff1 = true; }
         // Shipped block entries this list has never been offered go on top, once.
         if (Array.isArray(o.blockList)) {
             let offered = Array.isArray(o.blockOffered) ? o.blockOffered : [];
@@ -768,7 +754,7 @@
     }
     function actMomentNew(id, def, temp) {
         let A = false, E = false, P = false;
-        try { A = ahAll(); E = galEndless() && !galLast; P = !!cfg.galleryPattern && hpPick((hpStore()[pageHost()] || []).filter(function (x) { return x && x.k; })).length > 0; } catch (e) { /* booting: not declared yet */ }
+        try { A = ahAll(); E = galEndless() && !galLast; P = hpPick((hpStore()[pageHost()] || []).filter(function (x) { return x && x.k; })).length > 0; } catch (e) { /* booting: not declared yet */ }
         const m = { id: ++actJobN, mid: id, t: actNow(), t0: performance.now(), text: id + ' – ' + def[0], temp: !!temp, state: 'run', note: '', bad: 0, ms: null, lines: [] };
         def[1].split(' ').forEach(function (w) {
             const k = w.split(':')[0], f = w.split(':')[1] || '';
@@ -1926,7 +1912,7 @@
     // Record one finished full search: did any lead to a larger file return a picture, of any size?
     function noteLeads(displayed, shown, leads) {
         if (!shown || !isTopFrame || !leads.tried) return;
-        if (displayed.w < cfg.smallBelow && displayed.h < cfg.smallBelow) return;     // icons, emoji, avatars
+        if (displayed.w < SMALL_BELOW && displayed.h < SMALL_BELOW) return;     // icons, emoji, avatars
         if (deadHost !== pageHost()) { deadLinks.clear(); deadHost = pageHost(); }
         deadLinks.set(shown, !leads.ok);
         twSync();
@@ -3220,7 +3206,7 @@
     // With sizeGate, the required upsize, strictly (1 is "anything bigger"), linked pages included.
     // Without it, anything the window would draw larger than the page does.
     function bigEnough(dim, displayed) {
-        if (cfg.sizeGate) return dim.w > displayed.w * cfg.minRatio || dim.h > displayed.h * cfg.minRatio;
+        if (cfg.sizeGate) return dim.w > displayed.w || dim.h > displayed.h;
         const m = viewportBox();
         const s = Math.min(fromShown(cfg.zoomLimit), m.w / dim.w, m.h / dim.h);
         return dim.w * s > displayed.w + 1 || dim.h * s > displayed.h + 1;
@@ -3315,7 +3301,7 @@
                 }
                 if (!bigEnough(dim, displayed)) {
                     dbg('linked page rejected — under the required upsize', {
-                        url: t.url, from: t.from, minRatio: cfg.minRatio,
+                        url: t.url, from: t.from,
                         onScreen: displayed.w + '×' + displayed.h,
                         declared: dim.w + '×' + dim.h,
                     });
@@ -3356,7 +3342,7 @@
                 if (!dim.video && (!token.small || dim.w * dim.h > token.small.w * token.small.h))
                     token.small = { url: url, w: dim.w, h: dim.h, display: dim.display, from: c.from };
                 dbg('rejected — under the required upsize', {
-                    url: url, from: c.from, minRatio: cfg.minRatio,
+                    url: url, from: c.from,
                     onScreen: displayed.w + '×' + displayed.h,
                     candidate: dim.w + '×' + dim.h,
                 });
@@ -3550,11 +3536,10 @@
     let view = null;
     let placed = false;
 
-    const MAX_SCALE_ABS = 64;   // ceiling on cfg.maxZoom; past this a pixel is a billboard
     const KEY_ZOOM = 1.25;      // per +/− press
 
     // The zoom ceiling in scale units; every fit and clamp reads this one.
-    function maxScale() { return fromShown(Math.min(cfg.maxZoom, MAX_SCALE_ABS)); }
+    function maxScale() { return fromShown(MAX_ZOOM); }
 
     // A shadow root for our UI that the browser's page translation leaves alone: the host and every element put straight into the root are marked (user: "50 / 86" read "50 and 86").
     function hzShadow(h) {
@@ -3979,17 +3964,12 @@
 
     const EDGE_GAP = 4;
 
-    // The browser paints the link target it is about to follow over the bottom-left of the
-    // viewport, and our status bar is the first thing it covers.
-    const STATUS_TIP_H = 20;
-
-    function bottomGap() { return EDGE_GAP + (cfg.keepClearStatus ? STATUS_TIP_H : 0); }
-
+    function bottomGap() { return EDGE_GAP; }
 
     function twShownRect() { return tw && tw.rect && tw.host.style.display !== 'none' ? tw.rect : null; }
 
     // A window that would cover the widget is nudged sideways or up/down, whichever moves it least and
-    // stays on screen; with no room either way it stays under, unless keepClearWidget shrinks it.
+    // stays on screen; with no room either way it slides as far as it can.
     function clearWidget() {
         const r = twShownRect(), vw = vpW(), vh = vpH();
         if (!r || !vw || !vh || drag || fullActive() || !view) return;
@@ -4012,27 +3992,13 @@
         };
         const fits = opts.filter(lim).sort(function (a, b) { return Math.abs(a.d) - Math.abs(b.d); })[0];
         if (fits) { view[fits.ax] += fits.d; return; }
-        if (!cfg.keepClearWidget) {
-            // No clean move: slide as far as there is room, away from the widget's side.
-            const part = opts.map(function (o) {
-                const cur = view[o.ax], max = o.ax === 'left' ? vw - G - ow : vh - bottomGap() - oh;
-                const to = Math.max(G, Math.min(max, cur + o.d));
-                return { ax: o.ax, to: to, moved: Math.abs(to - cur) };
-            }).sort(function (a, b) { return b.moved - a.moved; })[0];
-            if (part && part.moved > 0) view[part.ax] = part.to;
-            return;
-        }
-        // keepClearWidget and nowhere to go: shrink from the side the widget is on.
-        const low = r.y + r.h / 2 > vh / 2;
-        const capH = Math.max(MIN_FRAME, (low ? r.y - G * 2 : vh - bottomGap() - (r.y + r.h + G)) - insetY() * 2 - barDock());
-        if (capH >= view.frameH) return;
-        view.capH = capH;
-        if (view.fixedH != null) view.fixedH = capH;
-        else if (Math.abs(view.scale - view.fitScale) < 1e-6) {
-            view.fitScale = view.scale = Math.max(minScaleFor(view.natW, view.natH), view.scale * capH / view.frameH);
-        }
-        reflow();
-        view.top = low ? G : r.y + r.h + G;
+        // No clean move: slide as far as there is room, away from the widget's side.
+        const part = opts.map(function (o) {
+            const cur = view[o.ax], max = o.ax === 'left' ? vw - G - ow : vh - bottomGap() - oh;
+            const to = Math.max(G, Math.min(max, cur + o.d));
+            return { ax: o.ax, to: to, moved: Math.abs(to - cur) };
+        }).sort(function (a, b) { return b.moved - a.moved; })[0];
+        if (part && part.moved > 0) view[part.ax] = part.to;
     }
 
     const MIN_FRAME = 48;
@@ -4044,7 +4010,7 @@
     // The status bar answers 'always' | 'hover' | 'off' for itself.
     function barShown() { return cfg.barMode !== 'off' && !fullActive(); }     // none in fullscreen (user)
     function barPinOnly() { return cfg.barMode === 'hover'; }
-    function barFades() { return cfg.barMode === 'hover' && cfg.barStillFade !== false; }
+    function barFades() { return cfg.barMode === 'hover'; }
 
     // Height the bar claims BELOW the picture instead of over it. Only 'always' docks: a bar that
     // fades cannot own layout, or the picture would resize itself every time the bar came and went.
@@ -4179,8 +4145,7 @@
         if (!w || !h) return 1;
         if (view && view.fixedW != null) return Math.min(maxScale(), view.fixedW / w, view.fixedH / h);
         const m = viewportBox();
-        const mh = view && view.capH ? Math.min(m.h, view.capH) : m.h;
-        return Math.min(fromShown(cfg.zoomLimit), maxScale(), m.w / w, mh / h);
+        return Math.min(fromShown(cfg.zoomLimit), maxScale(), m.w / w, m.h / h);
     }
 
     const MIN_MEDIA = 32;
@@ -4194,7 +4159,6 @@
     function reflow() {
         if (!view) return;
         const g = growBox();
-        if (view.capH) g.h = Math.min(g.h, view.capH);
         view.imgW = view.natW * view.scale;
         view.imgH = view.natH * view.scale;
         const mw = Math.min(minFrameW(), g.w);
@@ -5014,7 +4978,7 @@
     const BAR_SLIDER_W = 100;
     const BAR_ZOOM_GAP = 0;     // inside the cluster: the readout's own padding is the gap
     // The readout slot. Measured: at 11px system-ui the widest reading the zoom ceiling can
-    // produce ("6,400%", MAX_SCALE_ABS) is 35px, plus .zval's 6px of padding. The slot is
+    // produce ("6,400%" at 64×) is 35px, plus .zval's 6px of padding. The slot is
     // FIXED because the slider's right edge and the buttons' left edge are both pinned, so a
     // slot that tracked the text would move one of them — which is the skip `E34` exists to
     // prevent. A short reading therefore leaves slack after it; trimming 52 to 44 is as far as
@@ -5550,7 +5514,6 @@
     // A shadow with no SPREAD is half-hidden under the box: its own edge sits on the box's, so the
     // darkest part visible outside is 50% of the colour. Spread pushes the solid part out first.
     function shadowCss() {
-        if (!cfg.shadow) return 'none';
         const size = 24;
         const a = 0.5;
         if (!size || !a) return 'none';
@@ -5569,7 +5532,7 @@
         host.style.setProperty('--barfade', barFadeMs() + 'ms');
         const bw = borderPx();
         box.style.border = bw > 0 ? bw + 'px solid ' + cfg.borderColor : 'none';
-        box.style.borderRadius = cfg.cornerRadius + 'px';
+        box.style.borderRadius = CORNER_RADIUS + 'px';
         box.style.boxShadow = shadowCss();
         paintOver(box, 'background-color', '#1e1e2e');
         if (bw > 0) paintOver(box, 'border-color', cfg.borderColor);
@@ -5611,7 +5574,6 @@
             imgW: 0, imgH: 0, frameW: 0, frameH: 0, ox: 0, oy: 0, left: 0, top: 0,
             // null until a hand resize pins the edges; resizeBy() is the only writer.
             fixedW: null, fixedH: null,
-            capH: null,             // frame height clearWidget() shrank it to, so it ends above the widget
             anchor: null,           // the remembered spot it was placed by; posApply() sets it
         };
         reflow();
@@ -5779,7 +5741,6 @@
         view.natW = res.w;
         view.natH = res.h;
         view.reason = res.reason || null;
-        view.capH = null;
         view.fixedW = view.fixedH = null;      // a hand-set size belongs to the picture it was set on
         view.fitScale = fitScaleFor(res.w, res.h);
         view.scale = view.fitScale;
@@ -6554,7 +6515,6 @@
 
     function convertWanted(fmt) {
         if (!fmt || cfg.saveConvert === 'off' || fmt.animated || fmt.fmt === cfg.saveConvert) return false;
-        if (cfg.saveConvertFrom === 'modern') return ['avif', 'webp', 'jxl'].indexOf(fmt.fmt) >= 0;
         return fmt.fmt === 'avif';
     }
 
@@ -6599,7 +6559,7 @@
             g.drawImage(bmp, 0, 0);
             if (bmp.close) bmp.close();
             const mime = CONVERT_MIME[cfg.saveConvert];
-            const out = await new Promise(function (r) { c.toBlob(r, mime, Math.max(0.1, Math.min(1, cfg.saveJpegQuality / 100))); });
+            const out = await new Promise(function (r) { c.toBlob(r, mime, JPEG_QUALITY); });
             c.width = c.height = 0;
             return out && out.type === mime ? out : null;
         } catch (e) {
@@ -7104,7 +7064,7 @@
     // ------------------------------------------------------------- interaction
 
     let active = null;      // element currently zoomed or pending
-    let activeSmall = false; // it is an avatar under smallBelow: shown only when big, never over it
+    let activeSmall = false; // it is an avatar under SMALL_BELOW: shown only when big, never over it
     let activeShown = null; // what that element was displaying — the second URL ⊘ blocks
     let token = null;       // cancellation token for the in-flight resolve
     let timer = null;
@@ -7134,35 +7094,13 @@
     let lastUserAct = 0;            // the last press or key; a close soon after is the user's doing
     const USER_QUIET_MS = 2500;
     let modifierDown = false;
-    let hotTap = false;         // the hotkey is down and nothing else has happened since: a tap if it comes up
     let hotLast = { t: 0, x: 0, y: 0 };    // 'modifier': the last press, for a quick second one
     let hotQuiet = false;       // 'modifier': this press closed a pinned window; it shows nothing until up
     const HOT_DOUBLE_MS = 450;
     let releasedOn = null;      // 'modifier': the picture whose preview the hotkey's release closed
     let pinOnShow = null;       // ...pressed again over it: pinned the moment it paints
     let saveOnShow = null;      // middle-pressed while its preview was still loading: saved the moment it paints
-    let hzOff = false;          // toggled off by the hotkey, for this tab
     let pressHeld = false;      // any button down, ours or the page's: the hotkey belongs to the drag
-
-    const OFF_KEY = 'hoverZoomOff';
-    try {
-        if (typeof GM_getTab === 'function') GM_getTab(function (t) { hzOff = !!(t && t[OFF_KEY]); });
-        else hzOff = sessionStorage.getItem(OFF_KEY) === '1';
-    } catch (e) { /* no tab storage: previews start on */ }
-
-    // A tap of the hotkey in toggle mode: previews off for this tab, or back on.
-    function setOff(on) {
-        hzOff = on;
-        try {
-            if (typeof GM_getTab === 'function') {
-                GM_getTab(function (t) { t = t || {}; t[OFF_KEY] = on; GM_saveTab(t); });
-            } else sessionStorage.setItem(OFF_KEY, on ? '1' : '0');
-        } catch (e) { /* the switch still holds for this page */ }
-        if (on && view) dismiss();
-        toast(on ? 'Previews off in this tab — tap ' + hotkeyName() + ' to turn them back on'
-                 : 'Previews on');
-        dbg('previews toggled by the hotkey', { off: on });
-    }
 
     function hotkeyName() { return { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift' }[cfg.modifierKey] || 'the hotkey'; }
 
@@ -7517,14 +7455,14 @@
     const doorScanSeen = new Set();     // chain|path read on this page
 
     function doorScanSoon() {
-        if (cfg.doorScan === false || !isTopFrame) return;
+        if (!cfg.hoverPreload || !isTopFrame) return;
         clearTimeout(doorScanTimer);
         doorScanTimer = setTimeout(doorScan, 1500);
     }
 
     // Every grid of linked thumbnails no rule covers yet: read a few of their linked pages, one at a time, as a hover would.
     async function doorScan() {
-        if (doorScanBusy || cfg.doorScan === false || !siteEnabled() || CAPTCHA_HERE || !document.body) return;
+        if (doorScanBusy || !cfg.hoverPreload || !siteEnabled() || CAPTCHA_HERE || !document.body) return;
         const host = pageHost(), path = pagePath(), today = areaDay();
         const memo = (cfg.doorScanned || {})[host] || {};
         const els = new Map(), items = [];
@@ -8409,7 +8347,7 @@
         });
         const cls = typeof t.className === 'string' ? t.className.trim() : '';
         const shown = sizeOf(el || t);
-        const tooSmall = shown.w < cfg.minDisplayed && shown.h < cfg.minDisplayed;
+        const tooSmall = shown.w < MIN_DISPLAYED && shown.h < MIN_DISPLAYED;
         return {
             target: t.tagName + (t.id ? '#' + t.id : '') +
                 (cls ? '.' + cls.split(/\s+/).slice(0, 2).join('.') : ''),
@@ -8427,7 +8365,7 @@
                 : el === t ? 'the hover target itself'
                     : 'looked through the cover to ' + el.tagName +
                       (el.id ? '#' + el.id : '') + ' — ' + (shownUrl(el) || '').slice(0, 120),
-            sizeGate: shown.w + '×' + shown.h + ' displayed, minDisplayed ' + cfg.minDisplayed +
+            sizeGate: shown.w + '×' + shown.h + ' displayed, minDisplayed ' + MIN_DISPLAYED +
                 (tooSmall ? ' — REFUSED, both sides under it' : ' — passes'),
             blockList: !cfg.blockList || !cfg.blockList.length ? 'empty'
                 : cfg.blockList.length + ' entries — ' + (blocked(shownUrl(el || t)) ? 'MATCHES the shown URL' : 'no match'),
@@ -8470,7 +8408,7 @@
         return { w: Math.round(r.width), h: Math.round(r.height) };
     }
 
-    // ---- small pictures: under smallBelow, only an avatar or an emoji previews
+    // ---- small pictures: under SMALL_BELOW, only an avatar or an emoji previews
     const AVATAR_MIN_PX = 96;       // the original's longer side
     const AVATAR_UPSIZE = 2.4;      // times the size on the page
     const EMOJI_ALT_RE = /^\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\p{Extended_Pictographic}\p{Emoji_Component}‍️\s]*$/u;
@@ -8484,7 +8422,7 @@
         if (cfg.activation === 'modifier') return null;     // the key asked for this one
         const emoji = side < EMOJI_MAX_SHOWN && emojiSign(el);
         if (emoji && cfg.smallEmoji) return 'emoji';
-        if (side >= cfg.smallBelow) return null;
+        if (side >= SMALL_BELOW) return null;
         if (emoji) return 'refuse';
         const ratio = displayed.w / Math.max(1, displayed.h);
         if (cfg.smallAvatars && ratio >= 0.75 && ratio <= 1.33) return 'avatar';
@@ -8549,7 +8487,7 @@
             const url = shownUrl(el);
             if (!url) return;
             buildEmoji();
-            const size = Math.max(32, Math.min(1000, cfg.emojiSize | 0));
+            const size = EMOJI_SIZE;
             emojiImg.style.width = emojiImg.style.height = size + 'px';
             emojiImg.src = url;
             emojiEl.style.display = 'block';
@@ -8705,7 +8643,7 @@
         if (mouseDown) return;
         if (cfg.activation === 'modifier' && !modifierHeld(e) && !modifierDown) return;
         if (cfg.activation !== 'modifier' &&
-            (hzOff || (!cfg.hotkeyToggle && (modifierDown || modifierHeld(e))))) return;
+            (modifierDown || modifierHeld(e))) return;
 
         const el = eligible(e.target, e.clientX, e.clientY);
         if (debugOn()) dbg('hover', hoverReport(e.target, el, e));
@@ -8742,10 +8680,10 @@
         const displayed = sizeOf(el);
         const small = smallKind(el, displayed);
         if (small === 'emoji') { emojiHover(el, displayed); return; }     // an emoji may be tinier than minDisplayed
-        if (displayed.w < cfg.minDisplayed && displayed.h < cfg.minDisplayed) return;
+        if (displayed.w < MIN_DISPLAYED && displayed.h < MIN_DISPLAYED) return;
         if (small === 'refuse') {
             if (debugOn()) dbg('small picture, not an avatar or emoji — no preview', { shown: displayed.w + '×' + displayed.h,
-                smallBelow: cfg.smallBelow, emoji: emojiSign(el) || 'no', smallEmoji: cfg.smallEmoji, smallAvatars: cfg.smallAvatars });
+                smallBelow: SMALL_BELOW, emoji: emojiSign(el) || 'no', smallEmoji: cfg.smallEmoji, smallAvatars: cfg.smallAvatars });
             return;
         }
 
@@ -8793,7 +8731,7 @@
             holding = false;
             if (heldHit) { paint(heldHit); return; }
             if (!myToken.done) { if (resolving) showSpinner(); return; }   // hits paint directly from here
-            if (myToken.small && cfg.bigChip) bigChipShow(el, myToken.small);
+            if (myToken.small) bigChipShow(el, myToken.small);
             if (myToken.failure) await showFallback(el, myToken, myToken.failure);
         }, holdMs);
         timer = setTimeout(async function () {
@@ -8826,7 +8764,7 @@
                 if (hh ? hoverHold === hh : myToken === token) { hoverDone(); actLineSet('L9', 'done'); actMomentPop('M2'); }
                 if (avArea && !myToken.cancelled && !avSeen) areaApply('avatarAreas', vdForget, chain, path);
                 if (holding) return;            // the wait's timer paints, or shows the failure
-                if (!got && !myToken.cancelled && active === el && myToken.small && cfg.bigChip) bigChipShow(el, myToken.small);
+                if (!got && !myToken.cancelled && active === el && myToken.small) bigChipShow(el, myToken.small);
                 if (!got && !myToken.cancelled && active === el && myToken.failure)
                     await showFallback(el, myToken, myToken.failure);
             } finally {
@@ -9113,7 +9051,6 @@
         }
         swallowNextClick = false;
         lastUserAct = Date.now();
-        hotTap = false;
         pressHeld = true;
         if (e.button === 2 && placed && dimEl && e.composedPath && e.composedPath()[0] === dimEl) {
             e.preventDefault();
@@ -9201,7 +9138,7 @@
     }, 'event'), true);
     // No keyup ever comes for a modifier held through Alt+Tab or Ctrl+Tab, so blur forgets it.
     window.addEventListener('blur', function () {
-        modifierDown = false; hotTap = false; hotQuiet = false;
+        modifierDown = false; hotQuiet = false;
         if (!placed) cancel();
     });
     window.addEventListener('resize', function () {
@@ -9241,7 +9178,7 @@
         if (e.key === 'Escape') {
             cancel();                           // onPinKey has already handled the placed case
         }
-        if (!isHotkey(e)) { hotTap = false; return; }
+        if (!isHotkey(e)) return;
         if (e.repeat || modifierDown) return;
         // Whatever is being dragged owns the hotkey: Ctrl there means "no snapping".
         if (drag || twBusy() || pressHeld) return;
@@ -9269,7 +9206,6 @@
             else pinOnShow = active;
             return;
         }
-        if (cfg.hotkeyToggle) { hotTap = true; return; }
         if (view && box && box.classList.contains('on')) {
             lastUserAct = Date.now();
             dismiss();
@@ -9287,8 +9223,6 @@
             cancel();
             return;
         }
-        if (hotTap && cfg.hotkeyToggle && isTopFrame && !(e.key === 'Control' && (galPeek || Date.now() - galPeekTapAt < 100))) setOff(!hzOff);   // Ctrl there is the gallery's key
-        hotTap = false;
     }, true);
 
     // → / ← with nothing open is ▶ / ◀ on the widget. Bubble phase on window, so a page that handles
@@ -10220,7 +10154,7 @@
         if (!eligibleDirect(el) || latePlayerArea(el)) return false;
         const s = tourSize(el);
         if (!s) return true;
-        if (s.w && s.w < cfg.minDisplayed && s.h && s.h < cfg.minDisplayed) return false;
+        if (s.w && s.w < MIN_DISPLAYED && s.h && s.h < MIN_DISPLAYED) return false;
         if (stripShaped(s.w, s.h) || siteLogo(el)) return false;
         return Math.max(s.w, s.h) >= floor;
     }
@@ -10313,10 +10247,10 @@
     const GRID_RUN = 4;         // pictures of one size that make a grid
     let floorMemo = null;
 
-    // The widget's floor: tourMinDisplayed, or a thumbnail grid's own size when fewer than two
+    // The widget's floor: TOUR_MIN, or a thumbnail grid's own size when fewer than two
     // pictures reach it. Profile-linked pictures (avatars) never form a grid. See TOUR.md §1a.
     function idleFloor() {
-        const base = Math.max(0, cfg.tourMinDisplayed | 0);
+        const base = Math.max(0, TOUR_MIN);
         const key = pageKey() + '|' + base;
         if (floorMemo && floorMemo.key === key && Date.now() - floorMemo.t < TOUR_LIST_MS) return floorMemo.floor;
         let floor = base;
@@ -10398,7 +10332,6 @@
     // Drops every later copy of a picture already in the list; the first stays. Counts what it dropped.
     let tourDupes = 0, widgetDupes = 0;
     function tourDedupe(list, isTour) {
-        if (!cfg.tourSkipDupes) { if (isTour) tourDupes = 0; else widgetDupes = 0; return list; }
         const seen = new Set(), out = [];
         list.forEach(function (e) {
             let k = typeof e.pk === 'string' ? e.pk : e.pk === undefined && e.url ? e.url : null;     // a placeholder is never a duplicate
@@ -10503,7 +10436,7 @@
 
     // Samples a preloaded entry's thumbnail; one matching an earlier thumbnail is checked on the originals, and a match drops it from the slideshow.
     async function fpTake(el, res) {
-        if (!cfg.tourSkipDupes || !el || el.tagName !== 'IMG' || !res || res.video || !res.url) return;
+        if (!el || el.tagName !== 'IMG' || !res || res.video || !res.url) return;
         const pk = plKey(el), thumb = pictureUrl(el);
         if (typeof pk !== 'string' || !thumb || fpOf.has(pk) || dupOf.has(pk)) return;
         if (!(el.naturalWidth * el.naturalHeight <= FP_THUMB_PX) || (fpFails.get(hostOf(thumb)) || 0) >= FP_STRIKES) return;
@@ -11829,7 +11762,7 @@
     function postEnd() {
         const b = document.body;
         const key = location.href + '|' + document.getElementsByTagName('*').length + '|' + vpW() + 'x' + vpH() + '|' +
-            (b ? b.scrollHeight : 0) + '|' + (cfg.tourMinDisplayed | 0);
+            (b ? b.scrollHeight : 0) + '|' + (TOUR_MIN);
         const m = postEndMemo;
         if (m && m.key === key && (!m.pe || !m.pe.cut || m.pe.cut.isConnected) &&
             (!m.pe || !m.pe.g || m.pe.g.every(function (e) { return e.isConnected; }))) return m.pe;
@@ -11840,7 +11773,7 @@
 
     // { cut, how } — the first element a slideshow of the post leaves out — or null (with `why` for the debug line).
     function postEndNow() {
-        const floor = Math.max(0, cfg.tourMinDisplayed | 0);
+        const floor = Math.max(0, TOUR_MIN);
         const g = postGroup();
         if (g) {
             const lead = nests(g) ? { why: 'replies nest', el: null } : postLead(g[0], floor);
@@ -12423,7 +12356,7 @@
     // wall (`force`) the page is scrolled on by a screen, as a reader would: never to the bottom,
     // which skips the middle of a feed that mounts only near the viewport (Google in Firefox).
     async function tourAskMore(force) {
-        if (excBusy || excSpent || !cfg.tourLoadMore) return false;
+        if (excBusy || excSpent) return false;
         if (!force && Date.now() - excAt < EXC_COOL_MS) return false;
         if (excStillDead()) { excSpent = true; dbg('load more: this page loaded nothing last time and has not grown'); return false; }
         if (!force && !excBottomShown()) return false;
@@ -12869,7 +12802,7 @@
             if (u.indexOf('data:') === 0 || u.indexOf('blob:') === 0) return;
             const w = parseInt(n.getAttribute('width') || '0', 10) || 0;
             const h = parseInt(n.getAttribute('height') || '0', 10) || 0;
-            if ((w || h) && w < cfg.minDisplayed && h < cfg.minDisplayed) return;
+            if ((w || h) && w < MIN_DISPLAYED && h < MIN_DISPLAYED) return;
             if ((w || h) && Math.max(w, h) < floor) return;
             seen.add(u);
             out.push({ el: n, url: u, x: 0, y: 0, h: 0, n: out.length, page: page });
@@ -12884,7 +12817,7 @@
     let crossNext = null, crossBusy = false, crossSpent = false, crossPage = 1;
 
     async function tourCross() {
-        if (crossBusy || crossSpent || !cfg.tourCrossPage) return false;
+        if (crossBusy || crossSpent) return false;
         // A tour confined to part of this page has no business on the next one. Not spent: } widens.
         if (tourConfined()) {
             dbg('no next page — the tour is confined to ' + (tour.postOnly ? 'the post' : describeEl(tour.scope)) + '; } widens it');
@@ -12960,7 +12893,7 @@
     function tourExhausted() {
         if (tour && tour.gal) return galWhole(tour.gal);
         const scoped = tourConfined();
-        return (excSpent || !cfg.tourLoadMore) && (crossSpent || !cfg.tourCrossPage || scoped);
+        return excSpent && (crossSpent || scoped);
     }
 
     // ▶ on the last picture: more if the page has any, otherwise the slideshow ends.
@@ -13548,7 +13481,7 @@
     // Queue the pictures the current level covers, nearest the screen first.
     function pgFill() {
         if (!cfg.hoverPreload || tour || !pgLevel || !siteEnabled() || CAPTCHA_HERE) return;
-        const rounds = cfg.galleryPreload && ahRoundsLeft && galMarksHere();      // M1: L2 waits for the gallery rounds
+        const rounds = cfg.hoverPreload && ahRoundsLeft && galMarksHere();      // M1: L2 waits for the gallery rounds
         const level = plDepth() ? 1 : rounds ? Math.min(pgLevel, 2) : pgLevel;         // saving data: only what is on screen
         const h = vpH();
         if (!(h > 0)) return;
@@ -13638,7 +13571,7 @@
     const GAL_LAG_MS = 1000;            // later than this = the page froze: the frame goes and preloading stops for the page
     const GAL_SETTLE_MS = 700;          // the frame counts once no picture has arrived for this long
     const GAL_QUIET_CAP_MS = 4000;      // from DOMContentLoaded: the frame reports by then whatever it has
-    const GAL_MIN_H = 120;              // rows never shorter: a bigger gallery is laid out as pages (cfg.galleryRowMin)
+    const GAL_MIN_H = 120;              // rows never shorter when the screen's height is unknown (galMinH)
     const GAL_STRIP_H = 62;            // the page and picture rows under the clicked picture
     const GAL_STRIP_H1 = 34;            // the picture row alone: a one-page gallery
     const GAL_STRIP_DL = 26;            // the download row the strip gains while this site has downloads
@@ -13800,7 +13733,7 @@
             if (!thumb) return;
             const w = parseInt(n.getAttribute('width') || '0', 10) || 0;
             const h = parseInt(n.getAttribute('height') || '0', 10) || 0;
-            if ((w || h) && w < cfg.minDisplayed && h < cfg.minDisplayed) return;
+            if ((w || h) && w < MIN_DISPLAYED && h < MIN_DISPLAYED) return;
             if (cfg.skipFurniture && decorativeReason(n)) return;
             if (galSiteFurniture(n)) return;
             const k = domChain(n);
@@ -15124,7 +15057,7 @@
     // M10: with G: pressed, L20 waits until L17 has the first next gallery's thumbnails.
     function galL17First(set) {
         const c = galEndless() ? galChain : null;
-        if (!galStepG || galLast || galPreStop || !cfg.galleryPreload || !ahG || !c || c.hrefs[c.at] !== set.href) return false;
+        if (!galStepG || galLast || galPreStop || !cfg.hoverPreload || !ahG || !c || c.hrefs[c.at] !== set.href) return false;
         const h = c.hrefs[c.at + 1];
         return !!h && ahG.first !== h;
     }
@@ -15201,9 +15134,10 @@
         return out;
     }
 
-    // The smallest row height the user allows.
+    // The smallest row height: 60 % of a row on a full screen, so a short window gets fewer rows, not tiny ones.
     function galMinH() {
-        return Math.max(48, +cfg.galleryRowMin || GAL_MIN_H);
+        const want = Math.max(1, Math.round(+cfg.galleryRows) || 5), sh = typeof screen !== 'undefined' && screen.availHeight || 0;
+        return sh ? Math.max(48, Math.round(sh / want * 0.6)) : GAL_MIN_H;
     }
 
     // A paged gallery's rows in a window H tall: cfg.galleryRows rows filling it, unless that makes them shorter than galMinH(); then as many of that height as fit, spread down the height.
@@ -15531,7 +15465,6 @@
     }
 
     const GAL_TIP_P = '#89b4fa', GAL_TIP_G = '#a6e3a1';     // P: and G: on the page row, and Page / Gallery in their tips
-    const GAL_ALL_TIP = 'Endless also opens galleries you have already viewed. Off by default: Endless loads galleries ahead of you, so including viewed ones can use a lot of network traffic on pictures you may not look at again.';
 
     // ▶ on the last page: "No more pages" in red for GAL_NOMORE_MS, and ✕ beside ▶ until the page changes.
     let galNoMoreUntil = 0, galNoMoreT = 0, galNoMoreSet = null, galNoMoreText = 'No more pages';
@@ -15856,7 +15789,7 @@
     }
     // A gallery preview (not a slideshow step) at position k: its position, and its page keys while the page is laid out.
     function hpNote(set, k) {
-        if (!cfg.galleryPattern || !isTopFrame) return;
+        if (!isTopFrame) return;
         if (!hpSeen.has(set.href)) hpSeen.set(set.href, { h: new Set(), k: new Set() });
         const s = hpSeen.get(set.href), P = (set.pages && set.pages[set.page]) || [0, set.pics.length];
         s.h.add(k);
@@ -15867,7 +15800,7 @@
         const s = set && hpSeen.get(set.href);
         if (!s) return;
         hpSeen.delete(set.href);
-        if (!cfg.galleryPattern || !s.h.size) return;
+        if (!s.h.size) return;
         const list = galLists.get(set.href), n = Array.isArray(list) && galWhole(set) ? list.length : 0;
         hpMemo = null;
         const st = hpStore(), host = pageHost(), rec = { n: n, h: Array.from(s.h).sort(function (a, b) { return a - b; }), k: Array.from(s.k) };
@@ -15881,7 +15814,7 @@
     }
     // The open gallery's pattern pictures, built cells or stand-ins; none with G: pressed before a preview (M10).
     function hpFor(set, list) {
-        if (!cfg.galleryPattern || (galStepG && galEndless() && !(ahG && ahG.saw)) || !Array.isArray(list)) return [];
+        if ((galStepG && galEndless() && !(ahG && ahG.saw)) || !Array.isArray(list)) return [];
         const P = (set.pages && set.pages[set.page]) || [0, set.pics.length];
         const ix = set.hpIx = hpResolve(hpPick((hpStore()[pageHost()] || []).filter(function (x) { return x && x.k; })), list.length, galWhole(set), P[0], Math.min(P[1], set.pics.length), set.hpL, set.asp);
         return ix.map(function (i) {
@@ -15993,7 +15926,6 @@
 
     // May a door join the queue? Asked once, when it joins, never again (a gallery seen on the way must not drop out).
     function galChainOk() {
-        if (cfg.galleryEndlessViewed) return function () { return true; };
         const s = galList(GAL_SEEN_KEY), v = galList(GAL_VISITED_KEY);
         return function (h) { return !s.has(h) && !v.has(h); };
     }
@@ -16158,7 +16090,7 @@
         return galChainOpen(c.at + dir, dir, dir > 0 ? 0 : 1e9, pic);
     }
 
-    // Slideshow past a gallery's end: a user step stops once with a note (galleryEndlessStop), the next crosses; the queue's ends stop for good. False: not endless here.
+    // Slideshow past a gallery's end: a user step stops once with a note, the next crosses; the queue's ends stop for good. False: not endless here.
     function galSeam(dir, user, pic) {
         const c = galEndless() ? galChain : null;
         if (!c || !galCur || !tour || !tour.gal) return false;
@@ -16166,7 +16098,7 @@
         if (c.hrefs[c.at] !== galCur.href) return false;
         if (dir > 0 && galLast) { seamDir = 0; seamNote('End of this gallery: stopped (Last)'); return true; }
         if (dir > 0 && c.at === c.hrefs.length - 1) galChainExtend(c);
-        const stop = user && cfg.galleryEndlessStop;
+        const stop = user;
         if (dir > 0 ? c.at >= c.hrefs.length - 1 : c.at <= 0) {
             seamDir = 0;
             if (dir > 0) galChainFollow(c);
@@ -16453,16 +16385,6 @@
     }
 
     // The menu or Settings: endless includes galleries already viewed.
-    function galEndlessViewedSet(on) {
-        reloadSettings();
-        cfg.galleryEndlessViewed = on;
-        saveSettings();
-        refreshPanel();
-        if (on && galChain) galChainWiden(galChain);
-        galEndlessPaint();
-        if (galCur) galPageNote(galCur);
-    }
-
     // ⓘ: every control of the open gallery and what its numbers mean, in the menu's box.
     function galInfoShow(btn) {
         const b = btn.getBoundingClientRect();
@@ -16798,7 +16720,7 @@
             galHide('fail: no pictures found on the linked page');
             return;
         }
-        const g1 = !galLook && galStepG && galEndless() && !galLast && cfg.galleryPreload && !galPreStop;     // M10: page 2 after L17's first gallery (galL17First)
+        const g1 = !galLook && galStepG && galEndless() && !galLast && cfg.hoverPreload && !galPreStop;     // M10: page 2 after L17's first gallery (galL17First)
         const pages = galLook || g1 ? 1 : 2;
         if (list.length > pages * galPer(null)) list = list.slice(0, pages * galPer(null));     // the first two pages (the preview: one); galFeed brings the rest as they are wanted
         let timer = 0, failed = 0;
@@ -16898,7 +16820,7 @@
         if (!p.early) p.img.classList.add('ok');
         p.img.__hzItem = p.item;
         cell.appendChild(p.img);
-        if (cfg.gallerySavedMarks && saved.has(p.item.thumb)) cell.appendChild(galSavedIcon('svd'));
+        if (cfg.galleryTicks && saved.has(p.item.thumb)) cell.appendChild(galSavedIcon('svd'));
         const enter = function () { if (set.pv) galPv(p.img); else galNoPv(set); };
         cell.addEventListener('mouseenter', function () {
             if (galMovedAt < galLaidAt) { galStill = { set: set, cell: cell, go: enter }; return; }     // the cells moved under a still pointer: not a hover
@@ -16935,7 +16857,7 @@
         plKeep.forEach(function (k) { const it = keepItem.get(k.url); if (it) kept.add(it); });
         heldBlobs.forEach(function (h, u) { const it = keepItem.get(u); if (it) kept.add(it); });
         galClips.forEach(function (e) { if (e.done) kept.add(e.it); });     // a clip buffered in full
-        const held = cfg.galleryReadyMark ? kept : new Set();
+        const held = kept;
         const mark = function (cell, cls, on) {
             const m = cell.querySelector('.' + cls);
             if (on && !m) { const d = document.createElement('span'); d.className = cls; cell.appendChild(d); }
@@ -16944,8 +16866,8 @@
         set.pics.forEach(function (p, k) {
             const cell = set.cells[k];
             if (!cell) return;
-            const bad = !!cfg.galleryReadyMark && !!p.item && !!p.item.hqFail && !held.has(p.item);     // its original failed: red in place of either
-            const cover = !!cfg.galleryCoverMark && p.item === set.coverItem;
+            const bad = !!p.item && !!p.item.hqFail && !held.has(p.item);     // its original failed: red in place of either
+            const cover = p.item === set.coverItem;
             mark(cell, 'hqx', bad);
             mark(cell, 'cvr', cover);     // a border inside the cell: no size change
             mark(cell, 'rdy', !bad && held.has(p.item));
@@ -17697,7 +17619,7 @@
             });
         }
         const cell = img && img.parentNode;
-        if (cell && cfg.gallerySavedMarks && !cell.querySelector('.svd')) cell.appendChild(galSavedIcon('svd'));
+        if (cell && cfg.galleryTicks && !cell.querySelector('.svd')) cell.appendChild(galSavedIcon('svd'));
     }
 
     // ---- the clicked picture's tools: download all, open the gallery's page
@@ -18894,71 +18816,23 @@
         };
         const sep = function () { const d = document.createElement('div'); d.className = 'sep'; m.appendChild(d); };
         const label = function (text) { const d = document.createElement('div'); d.className = 'lb'; d.textContent = text; m.appendChild(d); };
-        const set = function (key, v) {
-            return function () {
-                reloadSettings();
-                cfg[key] = v;
-                saveSettings();
-                refreshPanel();
-                twRefresh();
-                twOpacity(); galStripFade();
-                galMenuShow(x, y);
-            };
-        };
-        const flip = function (key) {
-            return function () {
-                reloadSettings();
-                cfg[key] = !cfg[key];
-                saveSettings();
-                refreshPanel();
-                twOpacity(); galStripFade();
-                if (key === 'gallerySavedMarks' && galCur) galCur.cells.forEach(function (c) {
-                    const d = c.querySelector('.svd');
-                    if (d && !cfg.gallerySavedMarks) d.remove();
-                });
-                if (key === 'galleryCoverMark' || key === 'galleryReadyMark') galCellMarks(galCur);
-                galMarkSoon();
-                galChipsSync();
-                galMenuShow(x, y);
-            };
-        };
         const xb = document.createElement('span');
         xb.className = 'x';
         xb.textContent = '✕';
         setTip(xb, 'Close this menu');
         xb.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) { galMenuHide(); hideTip(); } });
         m.appendChild(xb);
-        label('The preview opens');
-        [['auto', 'Centred, or under the pointer'], ['cursor', 'Beside the pointer'], ['under', 'Under the pointer'],
-            ['remember', 'Where I last put it, for good']].forEach(function (o) {
-            item(o[1], { radio: cfg.position === o[0] }, set('position', o[0]));
-        });
-        item('Never cover the widget', !!cfg.keepClearWidget, flip('keepClearWidget'));
-        item('Keep the browser link bar uncovered', !!cfg.keepClearStatus, flip('keepClearStatus'));
-        sep();
-        label('The widget');
-        item('→ or ← with nothing open starts the slideshow', !!cfg.tourKeyStart, flip('tourKeyStart'));
-        item('Fade the widgets away from the pointer', !!cfg.tourFade, flip('tourFade'));
         if (galCur || galMarksHere()) {
-            sep();
             label('Galleries');
-            item('Show the ▦ gallery button on every gallery', !!cfg.galleryChips, flip('galleryChips'));
-            item('Tick results whose gallery was seen', !!cfg.galleryTicks, flip('galleryTicks'));
-            item('Mark results something was saved from', !!cfg.gallerySavedMarks, flip('gallerySavedMarks'));
-            item('Mark the cover\'s picture in its gallery', !!cfg.galleryCoverMark, flip('galleryCoverMark'));
-            item('Mark pictures whose full size is ready', !!cfg.galleryReadyMark, flip('galleryReadyMark'));
-            item('Middle-click opens a gallery', !!cfg.galleryMiddle, flip('galleryMiddle'));
             if (galCur) {       // the Endless box's three states
                 const on = !!cfg.galleryEndless;
                 item('Endless mode', { radio: on && !galLast }, function () { if (on) galLastSet(false); else galEndlessSet(true); galMenuShow(x, y); });
                 item('Endless mode: stop after this gallery (Last)', { radio: on && galLast }, function () { if (!on) galEndlessSet(true); galLastSet(true); galMenuShow(x, y); });
                 item('Endless mode off', { radio: !on }, function () { if (on) galEndlessSet(false); galMenuShow(x, y); });
             } else item('Endless mode', !!cfg.galleryEndless, function () { galEndlessSet(!cfg.galleryEndless); galMenuShow(x, y); });
-            item('Show all galleries: include ones already viewed', !!cfg.galleryEndlessViewed, function () { galEndlessViewedSet(!cfg.galleryEndlessViewed); galMenuShow(x, y); }, GAL_ALL_TIP);
-            item('Endless mode: stop once at each gallery\'s end', !!cfg.galleryEndlessStop, flip('galleryEndlessStop'));
             item('Load all of a gallery\'s originals when it opens', !!cfg.galleryLoadAll, function () { galLoadAllSet(!cfg.galleryLoadAll); galMenuShow(x, y); });
+            sep();
         }
-        sep();
         item('All settings…', '⚙', function () { galMenuHide(); showPanel(); });
         if (galFly) { const gh = galFly.href; item('Open the gallery\'s page in a new tab', '↗', function () { galMenuHide(); openOriginal(gh); }); }
         if (galCur) item('Close the gallery', '✕', function () { galMenuHide(); galHide('menu'); });
@@ -19127,7 +19001,7 @@
         galUnitPut(galHole);
     }
 
-    // A hovered door: its chip shows (with galleryChips off) and its pictures are read ahead.
+    // A hovered door: its pictures are read ahead.
     function galDoorHover(el, x, y) {
         if (!isTopFrame) return;
         if (x !== undefined) { galPt.x = x; galPt.y = y; galPtOut = false; }    // mouseover lands before the mousemove that would set it
@@ -19175,7 +19049,7 @@
     // Closed: the ▦ chip; open: a yellow ✕. Left out of the pill when chips show only under the pointer and this one is not.
     function galChipStyle(m) {
         if (m.__hzImg && m.__hzHref && !galBadges.has(m.__hzHref)) galBadgeNote(m.__hzImg, m.__hzHref);
-        const open = galChipOpen(m.__hzHref), shown = open || cfg.galleryChips || galChipHot === m.__hzImg;
+        const open = galChipOpen(m.__hzHref);
         const n = galCountText(m.__hzHref);
         if (m.__hzOpen !== open || m.__hzN !== n || !m.firstChild) {
             m.__hzOpen = open;
@@ -19186,7 +19060,7 @@
             if (n) { const b = document.createElement('b'); b.textContent = n; m.appendChild(b); }
             setTip(m, open ? 'Close this gallery' : 'Show this gallery’s pictures' + (n ? ' (' + (n.slice(-1) === '+' ? 'at least ' + n.slice(0, -1) : n) + ')' : ''));
         }
-        m.className = (open ? 'open' : shown ? '' : 'off') + (n ? ' n' : '') + (open || galThumbsReady(m.__hzHref) ? '' : ' wait');
+        m.className = (open ? 'open' : '') + (n ? ' n' : '') + (open || galThumbsReady(m.__hzHref) ? '' : ' wait');
     }
 
     // ---- storage readout on the gallery's own picture (the hovered door; the corner picture once open), refreshed each second while up
@@ -19795,7 +19669,7 @@
                 return;
             }
             const atp = img.closest('picture') || img;
-            const saved = from.has(h) && cfg.gallerySavedMarks ? galMarkSaved(img, h) : null;
+            const saved = from.has(h) && cfg.galleryTicks ? galMarkSaved(img, h) : null;
             if (!saved) { const x = galMarkFind(atp, GAL_SAVED_MARK); if (x) x.remove(); }
             let m = null;
             if (cfg.galleryTicks) {
@@ -19833,7 +19707,7 @@
         galMarkLog(st);
     }
 
-    // A chip on every door's picture whose area leads to galleries; hidden (spot kept) when galleryChips is off. An area's kind is read once, then this runs again.
+    // A chip on every door's picture whose area leads to galleries. An area's kind is read once, then this runs again.
     function galChipsAll() {
         doorImgs(document).forEach(function (img) {
             const h = galLinkOf(img), at = img.closest('picture') || img;
@@ -20178,7 +20052,7 @@
 
     // Main page, one job at a time (M1): a door's next step (its next AH_THUMBS_STEP thumbnails, or its next original); after a preview, the next door's whole first page; then L2, then L7 or at the bottom L8.
     function galPreNext() {
-        if (!isTopFrame || !cfg.galleryPreload || galPreStop || document.visibilityState === 'hidden' || !siteEnabled() || CAPTCHA_HERE) return;
+        if (!isTopFrame || !cfg.hoverPreload || galPreStop || document.visibilityState === 'hidden' || !siteEnabled() || CAPTCHA_HERE) return;
         galCountNext();
         if (galPre || galFrameStop || galGrowing || galWant || galCur) return;
         const job = ahMainPick();
@@ -20779,7 +20653,7 @@
 
     // At the bottom (M5), this page's M1 lines 1-7 done: the next page's lines 2-6 load ahead (L8). No share-opened rule (user 2026-11-27).
     function nextCheck() {
-        if (!isTopFrame || nextDone || nextBusy || !cfg.galleryPreload || galPreStop || !galMarksHere() || !siteEnabled() || CAPTCHA_HERE) return;
+        if (!isTopFrame || nextDone || nextBusy || !cfg.hoverPreload || galPreStop || !galMarksHere() || !siteEnabled() || CAPTCHA_HERE) return;
         if (!ahAtBottom() || !nextIdle() || ahRoundsLeft || galCnt || plQueue.some(function (j) { return j.page; })) return;
         const href = nextPageIn(document, location.href);
         nextDone = true;
@@ -21067,13 +20941,14 @@
     let panelHost = null;
     let panelFlush = null;      // commits an open "edit as text" box, whatever closes the panel
     let panelPos = null;        // where the panel has been dragged to
-    let advOpen = false;        // the fold survives the re-render every outside write needs
+    let panelTab = 'preview';   // the open tab; survives a re-render and a reload of this tab
+    let panelHelpFrom = 'preview';  // the tab ? goes back to
     let panelOpened = null;     // Undo's snapshot — see openPanel(); MUST outlive a re-render
 
     // What the user entered per site, not knobs: `Reset to defaults` leaves these alone.
     const RESET_KEEPS = ['siteList', 'blockList', 'referrerSites', 'siteAudio', 'videoDelays', 'avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'pagerAreas', 'badgeAreas', 'doorScanned', 'areasAgedOn', 'taughtRules'];
 
-    // Open/closed, the fold, scroll and position for this TAB — sessionStorage is per tab and
+    // Open/closed, the open tab, scroll and position for this TAB — sessionStorage is per tab and
     // per origin, so it follows a same-site link or a refresh and dies with the tab.
     const PANEL_STATE_KEY = 'hz-panel';
 
@@ -21081,7 +20956,7 @@
         if (!isTopFrame) return;
         try {
             sessionStorage.setItem(PANEL_STATE_KEY, JSON.stringify({
-                open: !!panelHost, adv: advOpen, scroll: panelScroll(), pos: panelPos,
+                open: !!panelHost, tab: panelTab, scroll: panelScroll(), pos: panelPos,
             }));
         } catch (e) { /* sandboxed or storage-less page; the panel simply starts fresh */ }
     }
@@ -21091,7 +20966,7 @@
         let s = null;
         try { s = JSON.parse(sessionStorage.getItem(PANEL_STATE_KEY)); } catch (e) { return; }
         if (!s || typeof s !== 'object') return;
-        advOpen = !!s.adv;
+        if (typeof s.tab === 'string') panelTab = s.tab;
         if (s.pos && typeof s.pos.left === 'number' && typeof s.pos.top === 'number') panelPos = s.pos;
         if (!s.open) return;
         openPanel();
@@ -21111,10 +20986,9 @@
         if (panelHost) openPanel();
     }
 
-    // The manager's menu — a fresh visit, so the fold starts shut and Undo re-arms. `panelPos`
-    // is deliberately NOT reset: the window stays where it was last dragged for the life of the tab.
+    // The manager's menu — a fresh visit, so Undo re-arms. `panelPos` and `panelTab` are
+    // deliberately NOT reset: the window stays where it was last left for the life of the tab.
     function showPanel() {
-        advOpen = false;
         panelOpened = null;
         openPanel();
     }
@@ -21139,12 +21013,12 @@
         st.textContent = [
             ':host{all:initial}',
             '*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,sans-serif}',
-            '.panel{position:fixed;width:520px;max-width:94vw;',
+            '.panel{position:fixed;width:540px;max-width:94vw;',
             'max-height:88vh;display:flex;flex-direction:column;overflow:hidden;background:' + C.base + ';',
             'color:' + C.text + ';border:1px solid ' + C.surface2 + ';',
             'border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.75);font-size:13px;',
             'pointer-events:auto}',
-            '.body{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 16px;overscroll-behavior:contain}',
+            '.body{flex:1 1 auto;min-height:min(340px,50vh);overflow:auto;padding:14px 20px 16px;overscroll-behavior:contain}',
             // The title bar is OUTSIDE the scroller, or it is gone the moment you scroll.
             '.head{flex:none;margin:0;display:flex;align-items:baseline;gap:8px;cursor:move;',
             'padding:10px 20px 9px;font-size:15px;font-weight:600;color:' + C.text + ';',
@@ -21153,10 +21027,16 @@
             // Every part of the panel that is not text or a control is a handle — see
             // dragBg(). These two rules only make the cursor agree with it; the later,
             // more specific control rules (.row label, input[type=checkbox], …) still win.
-            '.panel,.body,.row,.foot,.listwrap,.addrow,.entries,.listbtns,.entry,',
-            'details.adv{cursor:move}',
-            'h3,p,span,b,.hint,.listdesc,.listhead,.listex,.empty,.intro,.guide{cursor:text}',
+            '.panel,.body,.row,.foot,.listwrap,.addrow,.entries,.listbtns,.entry,.tabs{cursor:move}',
+            'h3,p,span,b,.hint,.listdesc,.listhead,.listex,.empty,.guide{cursor:text}',
             'label,summary,button,select,input,textarea{cursor:auto}',
+            '.tabs{flex:none;display:flex;flex-wrap:wrap;gap:0 2px;padding:4px 14px 0;border-bottom:1px solid ' + C.surface + '}',
+            '.tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:6px 9px 5px;color:' + C.sub + ';font-size:12.5px}',
+            '.tabs button:hover{background:none;color:' + C.text + '}',
+            '.tabs button.on{color:' + C.text + ';border-bottom-color:' + C.blue + '}',
+            '.head .help{margin-left:auto;align-self:center;padding:1px 8px;font-size:12px;font-weight:600}',
+            '.head .help.on{background:' + C.blue + ';color:' + C.base + ';border-color:' + C.blue + '}',
+            '.pane>h3:first-child{margin-top:4px}',
             'h3{margin:18px 0 8px;font-size:12px;font-weight:600;text-transform:uppercase;',
             'letter-spacing:.06em;color:' + C.sub + ';border-bottom:1px solid ' + C.surface + ';padding-bottom:5px}',
             '.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0}',
@@ -21217,21 +21097,11 @@
             '.listtext{width:100%;height:150px;margin-top:8px;resize:vertical;',
             'font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.5}',
             '.edittext{padding:4px 10px;font-size:11px}',
-            'details.adv{margin-top:20px;border-top:1px solid ' + C.surface + ';padding-top:4px}',
-            'details.adv summary{cursor:pointer;list-style:revert;padding:8px 0;font-size:12px;',
-            'font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:' + C.sub + '}',
-            'details.adv summary:hover{color:' + C.text + '}',
-            'details.adv summary .hint{text-transform:none;letter-spacing:0;font-weight:400}',
-            'details.adv h3:first-of-type{margin-top:6px}',
-            '.intro{font-size:12.5px;line-height:1.55;color:' + C.text + ';margin:0 0 10px}',
-            '.intro b{color:' + C.blue + ';font-weight:600}',
-            '.guide{display:none;margin:2px 0 14px;padding:12px 14px;border-radius:8px;',
+            '.guide{margin:2px 0 4px;padding:12px 14px;border-radius:8px;',
             'background:' + C.surface + ';font-size:12px;line-height:1.55;color:#bac2de}',
-            '.guide.open{display:block}',
             '.guide p{margin:0 0 9px}',
             '.guide p:last-child{margin-bottom:0}',
             '.guide b{color:' + C.text + ';font-weight:600}',
-            '.guidebtn{margin-bottom:14px;padding:5px 12px;font-size:12px}',
             '.wcwrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);pointer-events:auto}',
             '.wc{width:560px;max-width:94vw;max-height:90vh;overflow:auto;padding:14px 18px;background:' + C.base + ';color:' + C.text + ';',
             'border:1px solid ' + C.surface2 + ';border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.75)}',
@@ -21282,8 +21152,8 @@
         // Text and controls keep their own press; everything else — padding, gaps, the row
         // background, the panel itself — moves the window. Only the drag path calls
         // preventDefault(), so selecting and copying the text still works normally.
-        const TEXTY = 'label,p,summary,h3,span,b,.hint,.listdesc,.listhead,.listex,' +
-            '.empty,.intro,.guide,.auto';
+        const TEXTY = 'label,p,h3,span,b,.hint,.listdesc,.listhead,.listex,' +
+            '.empty,.guide,.auto';
 
         // A press on a scrollbar belongs to the scrollbar. It reports the scrolling element
         // as its target, so without this the body cannot be scrolled by its own bar.
@@ -21298,8 +21168,8 @@
         function dragBg(e) {
             const t = e.target;
             if (!t || t.nodeType !== 1) return false;
-            if (t.closest && t.closest('.head')) return true;       // the title bar, text and all
             if (/^(INPUT|SELECT|TEXTAREA|BUTTON|OPTION)$/.test(t.tagName)) return false;
+            if (t.closest && t.closest('.head')) return true;       // the title bar, text and all
             if (t.closest && t.closest(TEXTY)) return false;
             if (onScrollbar(t, e)) return false;
             return true;
@@ -21331,8 +21201,17 @@
         const h = document.createElement('h2');
         h.className = 'head';
         setTip(h, 'Drag to move');
-        h.textContent = 'Hover Zoom — settings';
+        h.appendChild(document.createTextNode('Hover Zoom — settings'));
+        const helpBtn = document.createElement('button');
+        helpBtn.type = 'button';
+        helpBtn.className = 'help' + (panelTab === 'help' ? ' on' : '');
+        helpBtn.textContent = '?';
+        setTip(helpBtn, 'How it works');
+        h.appendChild(helpBtn);
         panel.appendChild(h);
+        const tabBar = document.createElement('div');
+        tabBar.className = 'tabs';
+        panel.appendChild(tabBar);
 
         const body = document.createElement('div');
         body.className = 'body';
@@ -21365,13 +21244,9 @@
 
         let mount = body;
 
-        // Every collected log in one block: ☑ logging, name and count, Copy / Show / Export / Clear; then Export all / Clear all.
+        // Every collected log, under its own heading: ☑ logging, name and count, Copy / Show / Export / Clear; then Export all / Clear all.
         function dataRows() {
             const refreshers = [];
-            const hd = document.createElement('div');
-            hd.className = 'listhead';
-            hd.textContent = 'Collected data';
-            mount.appendChild(hd);
             dataLogs().forEach(function (l) {
                 const r = document.createElement('div');
                 r.className = 'row datarow';
@@ -21462,13 +21337,12 @@
             wrap.className = 'listwrap';
             const hd = document.createElement('div');
             hd.className = 'listhead';
-            hd.textContent = 'Full-size pictures you showed Hover Zoom';
+            hd.textContent = 'Full-size pictures you showed it';
             wrap.appendChild(hd);
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            desc.textContent = 'When a preview stays small, pin it and press the magnifier in its status bar ' +
-                'to show where the full-size picture is. Hover Zoom then finds other pictures on that site ' +
-                'the same way.';
+            desc.textContent = 'Taught with the magnifier on a pinned preview that stays small.';
+            setTip(desc, 'Press the magnifier in its status bar to show where the full-size picture is; other pictures on that site are then found the same way.');
             wrap.appendChild(desc);
             const entries = document.createElement('div');
             entries.className = 'entries';
@@ -21524,30 +21398,38 @@
             mount.appendChild(s);
         }
 
-        // The fold at the bottom.
-        function advanced(title) {
-            const d = document.createElement('details');
-            d.className = 'adv';
-            const sum = document.createElement('summary');
-            sum.textContent = title;
-            d.appendChild(sum);
-            d.open = advOpen;
-            d.addEventListener('toggle', function () { advOpen = d.open; savePanelState(); });
-            body.appendChild(d);
-            mount = d;
+        // A tab and its pane; everything built after it goes into the pane.
+        const panes = {}, tabBtns = {};
+        function showTab(id) {
+            panelTab = id;
+            Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== id; });
+            Object.keys(tabBtns).forEach(function (k) { tabBtns[k].classList.toggle('on', k === id); });
+            helpBtn.classList.toggle('on', id === 'help');
+            body.scrollTop = 0;
+            savePanelState();
         }
+        function tab(id, title) {
+            const p = document.createElement('div');
+            p.className = 'pane';
+            body.appendChild(p);
+            panes[id] = p;
+            mount = p;
+            if (!title) return;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = title;
+            b.addEventListener('click', function () { showTab(id); });
+            tabBar.appendChild(b);
+            tabBtns[id] = b;
+        }
+        helpBtn.addEventListener('click', function () { if (panelTab === 'help') showTab(panelHelpFrom); else { panelHelpFrom = panelTab; showTab('help'); } });
 
         function row(labelText, hintText, control) {
             const r = document.createElement('div');
             r.className = 'row';
             const l = document.createElement('label');
             withGalIcon(l, labelText);
-            if (hintText) {
-                const hint = document.createElement('span');
-                hint.className = 'hint';
-                hint.textContent = hintText;
-                l.appendChild(hint);
-            }
+            if (hintText) setTip(r, hintText);
             r.appendChild(l);
             r.appendChild(control);
             mount.appendChild(r);
@@ -21559,9 +21441,10 @@
             const host = pageHost(), v = (hpStore()[host] || []).filter(function (x) { return x && x.k && x.h && x.h.length; }), keys = hpPick(v);
             const text = document.createElement('span');
             text.className = 'hint';
-            text.textContent = !v.length ? 'Nothing recorded on ' + (host || 'this site') + ' yet.'
-                : v.length < HP_MIN ? 'On ' + host + ': ' + v.length + ' of ' + HP_MIN + ' galleries with a preview recorded; no pattern yet.'
-                : 'On ' + host + ', from your last ' + v.length + ' galleries: ' + (keys.length ? 'loads first ' + keys.slice(0, 8).map(hpWords).join(', ') : 'no place shared by half of them');
+            text.textContent = 'Gallery pictures you look at: ' + (!v.length ? 'nothing recorded yet.'
+                : v.length < HP_MIN ? v.length + ' of ' + HP_MIN + ' galleries recorded, no pattern yet.'
+                : keys.length ? 'loads first ' + keys.slice(0, 8).map(hpWords).join(', ') + '.' : 'no place shared by half of them.');
+            setTip(text, 'Where in a gallery you preview, over your last 20 galleries on this site. A place half of them share loads its original first, up to 6 pictures.');
             const r = document.createElement('div');
             r.className = 'row';
             r.appendChild(text);
@@ -21592,10 +21475,9 @@
             const n = e && e.rules ? e.rules.length : 0;
             const text = document.createElement('span');
             text.className = 'hint';
-            text.textContent = n ? 'On ' + host + ', ' + n + (n === 1 ? ' kind' : ' kinds') +
-                ' of thumbnail learned as a link to a page of other pictures. They show no preview; a click opens the page.'
-                : 'Thumbnails that lead to a page of other pictures (search results, gallery covers) stop previewing ' +
-                  'once three of a kind are seen. None learned on ' + (host || 'this site') + ' yet.';
+            text.textContent = n ? 'Gallery links: ' + n + (n === 1 ? ' kind' : ' kinds') + ' of thumbnail learned.'
+                : 'Gallery links: none learned yet.';
+            setTip(text, 'Thumbnails that lead to a page of other pictures (search results, gallery covers) show no preview once three of a kind are seen; a click opens the page.');
             const r = document.createElement('div');
             r.className = 'row';
             r.appendChild(text);
@@ -21676,13 +21558,8 @@
 
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            const descMain = document.createElement('div');
-            descMain.textContent = opts.description;
-            desc.appendChild(descMain);
-            const ex = document.createElement('div');
-            ex.className = 'listex';
-            ex.textContent = opts.examples;
-            desc.appendChild(ex);
+            desc.textContent = opts.description;
+            if (opts.tip) setTip(desc, opts.tip);
             wrap.appendChild(desc);
 
             const addRow = document.createElement('div');
@@ -21866,15 +21743,8 @@
 
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            const descMain = document.createElement('div');
-            descMain.textContent = opts.description;
-            desc.appendChild(descMain);
-            if (opts.examples) {
-                const ex = document.createElement('div');
-                ex.className = 'listex';
-                ex.textContent = opts.examples;
-                desc.appendChild(ex);
-            }
+            desc.textContent = opts.description;
+            if (opts.tip) setTip(desc, opts.tip);
             wrap.appendChild(desc);
 
             const addRow = document.createElement('div');
@@ -22013,14 +21883,6 @@
             return { items: items, flush: commitText };
         }
 
-        function color(key, labelText) {
-            const el = document.createElement('input');
-            el.type = 'color';
-            el.value = cfg[key];
-            el.addEventListener('change', function () { cfg[key] = el.value; persist(); });
-            return { el: el, row: row(labelText, null, el) };
-        }
-
         // The widget colour editor: two sample widgets over a sample preview, a picker for each colour, light and dark pages apart.
         const WC_LABELS = [
             ['bg', 'Background'], ['border', 'Edge and button edges'], ['btn', 'Buttons'], ['btnHover', 'Button under the pointer'],
@@ -22153,7 +22015,7 @@
                 twPaint(mB, scheme);
                 stage.classList.toggle('light', scheme === 'light');
                 fake.style.border = cfg.borderWidth > 0 ? cfg.borderWidth + 'px solid ' + cfg.borderColor : 'none';
-                fake.style.borderRadius = cfg.cornerRadius + 'px';
+                fake.style.borderRadius = CORNER_RADIUS + 'px';
                 twTheme();
                 if (galSt) twPaint(galSt.el, 'dark');
             }
@@ -22188,197 +22050,115 @@
             draw();
         }
 
-        const intro = document.createElement('p');
-        intro.className = 'intro';
-        intro.textContent =
-            'Point at an image to see the full-size original. Click to keep it, then wheel to ' +
-            'zoom, drag to move, double-click for fullscreen, right-click to save or copy. ' +
-            'Escape closes it.';
-        body.appendChild(intro);
-
-        const guideBtn = document.createElement('button');
-        guideBtn.className = 'guidebtn';
-        guideBtn.textContent = 'How it works';
-
-        const guide = document.createElement('div');
-        guide.className = 'guide';
-
-        function para(lead, rest) {
-            const p = document.createElement('p');
-            const b = document.createElement('b');
-            b.textContent = lead + ' ';
-            p.appendChild(b);
-            p.appendChild(document.createTextNode(rest));
-            guide.appendChild(p);
+        // A number box with no row of its own, for two controls on one row.
+        function numBox(key, min, max, step) {
+            const el = document.createElement('input');
+            el.type = 'number';
+            el.value = cfg[key];
+            el.min = min; el.max = max; el.step = step || 1;
+            el.addEventListener('change', function () {
+                const v = parseFloat(el.value);
+                if (isNaN(v)) { el.value = cfg[key]; return; }
+                cfg[key] = Math.max(min, Math.min(max, v));
+                el.value = cfg[key];
+                persist();
+            });
+            el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+            return el;
         }
 
-        para('Finding the original.',
-            'Nothing is decided until you point at something. It works from what the page ' +
-            'offers — a larger version named in the markup, the thumbnail’s URL with the size ' +
-            'stripped out, or the image’s own page on the same site. Every candidate is loaded ' +
-            'and measured, so a preview is verified to be larger rather than guessed at. There ' +
-            'is no list of supported sites.');
-        para('A ring means it is still looking.',
-            'The first thing found appears immediately. If something better turns up it ' +
-            'replaces it in place, without moving what you are looking at.');
-        para('One press keeps it.',
-            'A click, or the start of a drag, pins the preview until you press Escape or click ' +
-            'outside it. The page underneath stays readable and scrollable. Once pinned, a ' +
-            'single click on the image pauses or resumes a clip and a double click fills the ' +
-            'screen.');
-        para('Moving, sizing and zooming.',
-            'Drag the status bar to move the window; drag an edge or corner to resize it, Shift ' +
-            'keeps its shape. The wheel grows the window until you have resized it by hand, ' +
-            'then zooms the image inside it. Arrow keys pan, + and − zoom, 0 fits. Click the ' +
-            'zoom level in the status bar to type one.');
-        para('Stepping through a page.',
-            'On a pinned preview, ◀ and ▶ — or the arrow keys — move to the next picture on the ' +
-            'page without moving the page itself. The window jumps to the bottom-right corner ' +
-            'the first time, then stays wherever you put it. Hold an arrow to run through them.');
-        para('Saving a copy.',
-            'Right-click a pinned preview for the browser’s own menu — Save image as…, Copy ' +
-            'image, Copy image address, Open image in new tab — all acting on the full-size ' +
-            'original. On a preview you are only hovering, right-click dismisses it instead.');
-        para('Something previewing that should not.',
-            'Pin it and press ⊘ in its status bar to add it to the never-preview list below. ' +
-            'For a whole site, the userscript manager’s menu has an enable/disable entry for the ' +
-            'page you are on.');
-        para('Clips, and what counts as a video.',
-            'A short muted clip already looping with no controls is an animated image whatever ' +
-            'it is encoded as, and previews as one — some posts have no still form at all. A ' +
-            'real player, or a thumbnail linking to a video page, is a video. A page with a real ' +
-            'player never previews on that player, whatever the setting says. Press ▶ in a ' +
-            'pinned preview to stop playing video for the rest of the tab.');
-
-        guideBtn.addEventListener('click', function () {
-            const open = guide.classList.toggle('open');
-            guideBtn.textContent = open ? 'Hide' : 'How it works';
-        });
-        body.appendChild(guideBtn);
-        body.appendChild(guide);
-
-        section('The preview');
-        const act = pick('activation', 'Show a preview', ' ', [
-                ['hover', 'On hover — the hotkey holds them back'],
+        tab('preview', 'Preview');
+        pick('activation', 'Show previews',
+            'When pointing: hold the hotkey to point without previews, press it to close one. ' +
+            'Only while held: hold it and point, let go to close, press twice to pin.', [
+                ['hover', 'When pointing'],
                 ['modifier', 'Only while the hotkey is held']]);
         pick('modifierKey', 'Hotkey', null, [
             ['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift']]);
-        const hotTog = check('hotkeyToggle', 'Hotkey turns previews off until pressed again',
-            'A tap turns previews off in this tab (the widget still works); another turns them on.');
-        const actHint = act.row.querySelector('.hint');
-        function syncModKey() {
-            const show = act.el.value === 'modifier';
-            hotTog.row.hidden = show;
-            actHint.textContent = show
-                ? 'Hold it and point; let go to close. Press twice to pin, once more to close.'
-                : 'Hold it to point without previews; press it to close one.';
-        }
-        act.el.addEventListener('change', syncModKey);
-        syncModKey();
-        const pos = pick('position', 'Opens', ' ', [
-            ['auto', 'Centred, or under the pointer'], ['cursor', 'Beside the pointer'], ['under', 'Under the pointer'],
-            ['remember', 'Where I last put it, for good']]);
-        const posHint = pos.row.querySelector('.hint');
-        function syncPos() {
-            posHint.textContent = pos.el.value !== 'remember'
-                ? 'Click the preview to pin it. A window you drag stays where you put it for this tab.'
-                : 'Centred until you move one. Click the picture to pin, then drag; later ones open there, on every visit.';
-        }
-        pos.el.addEventListener('change', syncPos);
-        syncPos();
-        check('keepClearWidget', 'Never cover the widget',
-            "The preview is always nudged aside when there is room; this shrinks it when there is none.");
-        check('keepClearStatus', 'Keep the browser link bar uncovered',
-            "Leaves the strip along the bottom free, where the browser shows a link's address over the page.");
-        num('hoverDelay', 'Hover delay',
-            'How long the pointer rests on an image before the preview loads, in ms. ' +
-            '(default: 120)', 0, 3000, 10);
-        check('hoverPreload', 'Load pictures ahead',
-            'What is on screen loads when you arrive; the next screen when you hover near the ' +
-            'bottom; the whole page once you scroll a few screens down, or scroll after a ' +
-            'preview. The slideshow always loads its own.');
-        num('zoomLimit', 'Opening zoom limit',
-            'How far a small original is enlarged, in multiples of its size. 1 never enlarges; ' +
-            'large originals always shrink to fit. (default: 4)', 0.1, 8, 0.1);
-        check('sizeGate', 'Only preview when a bigger version exists',
-            'Off: every picture previews, enlarged if nothing bigger is found. On: only when the ' +
-            'original is at least the ratio below times the size on the page. The slideshow ' +
-            'shows every picture either way. (default: off)');
-        num('minRatio', 'Minimum size ratio',
-            'Used only with the box above. Original ÷ the image on the page. 1 previews anything ' +
-            'larger; below 1 previews smaller originals too. (default: 1)', 0.1, 100, 0.1);
-        check('bigChip', 'Offer a preview of pictures already shown full size',
-            'A picture the page draws as large as a preview would be does not preview. With this on, a ' +
-            'button on its corner opens it anyway, so you can zoom in. (default: on)');
-        num('minDisplayed', 'Ignore images smaller than',
-            'As drawn on the page, in px. Nothing smaller ever previews. (default: 16)', 0, 2000, 1);
-        num('smallBelow', 'Small pictures: under',
-            'As drawn on the page, in px. Pictures this small are mostly buttons and icons, so ' +
-            'they preview only as an avatar or an emoji (the boxes below). (default: 48)', 0, 2000, 1);
-        check('smallAvatars', 'Small pictures: avatars',
-            'A small, square picture whose original is at least ' + AVATAR_MIN_PX + ' px and ' +
-            AVATAR_UPSIZE + ' times its size on the page. Shown beside it, never over it, so it ' +
-            'can still be clicked. (default: on)');
-        check('smallEmoji', 'Small pictures: emoji',
-            'An emoji, known by its alt text, class or host, shows enlarged beside the pointer, ' +
-            'and nothing else: no bar, no pinning. Any emoji up to ' + EMOJI_MAX_SHOWN + ' px. (default: on)');
-        num('emojiSize', 'Emoji size',
-            'In px. (default: 200)', 32, 1000, 1);
-        pick('videoMode', 'Play in a preview',
-            'A clip is short, muted and looping; a video is anything a thumbnail links to.', [
-                ['clips', 'Looping clips only'],
+        num('hoverDelay', 'Delay (ms)',
+            'How long the pointer rests on a picture before its preview loads. Default 120.', 0, 3000, 10);
+        pick('videoMode', 'Play',
+            'A clip is short, muted and looping; a video is anything a thumbnail links to. ' +
+            'A page with its own player never previews on that player.', [
+                ['clips', 'Looping clips'],
                 ['all', 'Clips and videos'],
                 ['none', 'Nothing that moves']]);
-        check('skipFurniture', 'Ignore backgrounds and banners',
-            'Turn off if an image you want is being skipped.');
+        check('sizeGate', 'Only when a bigger version exists',
+            'Off: every picture previews, enlarged if nothing bigger is found. The slideshow shows every picture either way.');
+        check('smallAvatars', 'Small avatars',
+            'A small, square picture whose original is at least ' + AVATAR_MIN_PX + ' px and ' + AVATAR_UPSIZE +
+            ' times its size. Shown beside it, so it can still be clicked.');
+        check('smallEmoji', 'Emoji', 'Shown enlarged beside the pointer, with no bar and no pinning.');
+        check('skipFurniture', 'Skip backgrounds and banners', 'Turn off if a picture you want is being skipped.');
+        check('hoverPreload', 'Load ahead',
+            'Loads the pictures on screen, then further as you show interest, and reads the galleries and gallery ' +
+            'links on screen before you hover them. Off saves data. The slideshow always loads its own.')
+            .el.addEventListener('change', galMarkSoon);
+
+        tab('window', 'Window');
+        pick('position', 'Opens',
+            'A window you drag stays there for this tab. “Where I last put it” keeps that spot on every visit.', [
+                ['auto', 'Centred, or under the pointer'], ['cursor', 'Beside the pointer'], ['under', 'Under the pointer'],
+                ['remember', 'Where I last put it']]);
+        num('zoomLimit', 'Enlarge small originals up to (×)',
+            '1 never enlarges. Large originals always shrink to fit. Default 4.', 0.1, 8, 0.1);
+        num('wheelZoomStep', 'Wheel zoom step (%)', 'Per notch; + and − step 25 %. Default 15.', 2, 100, 1);
         num('displayScale', 'Display scaling',
-            'If the zoom percentages look wrong, set this to your display’s scaling. (default: 1)',
-            1, 4, 0.25);
+            'If the zoom percentages look wrong, set this to your display’s scaling, e.g. 1.25. Default 1.', 1, 4, 0.25);
+        pick('barMode', 'Status bar', 'File name, size, zoom and the buttons.', [
+            ['hover', 'Once pinned'],
+            ['always', 'Always'],
+            ['off', 'Hidden']]);
+        const bw = document.createElement('span');
+        bw.style.cssText = 'display:flex;gap:6px;align-items:center;flex:none';
+        bw.appendChild(numBox('borderWidth', 0, 20, 1));
+        const bc = document.createElement('input');
+        bc.type = 'color';
+        bc.value = cfg.borderColor;
+        bc.addEventListener('change', function () { cfg.borderColor = bc.value; persist(); });
+        bw.appendChild(bc);
+        row('Border (px)', '0 for none. Default 1.', bw);
 
-        section('The slideshow');
-        check('tourButtons', 'Show the ◀ ▶ widget',
-            '▶ starts at the first picture. Drag to move; Ctrl skips snapping.');
-        check('tourFade', 'Fade the widgets away from the pointer', 'In fullscreen and in a gallery, both widgets fade as the pointer moves away and are gone 75 px from their edges. On a page they never fade.');
-        check('tourKeyStart', '→ or ← with nothing open starts the slideshow',
-            'Like ▶ and ◀ on the widget, unless the page uses the arrows.');
-        num('tourMinDisplayed', 'Leave out pictures smaller than',
-            'Longer side, in px; starting on a smaller one lowers it. (default: 128)',
-            0, 1000, 8);
-        check('tourLoadMore', 'Let a scrolling page load more',
-            'Scrolls the page ahead of the slideshow. Only on sites listed under Per-site fixes.');
-        check('tourCrossPage', 'Carry on onto the next page',
-            'Fetches the next page in the background; you stay on this one.');
-        check('tourSkipDupes', 'Skip duplicate pictures',
-            'Shows each picture once, even when it was uploaded twice under different addresses. The first copy stays.');
+        tab('slideshow', 'Slideshow');
+        check('tourButtons', 'Show the ◀ ▶ widget', '▶ starts at the first picture. Drag it to move; Ctrl skips snapping.');
+        const wcBtn = document.createElement('button');
+        wcBtn.textContent = 'Change…';
+        wcBtn.addEventListener('click', widgetColorsEditor);
+        row('Widget colours', 'The widget’s and a gallery’s, for dark and light pages.', wcBtn);
+        check('tourKeyStart', '→ ← start the slideshow',
+            'With nothing open, like ▶ and ◀ on the widget — unless the page uses the arrows itself.');
+        check('tourFade', 'Fade the widgets away from the pointer',
+            'In fullscreen and in a gallery, the widgets fade as the pointer moves away. On a page they never fade.');
 
-        section('Saving');
-        const conv = pick('saveConvert', 'Convert when saving',
+        tab('galleries', 'Galleries');
+        check('galleryEndless', 'Endless mode',
+            'At the end of a gallery the next one on the page opens; back from its first page goes to the one before.');
+        check('galleryLoadAll', 'Load all originals when a gallery opens',
+            'Off saves data: originals load only from a preview on.');
+        check('galleryMiddle', 'Middle-click opens a gallery',
+            'Off: middle-click opens the link in a new tab as usual, and the ▦ button opens the gallery.');
+        check('galleryTicks', 'Mark seen and saved results',
+            'A green tick on a gallery you looked at, two on a page you opened; a blue disc where you saved something.')
+            .el.addEventListener('change', function () { galMarkSoon(); galCellMarksSoon(); });
+        num('galleryRows', 'Rows per page',
+            'Rows of thumbnails filling the screen. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
+            .el.addEventListener('change', function () { if (galCur) galRefit(); });
+
+        tab('saving', 'Saving');
+        pick('saveConvert', 'Convert AVIF to',
             'Middle-click on a preview saves its picture. The file’s real format decides, not its name. ' +
-            'Animated pictures are always saved as they are.', [
-                ['off', 'Never: save as the site serves it'], ['png', 'To PNG (lossless, large)'],
-                ['jpg', 'To JPEG'], ['webp', 'To WebP']]);
-        const convFrom = pick('saveConvertFrom', 'Which pictures', null, [
-            ['avif', 'AVIF only'], ['modern', 'AVIF, WebP and JPEG XL']]);
-        const convQ = num('saveJpegQuality', 'JPEG / WebP quality', 'In %. (default: 92)', 10, 100, 1);
-        function syncConvert() {
-            const v = conv.el.value;
-            convFrom.row.hidden = v === 'off';
-            convQ.row.hidden = v === 'off' || v === 'png';
-        }
-        conv.el.addEventListener('change', syncConvert);
-        syncConvert();
-        const ren = pick('saveRename', 'Rename saved pictures',
-            'Meaningless names are ones like 0001.jpg, 12.png or image.jpg, which pile up as 0001 (1).jpg, 0001 (2).jpg.', [
+            'Animated pictures are saved as they are.', [
+                ['off', 'Keep it as AVIF'], ['png', 'PNG'], ['jpg', 'JPEG'], ['webp', 'WebP']]);
+        const ren = pick('saveRename', 'Rename',
+            'Meaningless names are ones like 0001.jpg or image.jpg, which pile up as 0001 (1).jpg, 0001 (2).jpg.', [
                 ['always', 'Always'], ['meaningless', 'Only meaningless names'], ['off', 'Never']]);
         const dirWrap = document.createElement('div');
         dirWrap.className = 'listwrap';
         const dirHead = document.createElement('div');
         dirHead.className = 'listhead';
-        dirHead.textContent = 'Save into this folder';
-        const dirDesc = document.createElement('div');
-        dirDesc.className = 'listdesc';
-        dirDesc.textContent = 'Inside the browser\'s download folder; a script cannot reach outside it. Empty saves into the download folder itself. ' +
-            '/ makes subfolders; the terms below fill in as in the file name, e.g. Hover Zoom/[site]/[page_title]. Used by middle-click saves and ⤓ on a gallery.';
+        dirHead.textContent = 'Folder';
+        setTip(dirHead, 'Inside the browser’s download folder; a script cannot reach outside it. / makes subfolders, and ' +
+            'the terms below work here too, e.g. Hover Zoom/[site]. Used by middle-click saves and ⤓ on a gallery.');
         const dirIn = document.createElement('input');
         dirIn.type = 'text';
         dirIn.value = cfg.saveFolder || '';
@@ -22392,14 +22172,13 @@
             cfg.saveFolder = dirIn.value.trim();
             const f = saveFolderFor(location.href.split('#')[0]);
             cfg.saveFolder = keep;
-            dirEx.textContent = 'On this page: ' + (f ? 'Downloads/' + f : 'Downloads/ (the folder itself)') +
+            dirEx.textContent = 'On this page: ' + (f ? 'Downloads/' + f : 'Downloads/') +
                 (cfg.saveFolderAsked ? '' : ' · not set yet: the first save asks');
         };
         dirIn.addEventListener('input', syncDir);
         dirIn.addEventListener('change', function () { cfg.saveFolder = dirIn.value.trim(); cfg.saveFolderAsked = true; persist(); syncDir(); });
         dirIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); dirIn.blur(); } });
         dirWrap.appendChild(dirHead);
-        dirWrap.appendChild(dirDesc);
         dirWrap.appendChild(dirIn);
         dirWrap.appendChild(dirEx);
         mount.appendChild(dirWrap);
@@ -22409,10 +22188,8 @@
         const tplHead = document.createElement('div');
         tplHead.className = 'listhead';
         tplHead.textContent = 'File name';
-        const tplDesc = document.createElement('div');
-        tplDesc.className = 'listdesc';
-        tplDesc.textContent = 'Type the name with these terms in it; click one to insert it. ### is a counter, as many digits ' +
-            'as there are #. The extension is added. A term with nothing to fill it is dropped with its brackets.';
+        setTip(tplHead, 'Click a term to insert it. ### is a counter, as many digits as there are #. The extension is added. ' +
+            'A term with nothing to fill it is dropped with its brackets.');
         const toks = document.createElement('div');
         toks.className = 'toks';
         const tplIn = document.createElement('input');
@@ -22444,9 +22221,8 @@
         const tplEx = document.createElement('div');
         tplEx.className = 'tplex';
         tplWrap.appendChild(tplHead);
-        tplWrap.appendChild(tplDesc);
-        tplWrap.appendChild(toks);
         tplWrap.appendChild(tplIn);
+        tplWrap.appendChild(toks);
         tplWrap.appendChild(tplEx);
         mount.appendChild(tplWrap);
         function syncTpl() {
@@ -22454,7 +22230,7 @@
             const page = location.href.split('#')[0], tp = titleParts(document.title, siteNameOf(document), location.hostname.replace(/^www\./, ''));
             const ex = fillNameTemplate(v, { site: tp.site, title: tp.title, full: tp.full, host: location.hostname.replace(/^www\./, ''),
                 pageId: pageIdOf(page), name: '0001', num: '0001' }).replace(/#+/, function (h) { return '1'.padStart(h.length, '0'); }).replace(/#+/g, '');
-            tplEx.textContent = 'On this page, 0001.jpg would save as: ' + (ex || '0001') + '.jpg';
+            tplEx.textContent = 'On this page, 0001.jpg saves as: ' + (ex || '0001') + '.jpg';
             tplWrap.hidden = ren.el.value === 'off';
         }
         tplIn.addEventListener('input', syncTpl);
@@ -22463,117 +22239,76 @@
         ren.el.addEventListener('change', syncTpl);
         syncTpl();
 
-        section('Where it runs');
-        pick('siteMode', 'Site list', null, [
-            ['blacklist', 'Disable on listed sites'], ['whitelist', 'Enable only on listed sites']]);
-
+        tab('sites', 'Sites');
+        pick('siteMode', 'Run', null, [
+            ['blacklist', 'Everywhere except these sites'], ['whitelist', 'Only on these sites']]);
         const sites = list('siteList', {
-            description: 'example.com also covers www.example.com. example.com/gallery covers that page and every page under it. To match only one page, put it in quotes: "example.com/home?sort=new" matches that page with those settings, not the rest of the site. A trailing * matches any path starting with it.',
-            examples: 'Examples: example.com, example.com/gallery, "example.com/" (the front page only), "example.com/home?sort=new&t=week"',
+            description: 'example.com covers www.example.com too; example.com/gallery covers the pages under it.',
+            tip: 'To match one page only, put it in quotes: "example.com/home?sort=new". A trailing * matches any path starting with it.',
             placeholder: 'e.g. example.com',
             addCurrentLabel: '+ This site',
             addCurrentTitle: pageHost(),
             currentValue: function () { return pageHost(); },
         });
-
-        section('Exceptions');
+        section('Never preview these pictures');
         const blocks = list('blockList', {
-            heading: 'Never preview these images',
             chronological: true,
             description: 'Add one with ⊘ on a pinned preview; newest last. * matches anything.',
-            examples: 'Examples: https://example.com/tile.png, https://cdn.example.com/wm/*',
+            tip: 'e.g. https://example.com/tile.png, https://cdn.example.com/wm/*',
             placeholder: 'e.g. https://example.com/watermark.png',
         });
-
-        advanced('Advanced options');
-
-        section('The preview window');
-        num('wheelZoomStep', 'Wheel zoom step',
-            'Per wheel notch, in %. The + and − keys step 25%. (default: 15)', 2, 100, 1);
-        num('maxZoom', 'Maximum zoom',
-            'In multiples of the original’s size. (default: 32)', 1, 64, 1);
-
-        section('Appearance');
-        num('borderWidth', 'Border thickness', 'In px; 0 for none. (default: 1)', 0, 20, 1);
-        color('borderColor', 'Border colour');
-        num('cornerRadius', 'Corner radius', 'In px. (default: 6)', 0, 40, 1);
-        pick('barMode', 'Status bar', 'Filename, size, zoom and the buttons.', [
-            ['always', 'Always shown'],
-            ['hover', 'Shown once the preview is pinned'],
-            ['off', 'Hidden']]);
-        check('barStillFade', 'Fade the status bar when the mouse stops',
-            'With “Shown once the preview is pinned”: it fades half a second after the pointer stops, and comes back when it moves. Off: it stays up while pinned.');
-        check('shadow', 'Drop shadow',
-            'Separates the preview from the page behind it.');
-        const wcBtn = document.createElement('button');
-        wcBtn.textContent = 'Change…';
-        wcBtn.addEventListener('click', widgetColorsEditor);
-        row('Widget colours', 'The ◀ ▶ widget’s and a gallery’s, for dark and light pages.', wcBtn);
-        section('Diagnostics');
-        check('debug', 'Enable debug mode',
-            'One line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again. Leave off unless chasing a problem.');
-        check('showPostEnd', 'Draw where the slideshow stops',
-            'A red line where the post ends (its replies or comments are left out; dashed at the top when ' +
-            'the page has replies but no post), an orange one where each sidebar begins. What was found is ' +
-            'logged to the console (F12): page structure and sizes only, no addresses or text.');
-        dataRows();
-
-        section('Per-site fixes');
+        section('Fixes');
         taughtList();
         const refSites = list('referrerSites', {
-            heading: 'Load previews without a referrer on these sites',
-            description: 'For a site whose previews come up blank or say “no hotlinking”.',
-            examples: 'example.com also covers www.example.com',
+            heading: 'Load without a referrer',
+            description: 'For sites whose previews come up blank or say “no hotlinking”.',
             placeholder: 'e.g. example.com',
             addCurrentLabel: '+ This site',
             addCurrentTitle: pageHost(),
             currentValue: function () { return pageHost(); },
         });
         delayList({
-            heading: 'Wait for the page’s own video preview on these sites',
-            description: 'For sites whose own video covers a preview. Learned and measured; add ' +
-                'one to set the wait by hand, 0 ms to stop learning it.',
-            examples: 'example.com also covers www.example.com. Adding a site again replaces its entry.',
+            heading: 'Wait for the site’s own player',
+            description: 'Learned on sites whose own video covers a preview.',
+            tip: 'Add a site to set the wait by hand, 0 ms to stop learning it. Adding a site again replaces its entry.',
         });
+        section('Learned on ' + (pageHost() || 'this site'));
         doorRow();
-
-        section('Galleries');
-        check('galleryMiddle', 'Middle-click opens a gallery',
-            'Off: middle-click opens the link in a new tab as usual, and clicking the gallery button on a result opens its gallery.');
-        check('galleryEndless', 'Endless mode',
-            'At the end of a gallery the next one on the page opens, and back from its first page goes to the one before. Also the Endless mode button on the clicked picture.');
-        check('galleryLoadAll', 'Load all of a gallery\'s originals when it opens',
-            'Off (saves data): originals load only from a preview (hover or slideshow) on, and a page step without one stops them. Also in the gallery\'s right-click menu.');
-        check('galleryPattern', 'Learn which pictures you look at in a gallery',
-            'Remembers where in a gallery you preview over your last 20 galleries on each site: counted from the start or the end, the middle, the place on the page, its row and column, the end of a row, the last row. Any place half or more of them share loads its original first in every gallery there, up to 6 pictures, also with Load all off.');
         hpRow();
+
+        tab('advanced', 'Advanced');
+        check('debug', 'Debug mode',
+            'One line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
+        check('showPostEnd', 'Draw where the slideshow stops',
+            'A red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
+            'What was found is logged to the console (F12): structure and sizes only.');
         num('galleryKeepMB', 'Memory for an open gallery (MB)',
-            'Its pictures 2 pages behind you and everything ahead; nothing behind kept past 5 minutes. Over this, pictures behind go first, then the farthest ahead. (default: 1024)', 64, 16384, 64);
-        num('keepMB', 'Memory for pictures loaded ahead elsewhere (MB)',
-            'The oldest go first. (default: 512)', 32, 16384, 32);
-        check('galleryEndlessViewed', 'Show all galleries: include ones already viewed', GAL_ALL_TIP);
-        check('galleryEndlessStop', 'Endless mode: stop once at each gallery\'s end',
-            'A slideshow step past a gallery\'s last picture stops there with a note; the next step opens the next gallery. Off: it crosses straight on. The slideshow playing by itself never stops.');
-        check('doorScan', 'Find galleries without a hover',
-            'Reads up to 3 linked pages of each grid of linked thumbnails, one at a time, so gallery links are known before you hover one. Off: three hovers teach it.');
-        check('galleryChips', 'Show the ▦ gallery button on every gallery',
-            'Off: the gallery button shows only on the thumbnail under the pointer.').el.addEventListener('change', galMarkSoon);
-        check('galleryTicks', 'Tick results whose gallery was seen',
-            'One green tick for a gallery you looked at, two for a page you opened.').el.addEventListener('change', galMarkSoon);
-        check('gallerySavedMarks', 'Mark results something was saved from',
-            'A blue disc on the result, and on each saved picture in its gallery.').el.addEventListener('change', galMarkSoon);
-        check('galleryCoverMark', 'Mark the cover\'s picture in its gallery',
-            'A blue border on the picture the gallery\'s cover shows, drawn inside it (no space taken).').el.addEventListener('change', galCellMarksSoon);
-        check('galleryReadyMark', 'Mark pictures whose full size is ready',
-            'A blue corner, bottom-right, on each gallery picture whose full size is loaded: a hover shows it at once.').el.addEventListener('change', galCellMarksSoon);
-        check('galleryPreload', 'Read the galleries on screen ahead of a click',
-            'One at a time, nearest the pointer first, so a gallery opens at once. Stops on this page if the site refuses a request.').el.addEventListener('change', galMarkSoon);
-        num('galleryRows', 'Gallery rows per page',
-            'How many rows of thumbnails fill the screen. A gallery that does not fit is split into pages; one that fits grows its rows to fill the screen. (default: 5)', 1, 30, 1)
-            .el.addEventListener('change', function () { if (galCur) galRefit(); });
-        num('galleryRowMin', 'Smallest gallery row',
-            'In px. In a short window rows never get smaller than this: fewer rows fit on a page instead. (default: 120)', 48, 2000, 1)
-            .el.addEventListener('change', function () { if (galCur) galRefit(); });
+            'Its pictures 2 pages behind you and everything ahead. Over this, pictures behind go first, then the farthest ahead. Default 1024.',
+            64, 16384, 64);
+        num('keepMB', 'Memory for pictures loaded ahead (MB)', 'Everywhere else; the oldest go first. Default 512.', 32, 16384, 32);
+        section('Collected data');
+        dataRows();
+
+        tab('help');
+        const guide = document.createElement('div');
+        guide.className = 'guide';
+        [['Point at a picture', 'to see its full-size original. A ring means it is still looking; a better copy that turns up replaces it in place.'],
+            ['Click it to keep it.', 'Escape or a click outside closes it. Once kept, a click on a clip pauses it and a double click fills the screen.'],
+            ['Zoom.', 'The wheel grows the window to fill the screen, then zooms the picture. + and − zoom, 0 fits, and a click on the zoom level lets you type one.'],
+            ['Move and size.', 'Drag the status bar to move the window, an edge or corner to resize it; Shift keeps its shape.'],
+            ['Step through the page.', '→ and ← go to the next and previous picture in the same window, ↑ and ↓ a page at a time; hold one to run through them. Space plays or pauses a video, M mutes it.'],
+            ['Save.', 'Middle-click a preview to save it. Right-click a kept one for the browser’s own menu: save as, copy, open in a new tab.'],
+            ['Never this one.', 'Press ⊘ in the status bar to stop a picture previewing. For a whole site, use the enable/disable entry in the userscript manager’s menu.']
+        ].forEach(function (t) {
+            const p = document.createElement('p');
+            const b = document.createElement('b');
+            b.textContent = t[0] + ' ';
+            p.appendChild(b);
+            p.appendChild(document.createTextNode(t[1]));
+            guide.appendChild(p);
+        });
+        mount.appendChild(guide);
+
         const foot = document.createElement('div');
         foot.className = 'foot';
 
@@ -22642,6 +22377,7 @@
             };
         }
         placePanel();
+        showTab(panes[panelTab] ? panelTab : 'preview');
         body.scrollTop = keepScroll;
         savePanelState();
     }
@@ -22673,7 +22409,6 @@
         blockList: cfg.blockList.length,
         lateWait: (function () { const w = vdEntryFor(pageHost()); return w ? (w.ms == null ? 'learning' : w.ms + ' ms') : 'none'; })(),
         sizeGate: cfg.sizeGate,
-        minRatio: cfg.minRatio,
-        minDisplayed: cfg.minDisplayed,
+        minDisplayed: MIN_DISPLAYED,
     });
 })();
