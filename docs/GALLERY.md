@@ -19,10 +19,10 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
 
 - **Lists kept per tab** (user, v0.341.0; every list, v0.390.0: "no need to recheck a link"): every list read in
   the tab — to its end or from its HTML alone (`whole` false → `N+`, not marked grown) — goes to sessionStorage
-  `hzGalLists2` (`galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
+  `hzGalLists3` (`galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
   `display`). No age or count limit: when full, the oldest tenth is dropped and the write retried (user: overwrite
   the oldest). `galLoad` and the preload's `galCountLoad` take it (`galKept`) before any fetch. ~18 KB per 40-picture
-  gallery on `door-long`, so ~250 galleries fit. A door's kind is kept the same way in `hzDoorKinds2`, **'gallery'
+  gallery on `door-long`, so ~250 galleries fit. A door's kind is kept the same way in `hzDoorKinds3`, **'gallery'
   only** (v0.405.0). Measured: after a reload of `door-long` (150 kept), 0 gallery pages fetched.
 - **A kept verdict must be able to come undone** (user 2026-11-26, v0.405.0: "wrongly learning things … no way to try
   again with a new hover"). A 'results' read is never kept for the tab, and a per-door 'results'/unknown is re-read
@@ -43,7 +43,7 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   checked and the gallery read as 'results'.
 - **The chip shows the count** (user, v0.342.0; open chip too, v0.343.0): `galCountText` — `N` when read to its
   end, `N+` from the HTML only, nothing when unknown; `galKnownN(href)` reads memory, then the kept list, then
-  sessionStorage `hzGalCounts2` {href: [n, at]}, 3000, whole galleries only, written by `galKeep`. `galChipsCount(href)`
+  sessionStorage `hzGalCounts3` {href: [n, at]}, 3000, whole galleries only, written by `galKeep`. `galChipsCount(href)`
   restyles after `galLoad`, `galMore` and `galGrow`'s end.
 - **Cheap count (L13 split, v0.453.0)**: every fetched gallery page (`galCountRead`, from `galLoad` and `galCountLoad`,
   no extra request) yields candidates (`galCountCands`): short labels (≤ 60 chars, title included) stating a number of
@@ -595,7 +595,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   `DOOR_BIGGER` × bigger here (same URL, `sameStem` or `sameFileId`) → `leaf`; else `galKindFetch(href, document)` on the
   live page (no `galLoad` fallback: the page is already rendered; may fetch 2 cells' pages for the leaf test).
 - **Fix** (`arrivalFix`, pure, tested): none→door = `doorLearn('door')` (a sample; 3 make a rule, as hovers); a door →
-  leaf = `doorLearn('leaf')` (`areaDrop`, at once); gallery↔results = the tab's `hzDoorKinds2` entry set/removed (per tab only).
+  leaf = `doorLearn('leaf')` (`areaDrop`, at once); gallery↔results = the tab's `hzDoorKinds3` entry set/removed (per tab only).
 - **Log** (`missLog`, default **off**: it holds page addresses — a slice of browsing history, unlike us-log; the user asked
   for it): GM `hoverZoomMissLog` `{hosts: {h: {ok, miss}}, rows}` (300 rows), Settings → Diagnostics: Copy / Show / Clear.
   An unknown verdict (`truth` null) counts neither way.

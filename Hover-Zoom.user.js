@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.490.0
+// @version      0.491.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -13334,10 +13334,10 @@
     const GAL_FADE_MS = 200;
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
-    const GAL_KEPT_KEY = 'hzGalLists2';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
+    const GAL_KEPT_KEY = 'hzGalLists3';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
     const GAL_KEPT_MS = Infinity;
-    const GAL_KINDS_KEY = 'hzDoorKinds2';  // sessionStorage: {href: 'gallery'}, a link read once as a gallery is not read again in this tab
-    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts'];     // written by a picker before v0.405.0; renamed when the picker changes, so old wrong lists go
+    const GAL_KINDS_KEY = 'hzDoorKinds3';  // sessionStorage: {href: 'gallery'}, a link read once as a gallery is not read again in this tab
+    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
     const GAL_TRIES = 4;                // bigger sizes tried per thumbnail
     const GAL_LAZY = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-echo', 'data-defer-src', 'data-url'];
     const GAL_MAX = Infinity;           // every picture the page has
@@ -16829,7 +16829,7 @@
         if (set.pages[set.page].join('-') !== before || set.pv) galPageWork(set, L);     // new cells may be on the pages whose originals load
     }
 
-    const GAL_COUNTS_KEY = 'hzGalCounts2';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
+    const GAL_COUNTS_KEY = 'hzGalCounts3';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
     const GAL_COUNTS_MAX = 3000;
     let galCountsMemo = null;
     function galCountsAll() {
