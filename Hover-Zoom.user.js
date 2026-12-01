@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.489.0
+// @version      0.490.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14229,7 +14229,7 @@
                     .filter(function (x) { return x.thumb && !/^(data|blob):/.test(x.thumb); }).slice(0, GAL_MAX);
             } catch (err) { dbg('gallery frame could not list the page', String(err)); return []; }
         };
-        let shapes = null, foreign = 0, domSig = null;
+        let shapes = null, foreign = 0, domSig = null, domFiles = false;
         const linkOf = function (x) {
             try { const u = new URL(x.link || x.links[0], location.href); return u.origin === location.origin ? u : null; } catch (e) { return null; }
         };
@@ -14237,12 +14237,17 @@
         const offSite = function (x) {
             try { const u = new URL(x.link || x.links[0], location.href); return u.origin !== location.origin && /^https?:$/.test(u.protocol) && !looksLikeImage(u.href) && !isVideoUrl(u.href) ? u : null; } catch (e) { return null; }
         };
+        // A card linking straight to a picture or clip file.
+        const toFile = function (x) {
+            try { const u = new URL(x.link || x.links[0], location.href).href; return looksLikeImage(u) || isVideoUrl(u); } catch (e) { return false; }
+        };
         // A card shape seen after the gallery's own leads to other galleries when most of its cards are learned doors or link to pages shaped like this one; else it is the gallery's.
         const judge = function (sig, items) {
             const half = items.length / 2, here = galPathShape(location.pathname);
             if (items.filter(function (x) { return doorReason(x.el); }).length > half) return 'other galleries (learned doors)';
             if (items.filter(function (x) { const u = linkOf(x); return u && galPathShape(u.pathname) === here; }).length > half) return 'other galleries (links shaped like this page, ' + here + ')';
             if (sig !== domSig && items.filter(function (x) { return !!offSite(x); }).length > half) return 'elsewhere (links to another site’s pages)';
+            if (sig !== domSig && domFiles && items.filter(function (x) { return (x.link || (x.links && x.links[0])) && !toFile(x); }).length > half) return 'elsewhere (links to a page, where the gallery’s own link to their files)';
             return 'own';
         };
         // The gallery's own pictures: the commonest card shape and every shape up to its last card, from the first list holding any, less a shape there that leads to other galleries while another does not (a post page's own pictures, then the site's feed); a shape after it is judged once.
@@ -14255,6 +14260,8 @@
                 let dom = null, last = -1;
                 Object.keys(n).forEach(function (k) { if (!dom || n[k] > n[dom]) dom = k; });
                 domSig = dom;
+                const domXs = items.filter(function (x) { return x.sig === dom; });
+                domFiles = domXs.filter(toFile).length > domXs.length / 2;
                 items.forEach(function (x, i) { if (x.sig === dom) last = i; });
                 items.forEach(function (x, i) { if (i <= last) { if (!by.has(x.sig)) by.set(x.sig, []); by.get(x.sig).push(x); } });
                 const v = new Map();
@@ -14705,20 +14712,23 @@
             for (let k = 0; k < n && i < asp.length; k++) {
                 const y = top + k * pitch;
                 free(y, h, bars).forEach(function (s) {
-                    const row = [];
+                    const row = [], ws = [], span = s[1] - s[0];
                     let used = 0;
                     while (i < asp.length) {
-                        const add = (row.length ? G : 0) + asp[i] * h;
-                        if (used + add > s[1] - s[0]) break;
+                        let w = asp[i] * h;
+                        if (!row.length && w > span && span >= W - 2 * G - 1) w = span;     // wider than the window: cropped to it, never a page of its own left empty
+                        const add = (row.length ? G : 0) + w;
+                        if (used + add > span) break;
                         row.push(i);
+                        ws.push(w);
                         used += add;
                         i++;
                     }
-                    const spare = row.length > 1 && i < asp.length ? (s[1] - s[0] - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures
+                    const spare = row.length > 1 && i < asp.length ? (span - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures
                     let x = s[0];
-                    row.forEach(function (j) {
-                        out[j] = { x: x, y: y, w: asp[j] * h, h: h };
-                        x += asp[j] * h + G + spare;
+                    row.forEach(function (j, q) {
+                        out[j] = { x: x, y: y, w: ws[q], h: h };
+                        x += ws[q] + G + spare;
                     });
                 });
             }

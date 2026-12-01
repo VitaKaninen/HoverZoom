@@ -273,7 +273,11 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   others `#`/`w` — /user/PogiOne vs /user/x); **elsewhere** when most link to another site's page, not a
   picture or clip (`offSite`; v0.352.0, sexygirlspics: 9 cam spots `li.faye-live-spot` → `go.sexygirlspics.live`,
   mounted by script so the HTML path never saw them, made a 15-picture gallery read 24 in Chrome) — never the
-  commonest shape (`domSig`), so a forum's pictures linking to an image host's pages stay own;
+  commonest shape (`domSig`), so a forum's pictures linking to an image host's pages stay own; **elsewhere** too
+  when the commonest shape's cards mostly link to their files (`domFiles`) and most of this shape's link to a page
+  (`toFile` false; unlinked cards do not count) — v0.490.0, pmatehunter: a 2400×200 banner → same-site `/go/playboy/`
+  made picture 13, too wide for any row; `galRows` now crops a picture wider than the window to it instead of
+  giving it an empty page of its own;
   **anything else is the gallery's own** (no evidence
   = keep reading, as before). `GAL_FOREIGN_END` 4 such pictures in a row end the reading.
   **The first list is judged too** (v0.305.0, verified in Chrome on nsfw.xxx /post/351243: 1 own

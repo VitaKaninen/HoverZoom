@@ -1360,6 +1360,9 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
         (function () { return 1920; }, function () { return 1080; }, 12, function () { return 120; }, galPH(120), 30);
     eq('gallery: fill off keeps 20 pictures at the paged row height', rows(four3(20), hole, 0, false).out[0].h, big.out[big.pages[0][0]].h);
     eq('  fill on reports it', [!!small.fill, !!big.fill], [true, false]);
+    const wide = rows(Array(12).fill(0.71).concat([20]), [], 0);
+    eq('gallery: a picture wider than the window is placed, cropped to it (pmatehunter banner, v0.490.0)', [wide.pages.length, wide.out.filter(Boolean).length, !!wide.fill], [1, 13, true]);
+    eq('  at the window width less the margins', wide.out[12].w, 1920 - 24);
     const shapes = [1.5, 0.7, 1.3, 1, 0.8, 1.6, 1.2, 0.75, 1.4, 1, 1.1, 0.9, 1.3, 0.6, 1.5, 1.2, 0.8, 1, 1.4, 0.7];
     const p40 = rows(shapes.concat(shapes, shapes, shapes, shapes, shapes, shapes, shapes, shapes, shapes), hole, 0, false);
     let stable = true;
