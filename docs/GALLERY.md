@@ -1044,6 +1044,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   (fullscreen exit, viewport not settled) would store a wrong box. A switch at a new window size records the box on
   screen first. Debug line `gallery refit {full, W, H, kept, restored}`. The pane's viewport emulation stops sending
   `resize` after a few changes: dispatch one by hand when testing this.
+- **Remembered height, fitted width** (user v0.477.0): `galSave` stores the box's px height `h` in the anchor record;
+  `galPlace` uses it in any window (clamped to H) and sets the width from the picture's shape, never under
+  `GAL_PIC_MIN_W` or the strip's text (`galPadFit` corrects once the text exists). Edges on lines no longer set the
+  size when `h` is known: row lines differ per gallery and per window height, so the old "both y edges on lines" height
+  changed between galleries. When a kept size cannot span both lines, the edge on a window line wins, else the
+  anchored end (`m: 'e'`): placing from a top row line moved the box up in fullscreen.
 - **Wheel in a gallery or fullscreen**: flips; a click on the picture makes it zoom (`docs/TOUR.md`, `wheelFlips`).
 - **Page row end** (user v0.424.0): the total of P (when `!ch.on`: nothing further anywhere) and of G (last gallery
   queued) turn red (`galStripPg`, `.no`); without endless the total turns red on the last page once `galWhole`. ▶

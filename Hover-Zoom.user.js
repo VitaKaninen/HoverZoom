@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.476.0
+// @version      0.477.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14936,7 +14936,14 @@
         const ey = rec.ey || {}, ex = rec.ex || {};
         const t = galEdgeAt(ey.t, H, rows), b = galEdgeAt(ey.b, H, rows), l = galEdgeAt(ex.l, W), r = galEdgeAt(ex.r, W);
         let w, h;
-        if (fixed) { w = fixed.w; h = fixed.h; } else {
+        if (fixed) { w = fixed.w; h = fixed.h; } else if (+rec.h > 0) {     // a remembered height; the width is the picture's and its controls' (user)
+            h = Math.min(+rec.h, H);
+            let ph = Math.max(GAL_PIC_MIN_H, h - sh);
+            w = ph * asp;
+            if (w > W - 8) { w = W - 8; ph = Math.max(GAL_PIC_MIN_H, w / asp); }
+            w = Math.min(W - 8, Math.max(w, GAL_PIC_MIN_W, sh && galCur ? galFullW() : 0));     // galPadFit widens it once the strip has its text
+            h = Math.min(H, ph + sh);
+        } else {
             let ph, both = true;
             if (t !== null && b !== null && b - t - sh >= 48) ph = b - t - sh;
             else if (l !== null && r !== null && r - l >= 48) ph = (r - l) / asp;
@@ -14949,8 +14956,10 @@
             w = Math.max(w, GAL_PIC_MIN_W);     // a narrow picture gets bars at its sides, never more height (user)
             h = ph + sh;
         }
-        const x = l !== null ? l : r !== null ? r - w : posAxis(rec.x, w, W);
-        const y = t !== null ? t : b !== null ? b - h : posAxis(rec.y, h, H);
+        const endOf = function (lo, hi, aLo, aHi, m) { return hi !== null && (lo === null || m === 'e' || (aHi.k === 'w' && aLo.k !== 'w')); };
+        const endX = endOf(l, r, ex.l, ex.r, (rec.x || {}).m), endY = endOf(t, b, ey.t, ey.b, (rec.y || {}).m);     // a kept size may not span both lines: the window's edge, else the anchored end, holds (row lines move with the screen)
+        const x = endX ? r - w : l !== null ? l : posAxis(rec.x, w, W);
+        const y = endY ? b - h : t !== null ? t : posAxis(rec.y, h, H);
         return { x: Math.round(Math.max(0, Math.min(W - w, x))), y: Math.round(Math.max(0, Math.min(H - h, y))), w: Math.round(w), h: Math.round(h) };
     }
 
@@ -18291,7 +18300,7 @@
         if (!galFly) return;
         const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H);
         galAnchorSave(Object.assign({ x: galAnchorAx(u.x, u.w, W), y: galAnchorAx(u.y, u.h, H),
-            hf: Math.round((u.h - (galAttH() ? GAL_STRIP_H : 0)) / H * 1000) / 1000, strip: galStripRec(rows) }, galEdges(u, W, H, rows)));
+            hf: Math.round((u.h - (galAttH() ? GAL_STRIP_H : 0)) / H * 1000) / 1000, h: Math.round(u.h), strip: galStripRec(rows) }, galEdges(u, W, H, rows)));
         galHole = u;
         galKeepNow(u, galFly.asp);
         galStripPlace();
