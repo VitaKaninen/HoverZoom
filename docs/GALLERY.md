@@ -929,7 +929,12 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   so the raw rect put the tick ~22 px past the card's edge, clipped off. `galHoleRect()` (the gallery's hole and
   ring) and the chip use the same clipped box. **Marks go in the link, not beside
   the picture:** nsfw.xxx's card container is a z-index 1 layer under the link's z-index 2 gradient
-  `::before`, so a mark inside it was dimmed and unclickable at any z-index. z-index 3.
+  `::before`, so a mark inside it was dimmed and unclickable at any z-index. z-index 3 at least; `galPillZ` lifts it
+  over the link's `::before`/`::after` and its children (v0.483.0: pmatehunter's z 8 full-card `::before` took every
+  click on the tick and chip and followed the link). **Blockers skip boxes that paint nothing** (`galDrawsNothing`:
+  pmatehunter's video label is a 340 px transparent strip holding a 22 px play icon, so it blocked both top corners
+  and the pill fell to the bottom). **Both top corners taken → just right of the page's top-row badge** (`galBesideTop`,
+  user v0.483.0), before any bottom corner.
   **A click on a tick or saved disc clears the link** from seen, visited and saved-from (`galMarkClear`,
   capture on the mark, claims the click per `../CLICK_COLLISIONS.md`, no toast — user: the tip must
   just go). Saved-disc clearing is untested live.

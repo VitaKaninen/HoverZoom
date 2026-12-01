@@ -945,7 +945,9 @@ the widget count too. Refused hover → `doorHover()`: `areaTouch`, and on `LINK
 Settings → Per-site fixes: `doorRow()` says what is learned for this site, Forget clears it.
 Fixture: `test-pages/door-search.html` (d1-d3 preview and teach, d4-d5 then refused; leaf row
 always previews). Peek at a door's gallery: v0.282.0, `GALLERY.md` (middle-click, any site).
-**One-word links are one area (v0.348.0):** `doorChainOf` tags a single plain-word path (`/maid/`, `/strapon/`) `to-slug`.
+**One-word links are one area (v0.348.0):** `doorChainOf` tags a single plain-word path (`/maid/`, `/strapon/`) `to-slug`;
+a title slug ending in `-<id>` too (v0.483.0, pmatehunter: 3 such galleries per page were their own `#` area, too few to learn).
+A path *starting* with digits stays `#`.
 Tagging by the word made every pornpics category tile its own area, so 3 samples never shared one and `doorScan`
 (needs `DOOR_SCAN_MIN` 6 per chain) never read the grid: every hover previewed the `/460/` thumbnail (user trace,
 2026-11-17; those hovers were also `linkAreas`-skipped). A word with a digit is still `#`, one with a `.` keeps its

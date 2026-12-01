@@ -1059,7 +1059,8 @@ eq('door chain: the link segment on the picture level', vd.doorChainOf(EP, 'http
 eq('door chain: a numbered segment is #', vd.doorChainOf('img>a', 'https://e.com/12345-title'), 'img.to-#>a');
 eq('door chain: the site root', vd.doorChainOf('img>a', 'https://e.com/?id=4'), 'img.to-root>a');
 eq('door chain: one-word category links share an area', vd.doorChainOf('img>a', 'https://e.com/maid/') === vd.doorChainOf('img>a', 'https://e.com/strapon/'), true);
-eq('door chain: a one-word link is a slug', vd.doorChainOf('img>a', 'https://e.com/lingerie'), 'img.to-slug>a');
+eq('door chain: a title slug ending in an id is a slug', vd.doorChainOf('img>a', 'https://e.com/german-hottie-tanned-69315/'), 'img.to-slug>a');
+eq('door chain: a one-word link is a slug',vd.doorChainOf('img>a', 'https://e.com/lingerie'), 'img.to-slug>a');
 eq('door chain: a one-part script keeps its name', vd.doorChainOf('img>a', 'https://e.com/psto.php?id=4'), 'img.to-pstophp>a');
 eq('door chain: a two-part path keeps its first part', vd.doorChainOf('img>a', 'https://e.com/galleries/name-49941678/'), 'img.to-galleries>a');
 const CAT = vd.doorChainOf('img>a.cat>div.item>div.grid>main', 'https://e.com/maid/');

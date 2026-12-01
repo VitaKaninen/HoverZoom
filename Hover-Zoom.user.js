@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.482.0
+// @version      0.483.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7694,7 +7694,7 @@
     function doorChainOf(chain, href) {
         let seg = '', one = false;
         try { const p = new URL(href).pathname; seg = (p.split('/')[1] || '').toLowerCase(); one = p.split('/').filter(Boolean).length === 1; } catch (e) { seg = ''; }
-        seg = /\d/.test(seg) ? '#' : one && /^[a-z_-]+$/.test(seg) ? 'slug' : seg.replace(/[^a-z_-]/g, '') || 'root';     // /maid/, /strapon/: one area, not one each
+        seg = one && /^[a-z_-]+(-\d+)?$/.test(seg) ? 'slug' : /\d/.test(seg) ? '#' : seg.replace(/[^a-z_-]/g, '') || 'root';     // /maid/, /strapon/: one area, not one each
         return String(chain).replace(/^[^>]*/, function (l) { return l + '.to-' + seg; });
     }
 
@@ -19259,10 +19259,24 @@
             const r = n.getBoundingClientRect();
             if (r.width < 1 || r.height < 1 || r.width * r.height > area / 2 || galOverlap(r, ir) <= 0) return;
             const cs = getComputedStyle(n);
-            if (cs.visibility === 'hidden' || +cs.opacity === 0) return;
+            if (cs.visibility === 'hidden' || +cs.opacity === 0 || galDrawsNothing(n, cs)) return;
             out.push(r);
         });
         return out;
+    }
+
+    // A box that paints nothing itself (pmatehunter's full-width label strip holding one small play icon): its children count, not it.
+    function galDrawsNothing(n, cs) {
+        if (/^(IMG|SVG|VIDEO|CANVAS|PICTURE|INPUT|BUTTON|IFRAME)$/i.test(n.tagName)) return false;
+        const clear = function (c) { return !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c); };
+        if (!clear(cs.backgroundColor) || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none') return false;
+        if (['Top', 'Right', 'Bottom', 'Left'].some(function (k) { return parseFloat(cs['border' + k + 'Width']) > 0 && !clear(cs['border' + k + 'Color']); })) return false;
+        for (let c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) return false;
+        try {
+            const pc = function (w) { const x = getComputedStyle(n, w).content; return !!x && x !== 'none' && x !== 'normal'; };
+            if (pc('::before') || pc('::after')) return false;
+        } catch (e) { return false; }
+        return true;
     }
 
     // An element's box cut to what its overflow-hiding ancestors show (a slider strip is many slides wide, its box one).
@@ -19298,6 +19312,17 @@
         return out;
     }
 
+    // The pill's z-index: over every layer the card stacks in its link (pmatehunter's z 8 ::before overlay ate clicks on z 3).
+    function galPillZ(host) {
+        let z = 3;
+        const up = function (cs) { const n = parseInt(cs && cs.zIndex, 10); if (n >= z && n < 2147483647) z = n + 1; };
+        try {
+            up(getComputedStyle(host, '::before')); up(getComputedStyle(host, '::after'));
+            for (let c = host.firstElementChild; c; c = c.nextElementSibling) if (!c.hasAttribute(GAL_PILL)) up(getComputedStyle(c));
+        } catch (e) { /* keep 3 */ }
+        return z;
+    }
+
     // A picture's pill, made when asked. Its look lives in a shadow root: an extension restyling the page's inline colours
     // (Dark Reader turned an inline dark pill light) leaves a shadow stylesheet alone. It swallows presses on its own padding.
     function galPill(at, make) {
@@ -19308,7 +19333,7 @@
         const pill = document.createElement('span');
         pill.setAttribute(GAL_PILL, '');
         pill.__hzAt = at;
-        pill.style.cssText = 'all:initial;position:absolute;left:0;top:0;z-index:3;display:none;pointer-events:auto';
+        pill.style.cssText = 'all:initial;position:absolute;left:0;top:0;z-index:' + galPillZ(host) + ';display:none;pointer-events:auto';
         const sr = hzShadow(pill), st = document.createElement('style'), box = document.createElement('div');
         st.textContent = GAL_PILL_CSS;
         box.className = 'p';
@@ -19338,9 +19363,23 @@
         if (!shown) return;
         const ir = galMarkRect(img, at), o = pill.getBoundingClientRect();
         const order = pill.__box.querySelector('[' + GAL_DOOR_MARK + ']') ? GAL_HINT_ORDER : pill.__box.querySelector('[' + GAL_MARK + ']') ? GAL_TICK_ORDER : GAL_SAVED_ORDER;
-        const spot = galCorners(ir, galMarkBlockers(at, ir), [{ w: o.width, h: o.height, order: order }])[0];
+        const blockers = galMarkBlockers(at, ir);
+        let spot = galCorners(ir, blockers, [{ w: o.width, h: o.height, order: order }])[0];
+        if (spot.top > ir.top + 8) spot = galBesideTop(ir, blockers, o) || spot;
         pill.style.left = ((parseFloat(pill.style.left) || 0) + spot.left - o.left) + 'px';
         pill.style.top = ((parseFloat(pill.style.top) || 0) + spot.top - o.top) + 'px';
+    }
+
+    // Both top corners taken: just right of the page's own top-row badge, if clear (user: before dropping to the bottom).
+    function galBesideTop(ir, blockers, o) {
+        const top = ir.top + 4, row = blockers.filter(function (b) { return b.top < top + o.height; });
+        row.sort(function (a, b) { return a.left - b.left; });
+        for (let i = 0; i < row.length; i++) {
+            const s = { left: row[i].right + 4, top: top, right: row[i].right + 4 + o.width, bottom: top + o.height };
+            if (s.right > ir.right - 4) continue;
+            if (blockers.every(function (b) { return galOverlap(b, s) <= 0; })) return s;
+        }
+        return null;
     }
 
     // One green tick in the picture's first uncovered corner (top-right first), or two overlapping for a visited gallery; a click clears it.
