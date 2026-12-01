@@ -385,6 +385,10 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   else: `cfg.keepMB` (512), oldest first. Under 8 GB `deviceMemory`, each cap ≤ 128 MB per GB. A dropped
   original's item loses `hqTried`, so a backward run loads it again. Runs on every add and each storage-readout
   tick (1 s). Verified on eporner with a 64 MB cap: 361/666 then `memory full`.
+  **Dropping a held blob drops its `plKeep` twin too** (v0.473.0): that Image's src is the blob URL `heldDrop` just
+  revoked, so it holds nothing. Left behind (≤ v0.472.0) it kept `hqTried` (runs skipped it), its blue corner, and its
+  ~3× estimate in the cap — phantoms piled up over minutes until runs stopped `memory full, 0 found` and hovers
+  re-downloaded what was marked held (user 2026-12-01). `keepBlob`'s revoke also clears that URL's `probeCache` answer.
 - **Gallery, endless** (`ahG`, made in `galMiddle` unless a queue switch, dropped in `galHide`): thumbnails
   (first 2 pages) of the next `ahAheadN` galleries — 2, then 5 once the user steps forward or reaches gallery 2, never
   more (user v0.434.0: 10 was overkill) (`ahGalAhead`, run on every landing and page step, and when Endless is ticked).

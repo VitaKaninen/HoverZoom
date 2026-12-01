@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.472.0
+// @version      0.473.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2257,6 +2257,7 @@
         while (liveBlobs.length > BYTES_MAX) {
             const old = liveBlobs.shift();
             bytesCache.delete(old.url);
+            probeCache.delete(old.url);     // its answer points at the blob URL revoked here
             revokeSoon(old.objUrl);
         }
     }
@@ -13088,9 +13089,16 @@
         });
         const drop = function (e) {
             const it = keepItem.get(e.url);
-            if (it && !(e.held ? plKeep.some(function (k) { return k.url === e.url; }) : heldBlobs.has(e.url))) it.hqTried = false;     // a later run loads it again
-            if (e.held) heldDrop(e.url);
-            else { const i = plKeep.indexOf(e.pl); if (i >= 0) { plKeep.splice(i, 1); plKeepBytes -= e.pl.bytes; } }
+            if (e.held) {
+                heldDrop(e.url);
+                const i = plKeep.findIndex(function (k) { return k.url === e.url; });     // its Image shows the blob URL just revoked: held nothing
+                if (i >= 0) { plKeepBytes -= plKeep[i].bytes; plKeep.splice(i, 1); }
+                if (it) it.hqTried = false;     // a later run loads it again
+            } else {
+                const i = plKeep.indexOf(e.pl);
+                if (i >= 0) { plKeep.splice(i, 1); plKeepBytes -= e.pl.bytes; }
+                if (it && !heldBlobs.has(e.url)) it.hqTried = false;
+            }
         };
         let cut = 0;
         gal.forEach(function (e) { if (e.drop) { drop(e); galB -= e.b; cut++; } });
