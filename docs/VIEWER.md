@@ -776,8 +776,10 @@ LibreWolf.
   Placed: only with the pointer in the window. No outline or shadow on any saved disc (user).
 - **Alt+click was tried first (v0.226.0) and never reached the script in LibreWolf**; cause unknown,
   removed in v0.228.0. Worked with synthetic events in the pane.
-- **Converting on save** (user, v0.257.0; `saveConvert` off/png/jpg/webp, `saveConvertFrom` avif /
-  modern = AVIF+WebP+JPEG XL, `saveJpegQuality` 92; Settings → Saving, main tab). `saveOriginal` fetches
+- **Converting on save** (user, v0.257.0; `saveConvert` off/png/jpg/webp; `saveConvertTypes`, the
+  real formats it applies to, ticked per format from `CONVERT_FROM`, default AVIF only, user v0.504.0;
+  JPEG quality `JPEG_QUALITY` 92). A GIF converts only when `gifFrames()` reads exactly one frame from
+  the whole file (`sniffFormat` alone calls every GIF animated); a GIF it cannot read to its end never converts. `saveOriginal` fetches
   the bytes (`GM_xhr` arraybuffer, 120 s), `sniffFormat()` decides by the bytes (CDNs serve AVIF under
   `.jpg` names), animated files never convert, then `createImageBitmap` → canvas → `toBlob`; JPEG gets
   a white backdrop. Hand-off: `GM_download` of a blob URL, else an `<a download>` click (that one ignores

@@ -46,8 +46,8 @@ const sizeFromHeaders = new Function(
 const location = { href: 'https://example.com/page/index.html' };
 const body = src.slice(start, end);
 const exported = new Function('location', body +
-    '\nreturn {parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, taughtRuleFrom, taughtApply};')(location);
-const { parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, taughtRuleFrom, taughtApply } = exported;
+    '\nreturn {parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply};')(location);
+const { parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply } = exported;
 
 let pass = 0, fail = 0;
 const NL = String.fromCharCode(10);
@@ -1299,6 +1299,16 @@ eq('format: a JPEG', sniffFormat(jpgB).fmt, 'jpg');
 const jxlB = bytes('xx', 30); jxlB[0] = 0xFF; jxlB[1] = 0x0A;
 eq('format: a bare JPEG XL codestream', sniffFormat(jxlB).fmt, 'jxl');
 eq('format: a GIF never converts', sniffFormat(bytes('GIF89a', 30)).animated, true);
+// gifFrames(): a still GIF may convert on save, an animated one or one that cannot be read to the end never does.
+const gifOf = function (frames, end) {
+    const a = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255];
+    for (let f = 0; f < frames; f++) a.push(0x21, 0xF9, 4, 0, 10, 0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 0x01, 0);
+    if (end) a.push(0x3B);
+    return new Uint8Array(a);
+};
+eq('gif: one frame', gifFrames(gifOf(1, true)), 1);
+eq('gif: three frames', gifFrames(gifOf(3, true)), 3);
+eq('gif: cut short reads as unknown', gifFrames(gifOf(1, false)), 0);
 // ---- save names: which names are meaningless, the title split, the template.
 const nStart = src.indexOf('    // ---- save names (pure)');
 const nEnd = src.indexOf('    // ---- save names end');

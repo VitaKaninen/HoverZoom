@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.503.0
+// @version      0.504.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -288,6 +288,7 @@
         barMode: 'hover',           // 'always' | 'hover' (only once pinned) | 'off' — the status bar
         smoothing: 'auto',          // 'auto' | 'pixelated' | 'crisp-edges' — image-rendering
         saveConvert: 'off',         // saving converts to: 'off' | 'png' | 'jpg' | 'webp'
+        saveConvertTypes: ['avif'], // the real formats saveConvert applies to (CONVERT_FROM)
         saveRename: 'always',       // 'off' | 'meaningless' (0001.jpg, image.jpg) | 'always'
         saveRenameV2: true,         // migrated: a stored 'meaningless' (the old default) became 'always' once
         saveNameTemplate: '[site] - [page_title] - [orig_name]',
@@ -1752,6 +1753,28 @@
         else if (bytes[0] === 0x89 && head.slice(1, 4) === 'PNG') fmt = 'png';
         else if (head.slice(0, 4) === 'GIF8') { fmt = 'gif'; anim = true; }
         return fmt ? { fmt: fmt, animated: anim } : null;
+    }
+
+    // A GIF's frame count from its block structure; 0 when it cannot be read to the end.
+    function gifFrames(b) {
+        if (!b || b.length < 13) return 0;
+        let i = 13, n = 0;
+        if (b[10] & 0x80) i += 3 << ((b[10] & 7) + 1);
+        const subs = function () { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+        while (i < b.length) {
+            const t = b[i];
+            if (t === 0x3B) return n;
+            if (t === 0x21) { i += 2; subs(); }
+            else if (t === 0x2C) {
+                n++;
+                const f = b[i + 9];
+                i += 10;
+                if (f & 0x80) i += 3 << ((f & 7) + 1);
+                i++;
+                subs();
+            } else return 0;
+        }
+        return 0;
     }
 
     // Is `next` worth replacing what the frame is already showing? The two resolver paths
@@ -6513,9 +6536,11 @@
     const SAVE_FETCH_MS = 120000;
     const CONVERT_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
+    const CONVERT_FROM = [['avif', 'AVIF'], ['webp', 'WebP'], ['png', 'PNG'], ['jpg', 'JPEG'], ['gif', 'GIF'], ['jxl', 'JXL']];
+
     function convertWanted(fmt) {
         if (!fmt || cfg.saveConvert === 'off' || fmt.animated || fmt.fmt === cfg.saveConvert) return false;
-        return fmt.fmt === 'avif';
+        return (cfg.saveConvertTypes || []).indexOf(fmt.fmt) !== -1;
     }
 
     function fetchForSave(url, ctl) {
@@ -6602,6 +6627,7 @@
         const buf = held ? await held.blob.arrayBuffer().catch(function () { return null; }) : await fetchForSave(url, ctl);
         if (ctl && ctl.cut) return;
         const fmt = buf ? sniffFormat(new Uint8Array(buf, 0, Math.min(4096, buf.byteLength))) : null;
+        if (fmt && fmt.fmt === 'gif') fmt.animated = gifFrames(new Uint8Array(buf)) !== 1;
         if (!convertWanted(fmt)) { if (!fail) hideTip(); asServed(); return; }
         if (!fail) toast('Converting ' + fmt.fmt.toUpperCase() + ' to ' + cfg.saveConvert.toUpperCase() + '…', 60000);
         const out = await convertBytes(buf, fmt);
@@ -21043,7 +21069,21 @@
             '.row label{flex:1;cursor:pointer}',
             '[hidden]{display:none!important}',     // .entries and .addrow are flex: [hidden] lost to them
             '.hint{display:block;font-size:11px;color:' + C.sub + ';margin-top:1px}',
-            '.row label>svg{width:13px;height:13px;fill:#89b4fa;vertical-align:-2px}',
+            '.row label svg{width:13px;height:13px;fill:#89b4fa;vertical-align:-2px}',
+            '.row label .lt,h3>span{cursor:default}',
+            'h3{display:flex;align-items:center;gap:10px}',
+            'h3>select{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}',
+            '.inl{display:flex;gap:6px;align-items:center;flex:none}',
+            '.types{display:flex;gap:10px;flex-wrap:wrap;flex:none}',
+            '.types label{display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}',
+            '.wz{width:380px}',
+            '.wzpad{margin:12px 0;height:170px;border:1px dashed ' + C.surface2 + ';border-radius:8px;display:flex;flex-direction:column;',
+            'align-items:center;justify-content:center;gap:6px;overflow:hidden;position:relative}',
+            '.wzpad b{font-size:28px;font-variant-numeric:tabular-nums}',
+            '.wzpad .hint{text-align:center}',
+            '.wzsq{position:absolute;left:50%;top:50%;width:40px;height:40px;border:1px solid ' + C.blue + ';border-radius:4px;opacity:.35;pointer-events:none}',
+            '.wzset{display:flex;gap:10px;align-items:center;margin-bottom:12px}',
+            '.wzset input[type=range]{flex:1;accent-color:' + C.blue + '}',
             'input[type=checkbox]{accent-color:' + C.blue + ';width:15px;height:15px;cursor:pointer;flex:none}',
             'input[type=number],input[type=text],select,textarea{background:' + C.surface + ';color:' + C.text + ';',
             'border:1px solid ' + C.surface2 + ';border-radius:5px;padding:4px 7px;font-size:12px}',
@@ -21251,8 +21291,11 @@
                 const r = document.createElement('div');
                 r.className = 'row datarow';
                 const lab = document.createElement('label');
-                lab.textContent = l.name;
-                setTip(lab, l.tip);
+                const labT = document.createElement('span');
+                labT.className = 'lt';
+                labT.textContent = l.name;
+                lab.appendChild(labT);
+                setTip(labT, l.tip);
                 const count = document.createElement('span');
                 count.className = 'hint';
                 lab.appendChild(count);
@@ -21341,8 +21384,10 @@
             wrap.appendChild(hd);
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            desc.textContent = 'Taught with the magnifier on a pinned preview that stays small.';
-            setTip(desc, 'Press the magnifier in its status bar to show where the full-size picture is; other pictures on that site are then found the same way.');
+            const descT = document.createElement('span');
+            descT.textContent = 'Taught with the magnifier on a pinned preview that stays small.';
+            desc.appendChild(descT);
+            setTip(descT, 'Press the magnifier in its status bar to show where the full-size picture is; other pictures on that site are then found the same way.');
             wrap.appendChild(desc);
             const entries = document.createElement('div');
             entries.className = 'entries';
@@ -21392,10 +21437,15 @@
             mount.appendChild(wrap);
         }
 
-        function section(title) {
+        function section(title, tip, control) {
             const s = document.createElement('h3');
-            s.textContent = title;
+            const t = document.createElement('span');
+            t.textContent = title;
+            s.appendChild(t);
+            if (tip) setTip(t, tip);
+            if (control) s.appendChild(control);
             mount.appendChild(s);
+            return s;
         }
 
         // A tab and its pane; everything built after it goes into the pane.
@@ -21428,8 +21478,11 @@
             const r = document.createElement('div');
             r.className = 'row';
             const l = document.createElement('label');
-            withGalIcon(l, labelText);
-            if (hintText) setTip(r, hintText);
+            const lt = document.createElement('span');
+            lt.className = 'lt';
+            withGalIcon(lt, labelText);
+            l.appendChild(lt);
+            if (hintText) setTip(lt, hintText);
             r.appendChild(l);
             r.appendChild(control);
             mount.appendChild(r);
@@ -21558,8 +21611,10 @@
 
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            desc.textContent = opts.description;
-            if (opts.tip) setTip(desc, opts.tip);
+            const descT = document.createElement('span');
+            descT.textContent = opts.description;
+            desc.appendChild(descT);
+            if (opts.tip) setTip(descT, opts.tip);
             wrap.appendChild(desc);
 
             const addRow = document.createElement('div');
@@ -21743,8 +21798,10 @@
 
             const desc = document.createElement('div');
             desc.className = 'listdesc';
-            desc.textContent = opts.description;
-            if (opts.tip) setTip(desc, opts.tip);
+            const descT = document.createElement('span');
+            descT.textContent = opts.description;
+            desc.appendChild(descT);
+            if (opts.tip) setTip(descT, opts.tip);
             wrap.appendChild(desc);
 
             const addRow = document.createElement('div');
@@ -22067,98 +22124,268 @@
             return el;
         }
 
+        // A small window to try the wheel zoom step: turn the wheel over the pad, change the step beside it.
+        function wheelTest() {
+            const old = sr.querySelector('.wcwrap');
+            if (old) old.remove();
+            const wrap = document.createElement('div');
+            wrap.className = 'wcwrap';
+            const dlg = document.createElement('div');
+            dlg.className = 'wc wz';
+            wrap.appendChild(dlg);
+            const head = document.createElement('div');
+            head.className = 'wchead';
+            const ttl = document.createElement('b');
+            ttl.textContent = 'Try the wheel zoom step';
+            head.appendChild(ttl);
+            dlg.appendChild(head);
+            const pad = document.createElement('div');
+            pad.className = 'wzpad';
+            const sq = document.createElement('div');
+            sq.className = 'wzsq';
+            const pct = document.createElement('b');
+            const notes = document.createElement('span');
+            notes.className = 'hint';
+            notes.textContent = 'Point here and turn the mouse wheel';
+            pad.appendChild(sq);
+            pad.appendChild(pct);
+            pad.appendChild(notes);
+            dlg.appendChild(pad);
+            let scale = 1, notches = 0;
+            function show() {
+                pct.textContent = Math.round(scale * 100) + ' %';
+                const s = Math.max(0.1, Math.min(4, scale));
+                sq.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+                if (notches) notes.textContent = (notches > 0 ? notches + ' notch' + (notches === 1 ? '' : 'es') + ' in' : -notches + ' notch' + (notches === -1 ? '' : 'es') + ' out') + ' · ' + cfg.wheelZoomStep + ' % each';
+            }
+            pad.addEventListener('wheel', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const f = 1 + cfg.wheelZoomStep / 100;
+                scale *= e.deltaY < 0 ? f : 1 / f;
+                notches += e.deltaY < 0 ? 1 : -1;
+                show();
+            }, { passive: false });
+            const set = document.createElement('div');
+            set.className = 'wzset';
+            const lab = document.createElement('span');
+            lab.textContent = 'Step (%)';
+            const range = document.createElement('input');
+            range.type = 'range';
+            range.min = 2; range.max = 100; range.step = 1;
+            const box = document.createElement('input');
+            box.type = 'number';
+            box.min = 2; box.max = 100; box.step = 1;
+            function put(v, save) {
+                v = Math.max(2, Math.min(100, Math.round(+v) || DEFAULTS.wheelZoomStep));
+                cfg.wheelZoomStep = v;
+                range.value = v;
+                box.value = v;
+                if (wzMain) wzMain.value = v;
+                if (save) persist();
+                show();
+            }
+            range.addEventListener('input', function () { put(range.value, false); });
+            range.addEventListener('change', function () { put(range.value, true); });
+            box.addEventListener('change', function () { put(box.value, true); });
+            box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); box.blur(); } });
+            set.appendChild(lab);
+            set.appendChild(range);
+            set.appendChild(box);
+            dlg.appendChild(set);
+            const foot = document.createElement('div');
+            foot.className = 'wcfoot';
+            const rs = document.createElement('button');
+            rs.textContent = 'Back to 100 %';
+            rs.addEventListener('click', function () { scale = 1; notches = 0; notes.textContent = 'Point here and turn the mouse wheel'; show(); });
+            const sp = document.createElement('span');
+            sp.className = 'auto';
+            sp.textContent = 'Changes save as you make them.';
+            const done = document.createElement('button');
+            done.className = 'primary';
+            done.textContent = 'Done';
+            done.addEventListener('click', function () { wrap.remove(); });
+            foot.appendChild(rs);
+            foot.appendChild(sp);
+            foot.appendChild(done);
+            dlg.appendChild(foot);
+            wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) wrap.remove(); });
+            sr.appendChild(wrap);
+            put(cfg.wheelZoomStep, false);
+        }
+        let wzMain = null;
+
         tab('preview', 'Preview');
-        pick('activation', 'Show previews',
-            'When pointing: hold the hotkey to point without previews, press it to close one. ' +
-            'Only while held: hold it and point, let go to close, press twice to pin.', [
+        section('When previews show');
+        const act = pick('activation', 'Show previews',
+            'A preview is a window with the full-size picture that opens when you point at a picture on a page. ' +
+            'When pointing: it opens as soon as the pointer rests on a picture; hold the hotkey to point without one, press it to close one. ' +
+            'Only while the hotkey is held: hold the hotkey and point; let go to close it, press it twice to keep it open.', [
                 ['hover', 'When pointing'],
-                ['modifier', 'Only while the hotkey is held']]);
-        pick('modifierKey', 'Hotkey', null, [
-            ['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift']]);
+                ['modifier', 'Only while a hotkey is held']]);
+        const hk = document.createElement('select');
+        [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift']].forEach(function (o) {
+            const op = document.createElement('option');
+            op.value = o[0];
+            op.textContent = o[1];
+            if (cfg.modifierKey === o[0]) op.selected = true;
+            hk.appendChild(op);
+        });
+        setTip(hk, 'The hotkey');
+        hk.addEventListener('change', function () { cfg.modifierKey = hk.value; persist(); });
+        const actBox = document.createElement('span');
+        actBox.className = 'inl';
+        act.row.replaceChild(actBox, act.el);
+        actBox.appendChild(act.el);
+        actBox.appendChild(hk);
+        const syncHk = function () { hk.hidden = act.el.value !== 'modifier'; };
+        act.el.addEventListener('change', syncHk);
+        syncHk();
         num('hoverDelay', 'Delay (ms)',
-            'How long the pointer rests on a picture before its preview loads. Default 120.', 0, 3000, 10);
+            'How long the pointer has to rest on a picture before its preview starts loading. ' +
+            'Lower opens quicker; higher opens fewer by accident. Default 120.', 0, 3000, 10);
         pick('videoMode', 'Play',
-            'A clip is short, muted and looping; a video is anything a thumbnail links to. ' +
-            'A page with its own player never previews on that player.', [
+            'What a preview may play. A clip is short, muted and looping, like a GIF; a video is a full video that a thumbnail links to. ' +
+            'A page’s own video player is never covered by a preview.', [
                 ['clips', 'Looping clips'],
                 ['all', 'Clips and videos'],
                 ['none', 'Nothing that moves']]);
-        check('sizeGate', 'Only when a bigger version exists',
-            'Off: every picture previews, enlarged if nothing bigger is found. The slideshow shows every picture either way.');
+        const allPics = document.createElement('input');
+        allPics.type = 'checkbox';
+        allPics.checked = !cfg.sizeGate;
+        allPics.addEventListener('change', function () { cfg.sizeGate = !allPics.checked; persist(); });
+        row('Preview all pictures',
+            'On: every picture previews, enlarged when no bigger copy is found. ' +
+            'Off: only pictures that have a bigger version than the one on the page. The slideshow shows every picture either way.', allPics);
         check('smallAvatars', 'Small avatars',
-            'A small, square picture whose original is at least ' + AVATAR_MIN_PX + ' px and ' + AVATAR_UPSIZE +
-            ' times its size. Shown beside it, so it can still be clicked.');
-        check('smallEmoji', 'Emoji', 'Shown enlarged beside the pointer, with no bar and no pinning.');
-        check('skipFurniture', 'Skip backgrounds and banners', 'Turn off if a picture you want is being skipped.');
+            'Avatars are the small square profile pictures beside names. Pictures under ' + SMALL_BELOW + ' px never preview, except these: ' +
+            'on, one whose original is at least ' + AVATAR_MIN_PX + ' px and ' + AVATAR_UPSIZE +
+            ' times its size previews beside it, so it can still be clicked.');
+        check('smallEmoji', 'Emoji',
+            'Emoji that a page draws as small pictures. On: pointing at one shows it enlarged beside the pointer, with no status bar and no pinning.');
+        check('skipFurniture', 'Skip backgrounds and banners',
+            'A page’s own decoration: its background picture and wide banners across the top. On: they never preview. ' +
+            'Turn it off if a picture you want is being skipped.');
         check('hoverPreload', 'Load ahead',
-            'Loads the pictures on screen, then further as you show interest, and reads the galleries and gallery ' +
-            'links on screen before you hover them. Off saves data. The slideshow always loads its own.')
+            'Fetches full-size pictures before you point at them, so previews open at once: the pictures on screen first, then further as you ' +
+            'show interest, and the galleries and gallery links on screen. Off saves data. The slideshow always loads its own.')
             .el.addEventListener('change', galMarkSoon);
 
-        tab('window', 'Window');
+        section('The preview window');
         pick('position', 'Opens',
-            'A window you drag stays there for this tab. “Where I last put it” keeps that spot on every visit.', [
-                ['auto', 'Centred, or under the pointer'], ['cursor', 'Beside the pointer'], ['under', 'Under the pointer'],
+            'Where the preview window first appears. Centred: in the middle of the screen, or on the pointer when the middle would miss it. ' +
+            'Where I last put it: where you last dragged it, on every visit. Whichever you pick, a window you drag stays there for the rest of this tab.', [
+                ['auto', 'Centred, or on the pointer'], ['cursor', 'Beside the pointer'], ['under', 'Under the pointer'],
                 ['remember', 'Where I last put it']]);
         num('zoomLimit', 'Enlarge small originals up to (×)',
-            '1 never enlarges. Large originals always shrink to fit. Default 4.', 0.1, 8, 0.1);
-        num('wheelZoomStep', 'Wheel zoom step (%)', 'Per notch; + and − step 25 %. Default 15.', 2, 100, 1);
+            'When the full-size picture is smaller than the screen, the preview window draws it bigger, up to this many times its real size. ' +
+            '1 never enlarges. Pictures bigger than the screen always shrink to fit. Default 4.', 0.1, 8, 0.1);
+        const wz = numBox('wheelZoomStep', 2, 100, 1);
+        wzMain = wz;
+        const wzBtn = document.createElement('button');
+        wzBtn.type = 'button';
+        wzBtn.textContent = 'Try it…';
+        setTip(wzBtn, 'A pad to turn the wheel over and watch the zoom count up and down');
+        wzBtn.addEventListener('click', wheelTest);
+        const wzRow = document.createElement('span');
+        wzRow.className = 'inl';
+        wzRow.appendChild(wzBtn);
+        wzRow.appendChild(wz);
+        row('Wheel zoom step (%)',
+            'Once you click a preview to keep it, the mouse wheel over it zooms in and out. This is how much each notch of the wheel zooms. ' +
+            'The + and − keys step 25 %. Default 15.', wzRow);
         num('displayScale', 'Display scaling',
-            'If the zoom percentages look wrong, set this to your display’s scaling, e.g. 1.25. Default 1.', 1, 4, 0.25);
-        pick('barMode', 'Status bar', 'File name, size, zoom and the buttons.', [
-            ['hover', 'Once pinned'],
-            ['always', 'Always'],
-            ['off', 'Hidden']]);
+            'The status bar shows the zoom as a percentage, where 100 % is the picture’s real size. If that looks wrong, set this to the scaling ' +
+            'in your system’s display settings, e.g. 1.25 for 125 %. Default 1.', 1, 4, 0.25);
+        pick('barMode', 'Status bar',
+            'The strip along the bottom of the preview window: file name, size, zoom and buttons. ' +
+            'Once pinned: it shows after you click a preview to keep it.', [
+                ['hover', 'Once pinned'],
+                ['always', 'Always'],
+                ['off', 'Hidden']]);
         const bw = document.createElement('span');
-        bw.style.cssText = 'display:flex;gap:6px;align-items:center;flex:none';
+        bw.className = 'inl';
         bw.appendChild(numBox('borderWidth', 0, 20, 1));
         const bc = document.createElement('input');
         bc.type = 'color';
         bc.value = cfg.borderColor;
+        setTip(bc, 'The border’s colour');
         bc.addEventListener('change', function () { cfg.borderColor = bc.value; persist(); });
         bw.appendChild(bc);
-        row('Border (px)', '0 for none. Default 1.', bw);
+        row('Border (px)', 'The line around the preview window: its width in pixels (0 for none, default 1) and its colour.', bw);
 
         tab('slideshow', 'Slideshow');
-        check('tourButtons', 'Show the ◀ ▶ widget', '▶ starts at the first picture. Drag it to move; Ctrl skips snapping.');
+        check('tourButtons', 'Show the ◀ ▶ widget',
+            'The widget is a small box with ◀ ▶ and a picture count that floats on pages with pictures. ▶ starts the slideshow, which steps ' +
+            'through the page’s pictures one at a time in the preview window. Drag the widget to move it; hold Ctrl to stop it snapping.');
         const wcBtn = document.createElement('button');
         wcBtn.textContent = 'Change…';
         wcBtn.addEventListener('click', widgetColorsEditor);
-        row('Widget colours', 'The widget’s and a gallery’s, for dark and light pages.', wcBtn);
+        row('Widget colours', 'The colours of the ◀ ▶ widget and of a gallery’s widget, set apart for dark and light pages.', wcBtn);
         check('tourKeyStart', '→ ← start the slideshow',
-            'With nothing open, like ▶ and ◀ on the widget — unless the page uses the arrows itself.');
+            'With no preview open, the → and ← keys start the slideshow at the first or last picture, like ▶ and ◀ on the widget. ' +
+            'A page that uses the arrow keys itself keeps them.');
         check('tourFade', 'Fade the widgets away from the pointer',
-            'In fullscreen and in a gallery, the widgets fade as the pointer moves away. On a page they never fade.');
+            'In fullscreen and in a gallery, the ◀ ▶ widgets fade out as the pointer moves away from them and come back as it nears. ' +
+            'On an ordinary page they never fade.');
 
         tab('galleries', 'Galleries');
+        const GAL_IS = 'A gallery shows the thumbnails of a linked page (search results, an album, a gallery cover) over this page, ' +
+            'opened with the ▦ button on such a link. ';
         check('galleryEndless', 'Endless mode',
-            'At the end of a gallery the next one on the page opens; back from its first page goes to the one before.');
+            GAL_IS + 'On: at the end of one gallery the next one on the page opens, and going back from its first page opens the one before.');
         check('galleryLoadAll', 'Load all originals when a gallery opens',
-            'Off saves data: originals load only from a preview on.');
+            GAL_IS + 'On: every full-size picture in it starts loading at once, so stepping through is instant. ' +
+            'Off saves data: an original loads only when you preview it.');
         check('galleryMiddle', 'Middle-click opens a gallery',
-            'Off: middle-click opens the link in a new tab as usual, and the ▦ button opens the gallery.');
+            GAL_IS + 'On: middle-clicking such a link opens its gallery. Off: middle-click opens the link in a new tab as usual, and ▦ opens the gallery.');
         check('galleryTicks', 'Mark seen and saved results',
-            'A green tick on a gallery you looked at, two on a page you opened; a blue disc where you saved something.')
+            GAL_IS + 'A green tick on a gallery you looked through, two on one whose page you opened, and a blue disc where you saved a picture.')
             .el.addEventListener('change', function () { galMarkSoon(); galCellMarksSoon(); });
         num('galleryRows', 'Rows per page',
-            'Rows of thumbnails filling the screen. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
+            GAL_IS + 'This is how many rows of thumbnails fill the screen on each of its pages. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
 
         tab('saving', 'Saving');
-        pick('saveConvert', 'Convert AVIF to',
-            'Middle-click on a preview saves its picture. The file’s real format decides, not its name. ' +
-            'Animated pictures are saved as they are.', [
-                ['off', 'Keep it as AVIF'], ['png', 'PNG'], ['jpg', 'JPEG'], ['webp', 'WebP']]);
+        const SAVE_IS = 'Middle-click a preview to save its picture into your downloads. ';
+        const conv = pick('saveConvert', 'Convert to',
+            SAVE_IS + 'Pictures of the kinds ticked below are converted to this format as they are saved. The file’s real format decides, ' +
+            'not its name. Animated pictures are always saved as they are.', [
+                ['off', 'Don’t convert'], ['jpg', 'JPEG'], ['png', 'PNG'], ['webp', 'WebP']]);
+        const types = document.createElement('span');
+        types.className = 'types';
+        CONVERT_FROM.forEach(function (t) {
+            const l = document.createElement('label');
+            const c = document.createElement('input');
+            c.type = 'checkbox';
+            c.checked = (cfg.saveConvertTypes || []).indexOf(t[0]) !== -1;
+            c.addEventListener('change', function () {
+                const now = (cfg.saveConvertTypes || []).filter(function (x) { return x !== t[0]; });
+                if (c.checked) now.push(t[0]);
+                cfg.saveConvertTypes = now;
+                persist();
+            });
+            l.appendChild(c);
+            l.appendChild(document.createTextNode(t[1]));
+            types.appendChild(l);
+        });
+        const typesRow = row('Convert these', 'The kinds of picture that are converted when saved. One already in the format above is saved as it is.', types);
+        const syncConv = function () { typesRow.hidden = conv.el.value === 'off'; };
+        conv.el.addEventListener('change', syncConv);
+        syncConv();
         const ren = pick('saveRename', 'Rename',
-            'Meaningless names are ones like 0001.jpg or image.jpg, which pile up as 0001 (1).jpg, 0001 (2).jpg.', [
+            SAVE_IS + 'It can be renamed with the file name pattern below. Meaningless names are ones like 0001.jpg or image.jpg, ' +
+            'which pile up as 0001 (1).jpg, 0001 (2).jpg.', [
                 ['always', 'Always'], ['meaningless', 'Only meaningless names'], ['off', 'Never']]);
         const dirWrap = document.createElement('div');
         dirWrap.className = 'listwrap';
         const dirHead = document.createElement('div');
         dirHead.className = 'listhead';
-        dirHead.textContent = 'Folder';
-        setTip(dirHead, 'Inside the browser’s download folder; a script cannot reach outside it. / makes subfolders, and ' +
-            'the terms below work here too, e.g. Hover Zoom/[site]. Used by middle-click saves and ⤓ on a gallery.');
+        const dirHeadT = document.createElement('span');
+        dirHeadT.textContent = 'Folder';
+        dirHead.appendChild(dirHeadT);
+        setTip(dirHeadT, 'The folder saved pictures go into, inside the browser’s download folder; a script cannot reach outside it. / makes subfolders, and ' +
+            'the terms below work here too, e.g. Hover Zoom/[site]. Used by middle-click saves and ⤓ in a gallery.');
         const dirIn = document.createElement('input');
         dirIn.type = 'text';
         dirIn.value = cfg.saveFolder || '';
@@ -22187,9 +22414,11 @@
         tplWrap.className = 'listwrap';
         const tplHead = document.createElement('div');
         tplHead.className = 'listhead';
-        tplHead.textContent = 'File name';
-        setTip(tplHead, 'Click a term to insert it. ### is a counter, as many digits as there are #. The extension is added. ' +
-            'A term with nothing to fill it is dropped with its brackets.');
+        const tplHeadT = document.createElement('span');
+        tplHeadT.textContent = 'File name';
+        tplHead.appendChild(tplHeadT);
+        setTip(tplHeadT, 'The name a saved picture gets when it is renamed. Click a term to insert it. ### is a counter, as many digits as there are #. ' +
+            'The extension is added. A term with nothing to fill it is dropped with its brackets.');
         const toks = document.createElement('div');
         toks.className = 'toks';
         const tplIn = document.createElement('input');
@@ -22240,8 +22469,17 @@
         syncTpl();
 
         tab('sites', 'Sites');
-        pick('siteMode', 'Run', null, [
-            ['blacklist', 'Everywhere except these sites'], ['whitelist', 'Only on these sites']]);
+        const runSel = document.createElement('select');
+        [['blacklist', 'Everywhere except these sites'], ['whitelist', 'Only on these sites']].forEach(function (o) {
+            const op = document.createElement('option');
+            op.value = o[0];
+            op.textContent = o[1];
+            if (cfg.siteMode === o[0]) op.selected = true;
+            runSel.appendChild(op);
+        });
+        runSel.addEventListener('change', function () { cfg.siteMode = runSel.value; persist(); });
+        section('Run', 'Where Hover Zoom works at all. Everywhere except these sites: it stays off on the sites listed below. ' +
+            'Only on these sites: it works only on the sites listed. The userscript manager’s menu also turns the current site on or off.', runSel);
         const sites = list('siteList', {
             description: 'example.com covers www.example.com too; example.com/gallery covers the pages under it.',
             tip: 'To match one page only, put it in quotes: "example.com/home?sort=new". A trailing * matches any path starting with it.',
@@ -22250,18 +22488,21 @@
             addCurrentTitle: pageHost(),
             currentValue: function () { return pageHost(); },
         });
-        section('Never preview these pictures');
+        section('Never preview these pictures', 'Single pictures that never preview, such as watermarks or placeholder tiles, ' +
+            'whatever site they are on.');
         const blocks = list('blockList', {
             chronological: true,
             description: 'Add one with ⊘ on a pinned preview; newest last. * matches anything.',
             tip: 'e.g. https://example.com/tile.png, https://cdn.example.com/wm/*',
             placeholder: 'e.g. https://example.com/watermark.png',
         });
-        section('Fixes');
+        section('Fixes', 'Ways to fix a site where previews come up small, blank, or under the site’s own video.');
         taughtList();
         const refSites = list('referrerSites', {
             heading: 'Load without a referrer',
             description: 'For sites whose previews come up blank or say “no hotlinking”.',
+            tip: 'A referrer tells a site which page asked for a picture; some sites refuse pictures asked for from other sites. ' +
+                'Pictures from the sites listed here load without one.',
             placeholder: 'e.g. example.com',
             addCurrentLabel: '+ This site',
             addCurrentTitle: pageHost(),
@@ -22270,7 +22511,8 @@
         delayList({
             heading: 'Wait for the site’s own player',
             description: 'Learned on sites whose own video covers a preview.',
-            tip: 'Add a site to set the wait by hand, 0 ms to stop learning it. Adding a site again replaces its entry.',
+            tip: 'Some sites start their own video player over a thumbnail a moment after you point at it. On these sites a preview waits ' +
+                'this long first, so it does not open under the player. Add a site to set the wait by hand, 0 ms to stop learning it. Adding a site again replaces its entry.',
         });
         section('Learned on ' + (pageHost() || 'this site'));
         doorRow();
@@ -22278,14 +22520,14 @@
 
         tab('advanced', 'Advanced');
         check('debug', 'Debug mode',
-            'One line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
+            'For tracking down problems. Writes one line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
         check('showPostEnd', 'Draw where the slideshow stops',
-            'A red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
+            'For tracking down slideshow problems: the slideshow leaves out replies, comments and sidebars. This draws a red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
             'What was found is logged to the console (F12): structure and sizes only.');
         num('galleryKeepMB', 'Memory for an open gallery (MB)',
-            'Its pictures 2 pages behind you and everything ahead. Over this, pictures behind go first, then the farthest ahead. Default 1024.',
+            'How much memory the pictures loaded in an open gallery may use: those 2 pages behind you and everything ahead. Over this, pictures behind go first, then the farthest ahead. Default 1024.',
             64, 16384, 64);
-        num('keepMB', 'Memory for pictures loaded ahead (MB)', 'Everywhere else; the oldest go first. Default 512.', 32, 16384, 32);
+        num('keepMB', 'Memory for pictures loaded ahead (MB)', 'How much memory full-size pictures loaded ahead of your pointer may use, outside a gallery. Over this, the oldest go first. Default 512.', 32, 16384, 32);
         section('Collected data');
         dataRows();
 

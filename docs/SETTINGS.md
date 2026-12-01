@@ -7,19 +7,29 @@ The settings panel, how `cfg` is read and written, the per-tab staleness trap, t
 **This section is the authority on the panel's layout.** Older sections below describe earlier
 layouts (one long scroll, an Advanced fold, a "How it works" button) where they disagree.
 
-- **Tabs:** Preview · Window · Slideshow · Galleries · Saving · Sites · Advanced, plus **?** in the
+- **Tabs:** Preview (with a "The preview window" section; the Window tab merged into it, user
+  v0.504.0) · Slideshow · Galleries · Saving · Sites · Advanced, plus **?** in the
   title bar for the help pane (a second press returns to the tab it came from, `panelHelpFrom`).
   The open tab is `panelTab`, kept in the per-tab panel state, so a re-render or reload stays on it.
   Built by `tab(id, title)` in `openPanel()`; everything after a `tab()` call mounts into its pane.
-- **A row is a short label and its control.** `row()` puts the explanation (and the default) in
-  `setTip(row, …)`, never a hint line under the label. List editors take `opts.tip` the same way.
+- **A row is a short label and its control.** `row()` puts the explanation (and the default) in a
+  tip on the label's words only (`.lt` span; user v0.504.0: not the whole row), never a hint line.
+  List editors take `opts.tip` the same way, on the description's words; `section(title, tip, control)`
+  likewise, and can hold a control (Sites → Run's select).
+- **Every tip says what the thing IS, then what the setting does** (user v0.504.0): a new user has
+  never seen the preview window, the status bar, the widget or a gallery. Galleries' tips share
+  `GAL_IS`, Saving's `SAVE_IS`.
+- **Preview tab specifics (v0.504.0):** the hotkey select sits inline after *Show previews* and shows
+  only for "Only while a hotkey is held" (the key still applies in pointing mode, at its last value).
+  `sizeGate` shows inverted as *Preview all pictures* (on = `sizeGate` false, the default). *Wheel zoom
+  step* has *Try it…* (`wheelTest()`): a pad that counts wheel notches and the zoom, with a slider
+  and box that save as they move.
 - **The user's slimming rule:** a setting most people would never touch is not offered; its
   behaviour is fixed at the old default. Ask before retiring one (user approves each cut).
 - **Retired v0.503.0, fixed at:** `minDisplayed` 16 (`MIN_DISPLAYED`), `smallBelow` 48
   (`SMALL_BELOW`), `emojiSize` 200 (`EMOJI_SIZE`), `minRatio` 1 (sizeGate is "any bigger"), `maxZoom`
   32 (`MAX_ZOOM`), `cornerRadius` 6, `shadow` on, `barStillFade` on, `tourMinDisplayed` 128
-  (`TOUR_MIN`), `tourLoadMore` on, `tourSkipDupes` on, `tourCrossPage` on, `saveConvertFrom` AVIF
-  only, `saveJpegQuality` 92 %, `galleryEndlessStop` on, `galleryEndlessViewed` off,
+  (`TOUR_MIN`), `tourLoadMore` on, `tourSkipDupes` on, `tourCrossPage` on, `saveConvertFrom` (replaced v0.504.0 by `saveConvertTypes`), `saveJpegQuality` 92 %, `galleryEndlessStop` on, `galleryEndlessViewed` off,
   `galleryPattern` on (its Forget row is on Sites), `galleryCoverMark`/`galleryReadyMark`/`galleryChips`
   on (the ▦ chip always shows: a gallery user must see which thumbnails are galleries — user),
   `bigChip` on, `keepClearWidget`/`keepClearStatus` off, `hotkeyToggle` off (its tab-wide off switch
