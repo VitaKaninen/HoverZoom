@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.492.0
+// @version      0.493.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14627,6 +14627,7 @@
             '.fly .endl>label:hover .s{display:none}' +
             '.fly .endl{position:absolute;bottom:6px;left:' + (GAL_HD + 4) + 'px;display:flex;gap:6px}' +
             '.fly .endl.top{top:6px;bottom:auto}.fly .endl:not(.top){flex-direction:column;align-items:flex-start}' +
+            '.fly.over:not(.overt) .endl:not(.top){bottom:calc(var(--hzsh,0px) + 6px)}.fly.overt .endl.top,.fly.overt .tools{top:calc(var(--hzsh,0px) + 6px)}' +
             '.fly.edit .endl,.fly.asking .endl{display:none}' +
             '.fly .endl>*{display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:12px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
@@ -15051,6 +15052,7 @@
         if (f) f.el.classList.toggle('joined', inside);
         if (f) f.el.classList.toggle('over', inside && f.k === 1);
         if (f) f.el.classList.toggle('overt', inside && f.k === 1 && m.side === 't');
+        if (f && s.el.offsetHeight) f.el.style.setProperty('--hzsh', s.el.offsetHeight + 'px');
         if (inside) {
             if (m.side === 't') { if (f.el.firstChild !== s.el) f.el.insertBefore(s.el, f.el.firstChild); }
             else if (f.pic0.nextSibling !== s.el) f.el.insertBefore(s.el, f.pic0.nextSibling);
@@ -15322,6 +15324,7 @@
         el.hidden = true;
         twPaint(el, 'dark');        // it sits on the gallery's dark veil, whatever the page
         const s = { el: el };
+        try { new ResizeObserver(function () { if (galFly) galFly.el.style.setProperty('--hzsh', el.offsetHeight + 'px'); }).observe(el); } catch (e) { /* no observer: the column keeps its place */ }     // .fly.over lifts the picture's buttons above it
         const row = function (cls, pk, tk, nk, act) {
             const r = document.createElement('div');
             r.className = 'r ' + cls;
