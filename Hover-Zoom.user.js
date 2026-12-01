@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.477.0
+// @version      0.478.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -3344,12 +3344,24 @@
     // The zoom ceiling in scale units; every fit and clamp reads this one.
     function maxScale() { return fromShown(Math.min(cfg.maxZoom, MAX_SCALE_ABS)); }
 
+    // A shadow root for our UI that the browser's page translation leaves alone: the host and every element put straight into the root are marked (user: "50 / 86" read "50 and 86").
+    function hzShadow(h) {
+        const no = function (n) { if (n && n.nodeType === 1) { n.setAttribute('translate', 'no'); n.classList.add('notranslate'); } return n; };
+        no(h);
+        const r = h.attachShadow({ mode: 'open' }), P = ShadowRoot.prototype;
+        r.appendChild = function (n) { return P.appendChild.call(this, no(n)); };
+        r.insertBefore = function (n, ref) { return P.insertBefore.call(this, no(n), ref); };
+        r.append = function () { Array.prototype.forEach.call(arguments, no); return P.append.apply(this, arguments); };
+        r.prepend = function () { Array.prototype.forEach.call(arguments, no); return P.prepend.apply(this, arguments); };
+        return r;
+    }
+
     function buildViewer() {
         if (host) return;
         host = document.createElement('div');
         host.id = 'hover-zoom-host';
         host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
-        root = host.attachShadow({ mode: 'open' });
+        root = hzShadow(host);
 
         const style = document.createElement('style');
         style.textContent = [
@@ -3885,7 +3897,7 @@
         t.style.cssText = 'max-width:320px;padding:3px 6px;border-radius:4px;background:#1e1e2e;color:#cdd6f4;' +
             'border:1px solid #45475a;font:11px/1.45 system-ui,sans-serif;white-space:pre-wrap;' +
             'overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(0,0,0,.45)';
-        tipEl.attachShadow({ mode: 'open' }).appendChild(t);
+        hzShadow(tipEl).appendChild(t);
         tipEl.__text = t;
         return tipEl;
     }
@@ -10564,7 +10576,7 @@
         // `all:initial` would out-rank [hidden], so visibility is `display`, set by twRefresh().
         host.style.cssText = 'all:initial;position:fixed;right:0;bottom:0;z-index:2147483647;' +
             'width:max-content;display:none';
-        const sr = host.attachShadow({ mode: 'open' });
+        const sr = hzShadow(host);
         const style = document.createElement('style');
         style.textContent = twCss();
         sr.appendChild(style);
@@ -14514,7 +14526,7 @@
         if (galRoot) return galRoot;
         galHost = document.createElement('div');
         galHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
-        galRoot = galHost.attachShadow({ mode: 'open' });
+        galRoot = hzShadow(galHost);
         const st = document.createElement('style');
         st.textContent =
             '.set{position:fixed;inset:0;opacity:0;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
@@ -14641,11 +14653,11 @@
         galRoot.appendChild(st);
         galTopHost = document.createElement('div');
         galTopHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
-        galTop = galTopHost.attachShadow({ mode: 'open' });
+        galTop = hzShadow(galTopHost);
         galTop.appendChild(st.cloneNode(true));
         galFlyHost = document.createElement('div');
         galFlyHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
-        galFlyRootEl = galFlyHost.attachShadow({ mode: 'open' });
+        galFlyRootEl = hzShadow(galFlyHost);
         galFlyRootEl.appendChild(st.cloneNode(true));
         [galHost, galTopHost, galFlyHost].forEach(galMarkVars);
         // Outside the fading .set: an ancestor below opacity 1 is a backdrop root, so the blur would show nothing mid-fade.
@@ -17443,7 +17455,7 @@
         t.style.cssText = 'max-width:280px;padding:3px 6px;border-radius:4px;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;' +
             'font:11px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:opacity .4s';
         t.textContent = text;
-        h.attachShadow({ mode: 'open' }).appendChild(t);
+        hzShadow(h).appendChild(t);
         h.style.cssText = 'all:initial;display:block;position:fixed;left:0;top:0;width:max-content;max-width:280px;margin:0;padding:0;border:0;' +
             'background:none;overflow:visible;z-index:2147483647;pointer-events:none';
         document.documentElement.appendChild(h);
@@ -17893,7 +17905,7 @@
     function dlStripBuild() {
         dlHost = document.createElement('div');
         dlHost.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:0;top:0';
-        const root = dlHost.attachShadow({ mode: 'open' });
+        const root = hzShadow(dlHost);
         const css = document.createElement('style');
         css.textContent =
             '.w{display:flex;flex-direction:column;gap:4px}' +
@@ -18364,12 +18376,12 @@
         });
     }
 
-    // A corner drag's picture height, snapped: the moving edge on a row's top or bottom, a gap's middle, the margin or the window's centre line (either axis); the nearest to the free height wins. st: the box with sh px of attached strip.
-    function galSnapH(st, corner, h0, lines, W, H, sh, xs) {
+    // A corner drag's picture height, snapped: the moving top/bottom edge on a row's top or bottom, a gap's middle, the margin or the window's centre line; the nearest to the free height wins. st: the box with sh px of attached strip.
+    function galSnapH(st, corner, h0, lines, W, H, sh, asp) {
         sh = sh || 0;
-        const asp = st.w / (st.h - sh), cands = [];
+        asp = asp || st.w / (st.h - sh);
+        const cands = [];     // height lines only: the width follows the height and the strip's text (user)
         lines.concat([H / 2]).forEach(function (y) { cands.push((corner[0] === 'b' ? y - st.t : st.t + st.h - y) - sh); });
-        (xs || [W / 2]).forEach(function (x) { cands.push((corner[1] === 'r' ? x - st.l : st.l + st.w - x) / asp); });
         let best = h0, d = Infinity;
         cands.forEach(function (h) {
             if (!(h >= 48 && h <= H * 0.9 && h + sh <= H && h * asp <= W - 8)) return;
@@ -18431,7 +18443,7 @@
         let on = false;
         const u0 = galUnitRect(), sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
         const ph0 = st.h - sh, asp = galFly.asp || st.w / ph0, minW = Math.max(GAL_PIC_MIN_W, sh ? galFullW() : 0), W = vpW(), H = vpH(), rows = galAnchorRows(H);
-        const ys = galLines(H, rows).map(function (x) { return x.v; }), xs = galLines(W).map(function (x) { return x.v; });
+        const ys = galLines(H, rows).map(function (x) { return x.v; });
         let dock = null;
         const move = function (ev) {
             if (!on) {
@@ -18448,7 +18460,7 @@
                 const k = Math.max((st.w + sx * dx) / st.w, (ph0 + sy * dy) / ph0);
                 const lo = GAL_PIC_MIN_H;
                 let ph = Math.max(lo, Math.min(H * 0.9, ph0 * k));
-                if (!ev.ctrlKey) ph = Math.max(lo, galSnapH(st, corner, ph, ys, W, H, sh, xs));
+                if (!ev.ctrlKey) ph = Math.max(lo, galSnapH(st, corner, ph, ys, W, H, sh, asp));
                 w = ph * asp;
                 if (w > W - 8) { w = W - 8; ph = w / asp; }
                 w = Math.min(W - 8, Math.max(w, minW));     // narrower than its controls or the strip's text: bars at the sides
@@ -19271,7 +19283,7 @@
         pill.setAttribute(GAL_PILL, '');
         pill.__hzAt = at;
         pill.style.cssText = 'all:initial;position:absolute;left:0;top:0;z-index:3;display:none;pointer-events:auto';
-        const sr = pill.attachShadow({ mode: 'open' }), st = document.createElement('style'), box = document.createElement('div');
+        const sr = hzShadow(pill), st = document.createElement('style'), box = document.createElement('div');
         st.textContent = GAL_PILL_CSS;
         box.className = 'p';
         sr.appendChild(st);
@@ -20746,7 +20758,7 @@
         panelHost = document.createElement('div');
         panelHost.style.cssText =
             'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
-        const sr = panelHost.attachShadow({ mode: 'open' });
+        const sr = hzShadow(panelHost);
 
         const st = document.createElement('style');
         st.textContent = [
@@ -21674,7 +21686,7 @@
             stage.appendChild(fake);
             const sh = document.createElement('div');
             sh.className = 'wcmocks';
-            const msr = sh.attachShadow({ mode: 'open' });
+            const msr = hzShadow(sh);
             const mst = document.createElement('style');
             mst.textContent = twCss() + '.mocks{display:flex;gap:14px;align-items:flex-end}.tw{cursor:default}.pg,.count{cursor:default}';
             msr.appendChild(mst);

@@ -84,6 +84,9 @@ the time you would look one up the symptom has already been misdiagnosed. (The s
   guarded on `isTopFrame`.** `@match *://*/*` with no `@noframes` means every ad iframe runs its
   own copy, and the manager lists every frame's menu commands together. Site decisions use
   `pageHost()`, never `location.hostname`. See `E29`.
+- **Make every shadow root with `hzShadow(host)`, never `attachShadow` directly.** It marks the host and each
+  element put straight into the root `translate="no"`; without it the browser's page translation rewrites our UI
+  ("50 / 86" became "50 and 86", user v0.478.0).
 - **Never write `el.title = '…'` — call `setTip(el, text)`.** The script draws its own tooltips so
   every one waits `TIP_DELAY_MS` (or its own `delay`); a `title` left on an element shows the browser's own a
   second later, under ours. See [`docs/VIEWER.md`](docs/VIEWER.md).

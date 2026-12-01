@@ -1049,7 +1049,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `GAL_PIC_MIN_W` or the strip's text (`galPadFit` corrects once the text exists). Edges on lines no longer set the
   size when `h` is known: row lines differ per gallery and per window height, so the old "both y edges on lines" height
   changed between galleries. When a kept size cannot span both lines, the edge on a window line wins, else the
-  anchored end (`m: 'e'`): placing from a top row line moved the box up in fullscreen.
+  anchored end (`m: 'e'`): placing from a top row line moved the box up in fullscreen. A corner resize snaps on
+  height lines only (`galSnapH`, the picture's own `asp`): the width is derived, so a width meeting a vertical line
+  never sets the height, and a padded box's width/height ratio is not the picture's.
 - **Wheel in a gallery or fullscreen**: flips; a click on the picture makes it zoom (`docs/TOUR.md`, `wheelFlips`).
 - **Page row end** (user v0.424.0): the total of P (when `!ch.on`: nothing further anywhere) and of G (last gallery
   queued) turn red (`galStripPg`, `.no`); without endless the total turns red on the last page once `galWhole`. ▶

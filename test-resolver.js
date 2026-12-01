@@ -1401,8 +1401,9 @@ const galPH = function (min) {
     const st = { l: 1700, t: 800, w: 200, h: 200 };     // bottom-right corner, dragging its top-left handle
     eq('snap: the top edge lands on the nearest row line', S.galSnapH(st, 'tl', 155, [12, 132, 141, 150, 270, 852], 1920, 1080), 148);
     eq('snap: the centre line counts', S.galSnapH(st, 'tl', 470, [12, 132, 141, 150, 270], 1920, 1080), 460);
-    eq('snap: the vertical centre line counts too', S.galSnapH(st, 'tl', 930, [], 1920, 1080), 940);
-    eq('snap: a line past the size limits is never taken', S.galSnapH(st, 'tl', 980, [12], 1920, 1080), 940);
+    eq('snap: only height lines count, never a width meeting a vertical line (the width follows the height)', S.galSnapH(st, 'tl', 930, [], 1920, 1080), 460);
+    eq('snap: a line past the size limits is never taken', S.galSnapH(st, 'tl', 980, [12], 1920, 1080), 460);
+    eq('snap: a padded box snaps by the picture\'s shape, not the padded width', S.galSnapH(st, 'tl', 690, [300], 600, 1080, 0, 0.5), 700);
 }
 // ---- mark corners: clear of the page's badges, beside each other when one corner is left (nsfw.xxx card, measured).
 {
