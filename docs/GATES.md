@@ -374,6 +374,8 @@ things were true and each cost a version:
     (`teaserAt`), and `teaserHeld` keeps the preview while the pointer is in the card's rect (`onOver`, `onOut`).
   - `tzNote`: a note beside the pointer, "Hold here — checking for the full video" (user v0.500.0) → "Full video found
     — loading it" until the window shows; hidden when the pointer leaves the card, on "not a teaser", or after 10 s.
+    Drawn ABOVE-right of the pointer (v0.501.0): the card link's `title` makes the browser's own tooltip, which sits
+    below the pointer over every page layer and cannot be moved; the page's `title` is left alone.
 
 v0.104.0 shipped the opposite — holding the preview *over* the arrived player — and the user's
 first look said it: "since the video is playing behind it, the preview should not be showing at

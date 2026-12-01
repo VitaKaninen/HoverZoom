@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.500.0
+// @version      0.501.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2819,8 +2819,8 @@
     function tzNoteMove(x, y) {
         if (!tzNoteEl) return;
         const m = viewportBox(), w = tzNoteEl.offsetWidth, h = tzNoteEl.offsetHeight;
-        tzNoteEl.style.left = Math.round(x + 18 + w > m.w ? x - 12 - w : x + 18) + 'px';
-        tzNoteEl.style.top = Math.round(y + 20 + h > m.h ? y - 12 - h : y + 20) + 'px';
+        tzNoteEl.style.left = Math.round(x + 12 + w > m.w ? x - 12 - w : x + 12) + 'px';
+        tzNoteEl.style.top = Math.round(y - 14 - h < 0 ? y + 24 : y - 14 - h) + 'px';     // above: the browser draws a link's title tooltip below the pointer, over everything
     }
     function tzNoteFollow(e) {
         const t = teaserAt(e.clientX, e.clientY), c = t && teaserCard(t);
