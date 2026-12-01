@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.483.0
+// @version      0.484.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -266,7 +266,7 @@
         galleryCoverMark: true,     // a blue border, inside the cell, on the cover's picture in its gallery
         galleryReadyMark: true,     // a blue corner on gallery pictures whose full size is held
         galleryPreload: true,       // read the first page of every gallery on screen ahead of a click
-        galleryRowMin: 120,         // px: gallery rows never shorter; spare room grows them; past that, pages
+        galleryRowMin: 120,         // px: gallery rows never shorter; past that, pages
         hoverPreload: true,         // load the page's pictures ahead of the user, as far as they show interest
         minDisplayed: 16,           // ignore images displayed smaller than this, whatever they are
         smallBelow: 48,             // px: smaller pictures preview only as an avatar or an emoji
@@ -14676,7 +14676,7 @@
 
     // Rows of one height spread over the viewport, split around the hole: the largest height that fits every shape,
     // or, when that is under GAL_MIN_H, pages of GAL_MIN_H rows. {out: slots by index for `page`, pages: [[from, to]], page}.
-    function galRows(asp, hole, page, fill) {
+    function galRows(asp, hole, page) {
         const G = GAL_GAP, W = vpW(), H = vpH(), bars = [].concat(hole);
         const free = function (y, h) {
             let segs = [[G, W - G]];
@@ -14720,15 +14720,6 @@
             }
             return { out: out, all: i === asp.length, next: i };
         };
-        const minH = Math.min(galMinH(), H - 2 * G);
-        if (fill !== false && place(minH).all) {
-            let lo = minH, hi = H - 2 * G, best = place(lo);
-            for (let k = 0; k < 24; k++) {
-                const mid = (lo + hi) / 2, p = place(mid);
-                if (p.all) { best = p; lo = mid; } else hi = mid;
-            }
-            return { out: best.out, pages: [[0, asp.length]], page: 0, fill: true };
-        }
         const top = G, pages = [], ph = galPagedH(H).h;
         for (let s = 0; s < asp.length;) {
             const e = Math.max(place(ph, s, top).next, s + 1);
@@ -14781,13 +14772,13 @@
     function galLayout(set, hole) {
         galLaidAt = performance.now();
         const whole = !!galLook || galWhole(set);
-        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole || galFedAll(set)), L = R.out;
+        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0), L = R.out;
         set.pages = R.pages;
         set.page = R.page;
         if (set.want != null && (R.page >= set.want || galWhole(set) || (set.want >= 1e9 && galFedAll(set)))) set.want = null;     // the last page: every picture known so far, not the read's end (user: back into a gallery stalled)
         set.open = hole;
         galShade(set, hole);
-        const wait = whole || R.fill || R.page < R.pages.length - 1 ? null : galOpenRow(L, R.pages[R.page]);     // a row a later picture could respace stays hidden
+        const wait = whole || R.page < R.pages.length - 1 ? null : galOpenRow(L, R.pages[R.page]);     // a row a later picture could respace stays hidden
         let shown = false;
         set.cells.forEach(function (cell, k) {
             const r = L[k];
@@ -14801,7 +14792,6 @@
             if (!w) shown = true;
         });
         set.waiting = !!wait && wait.size > 0;
-        if (shown && set.fill == null) set.fill = !!R.fill;     // the row scale never changes once anything is on screen
         set.rows = galRowLines(L);
         set.hpL = L;
         if (!galLook) { galPageNote(set); galFeed(set); }
@@ -22265,7 +22255,7 @@
         check('galleryPreload', 'Read the galleries on screen ahead of a click',
             'One at a time, nearest the pointer first, so a gallery opens at once. Stops on this page if the site refuses a request.').el.addEventListener('change', galMarkSoon);
         num('galleryRowMin', 'Gallery row height',
-            'In px. The height of the thumbnails in a gallery, the same in a window and in fullscreen; a gallery that does not fit on one screen is split into pages. One that fits grows its rows to fill the screen. (default: 120)', 48, 2000, 1)
+            'In px. The height of the thumbnails in a gallery, the same in a window and in fullscreen; a gallery that does not fit on one screen is split into pages. (default: 120)', 48, 2000, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
         const foot = document.createElement('div');
         foot.className = 'foot';
