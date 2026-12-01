@@ -57,14 +57,22 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
 - Built v0.464.0 from the gaps below: `at`, `ls`, `pat`, the halt once, request-log `origs` pace names its tags (`galp 12 galo 40`).
   Built v0.465.0: hover wait (`pv.ms`, `miss`). Not built: position on the page (the user's rule above), `q` before
   cuts (not confirmed wrong).
-## Findings, export 2026-12-01 (v0.470.0, 4 sites, Endless)
+## Findings, exports 2026-12-01 (one site, 5 page loads: 2 on v0.469.0, 2 on v0.470.0, 1 header lost; Endless + Load all)
 
-- Same shape as 11-28: page steps 306, median 17 ms; Endless arrivals 161, median 850 ms, 77 % of all waiting.
-  Arrival with 0 thumbs ahead 118/161 (median 975 ms, 179 s total); with some ahead median 67 ms.
-- New cause, from the activity log: L17's job for the **next** gallery (`i === c.at + 1`) ends "stopped" 67–150 ms
-  after it starts, every time, and is never queued again; only "2 galleries ahead" loads. Suspected race (not yet
-  run): `galShow` → `galPageWork` → `ahGalAhead()` and `galShow`'s own `ahGalAhead()` start two walks in one tick;
-  walk 2 sees `g.warm.has(h)` still true (walk 1 deletes it only after its `Promise.all` settles) and skips it.
+- The log keeps page loads across versions: check each `pg`'s `v` before comparing. The v0.469.0 loads hold the
+  `gal` waiter leak fixed in v0.470.0 (`q.gal` waiting grew to ~2,400); v0.470.0 loads stay under ~170.
+- Page steps 306, median 17 ms; Endless arrivals 161, median 850 ms, 77 % of all waiting. Arrival with 0 thumbs
+  ahead 118/161 (median 975 ms); with some ahead median 67 ms.
+- Cause, fixed v0.472.0: L17's job for the **next** gallery ended "stopped" within ~100 ms every time and was never
+  queued again; only "2 galleries ahead" loaded (second export: 3–5 ahead fully loaded, the next one 0/85). Two
+  walks started in one tick and the second skipped the next gallery on the first's `g.warm` mark (GALLERY.md
+  "Gallery, endless"). Reproduced on `door-whole.html` with v0.471.0 (next gallery's job stopped in 4 ms), gone
+  with v0.472.0. Measure arrivals again from a v0.472.0 export.
+- Slideshow (106 steps, 105 with the original already in): every step restarted the L17 walk — 109 L17 jobs
+  started and stopped in 106 s. v0.472.0 keeps the running walk when nothing it depends on changed (not yet
+  measured live).
+- Log artifact: a page press that becomes an Endless switch logs `page` p+1 of the old gallery, then a `ready`
+  with `cut: 1` whose `ms` is the time to the *next* press (4–6 s). Exclude `cut` rows from wait statistics.
 
 - Log gaps hit in this analysis: `pv` has no wait ms; `i` is gallery-wide and page sizes
   vary, so position on the page cannot be derived (add `pi`); `q` at a press is read after its cuts (read it before);

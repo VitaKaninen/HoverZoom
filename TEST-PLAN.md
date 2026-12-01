@@ -201,6 +201,8 @@ Test pages:
     step through its pages without hovering, and let Endless move on.
     - **Expect:** the next gallery's first page is there at once (activity: L17's job for the next gallery starts before
       "Open gallery: full-size pictures"). In the prediction log the `ready` after an `open` with `sw: 1` is under ~100 ms.
+    - **Expect (v0.472.0):** the activity line "Next galleries: thumbnails … of the next gallery" ends **done**, not
+      "stopped" after a few ms with 0 loaded (before, only "2 galleries ahead" ever loaded).
     - A click-open (not Endless) keeps the old order: this gallery's full size first.
 
 4.9 **Learned places load first** (v0.464.0, L26). On one site, open 5+ galleries and in each preview the first and

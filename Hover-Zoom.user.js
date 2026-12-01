@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.471.0
+// @version      0.472.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15740,12 +15740,15 @@
     async function ahGalAhead() {
         const g = ahG, c = galEndless() ? galChain : null;
         if (!g || !c || !galCur || galPreStop || galLast) return;
+        const n = ahAheadN(c.at, g.fwd), per = Math.max(1, galPer(galCur));
+        const P = galCur.pages || [], near = (galCur.page || 0) + 2 >= P.length - 1;
+        const key = [galCur.href, c.at, c.hrefs.length, n, per, near, ahAll()].join('|');
+        if (g.walk && g.walk === g.run && g.wtok && !g.wtok.stop && g.wkey === key) return;     // the running walk already covers this: a restart only cuts it
+        g.wkey = key;
         const run = ++g.run, live = function () { return ahG === g && g.run === run && galChain === c; };
         if (g.wtok) g.wtok.stop = true;     // the last walk's thumbnails leave the line
         const wtok = g.wtok = { cancelled: false, stop: false };
-        const n = ahAheadN(c.at, g.fwd), per = Math.max(1, galPer(galCur));
-        const P = galCur.pages || [], near = (galCur.page || 0) + 2 >= P.length - 1;
-        if (!g.warm) g.warm = new Set();
+        if (!g.warm) g.warm = new Map();     // href -> true (done) or the walk token queuing it; a stopped token's entry does not count
         g.walk = run;      // M7-M9: L14 waits for the whole walk, its page reads included (ahHeld)
         const firstIn = function (i) { if (i === c.at + 1 && g.first !== c.hrefs[i]) { g.first = c.hrefs[i]; if (galCur) galFeed(galCur); } };     // M10: L20 after it
         try {
@@ -15760,13 +15763,16 @@
                     list = await galLoad(h);
                     if (!live()) return;
                 }
-                if (!Array.isArray(list) || !list.length || g.warm.has(h)) continue;
-                g.warm.add(h);
+                if (!live()) return;
+                const wh = g.warm.get(h);
+                if (!Array.isArray(list) || !list.length || wh === true || (wh && !wh.stop)) continue;
+                g.warm.set(h, wtok);
                 dbg('loading ahead: thumbnails of gallery ' + (i + 1) + ' of the queue', { href: h, ahead: n });
                 const tl = list.slice(0, 2 * per), job = actJob('Next galleries: thumbnails of the first 2 pages of ' + actGal(h) + ' (keeping ' + n + ' galleries ready)', tl.length, 'L17');
                 await Promise.all(tl.map(function (it, k) { return ahImg(it, 'gal', job, i === c.at + 1 && k < per ? 'gal1' : null, wtok); }));
                 actEnd(job, live() ? 'done' : 'stopped');
-                if (!live()) { if (wtok.stop) g.warm.delete(h); return; }     // cut short: a later walk queues it again
+                if (!live()) { if (g.warm.get(h) === wtok) g.warm.delete(h); return; }     // cut short: a later walk queues it again
+                g.warm.set(h, true);
             }
         } finally { if (g.walk === run) { g.walk = 0; ahPump(); } }
         if (live()) firstIn(c.at + 1);
