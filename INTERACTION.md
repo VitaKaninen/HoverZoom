@@ -248,7 +248,7 @@ growth ceiling, and only a hand resize pins its edges** (`E22`, `E23`).
   window. A **wheel off the window** scrolls it too and **closes the window** (a gallery turns its
   page instead). It does not act on clicks, and no new preview opens while this one is up (`R2`).
 - **Accepts:** wheel **over the frame** → grow the whole window about the pointer to the viewport,
-  then zoom the picture inside it, also about the pointer (`wheelZoomStep`, 15 % per
+  then zoom the picture inside it, also about the pointer (`WHEEL_ZOOM_STEP`, 15 % per
   notch, `E22`); the wheel **over the widget** flips pictures (`S25`); anywhere else it scrolls the page and closes
   the window; `+` / `−` → zoom about the frame centre (1.25× per press), **down past the
   fit and into the frame's background** (`E26`); `0` → fit the picture to the current frame;

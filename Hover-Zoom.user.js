@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.504.0
+// @version      0.505.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -277,7 +277,6 @@
         tourKeyStart: true,         // → (←) with nothing open starts the slideshow at the first (last) picture
 
         // placed mode
-        wheelZoomStep: 15,          // % per wheel notch
         displayScale: 1,            // the OS display scaling, divided back out of the readout
 
         // how to display
@@ -332,7 +331,7 @@
         'galleryCoverMark', 'galleryReadyMark', 'galleryPreload', 'galleryRowMin', 'minDisplayed', 'smallBelow', 'emojiSize',
         'minRatio', 'bigChip', 'tourMinDisplayed', 'tourLoadMore', 'tourCrossPage', 'tourSkipDupes', 'maxZoom',
         'keepClearWidget', 'keepClearStatus', 'cornerRadius', 'barStillFade', 'shadow', 'saveConvertFrom', 'saveJpegQuality',
-        'doorScan'];
+        'doorScan', 'wheelZoomStep'];
 
     // Settings retired v0.503.0, fixed at their old defaults.
     const MIN_DISPLAYED = 16;       // px: nothing drawn smaller previews
@@ -342,6 +341,7 @@
     const MAX_ZOOM = 32;            // multiples of natural size
     const CORNER_RADIUS = 6;        // px
     const JPEG_QUALITY = 0.92;      // converted saves
+    const WHEEL_ZOOM_STEP = 15;     // % per wheel notch on a preview
 
     // The retirements that DO convert.
     function migrate(o) {
@@ -7073,7 +7073,7 @@
         if (!pointInPreview(e.clientX, e.clientY)) return;
         e.preventDefault();
         e.stopPropagation();
-        const f = 1 + cfg.wheelZoomStep / 100;
+        const f = 1 + WHEEL_ZOOM_STEP / 100;
         zoomAt(view.scale * (e.deltaY < 0 ? f : 1 / f), e.clientX, e.clientY);
     }
 
@@ -11334,7 +11334,7 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 place();
-                const f = 1 + cfg.wheelZoomStep / 100;
+                const f = 1 + WHEEL_ZOOM_STEP / 100;
                 zoomAt(view.scale * (e.deltaY < 0 ? f : 1 / f), e.clientX, e.clientY);
                 return;
             }
@@ -21076,14 +21076,7 @@
             '.inl{display:flex;gap:6px;align-items:center;flex:none}',
             '.types{display:flex;gap:10px;flex-wrap:wrap;flex:none}',
             '.types label{display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}',
-            '.wz{width:380px}',
-            '.wzpad{margin:12px 0;height:170px;border:1px dashed ' + C.surface2 + ';border-radius:8px;display:flex;flex-direction:column;',
-            'align-items:center;justify-content:center;gap:6px;overflow:hidden;position:relative}',
-            '.wzpad b{font-size:28px;font-variant-numeric:tabular-nums}',
-            '.wzpad .hint{text-align:center}',
-            '.wzsq{position:absolute;left:50%;top:50%;width:40px;height:40px;border:1px solid ' + C.blue + ';border-radius:4px;opacity:.35;pointer-events:none}',
-            '.wzset{display:flex;gap:10px;align-items:center;margin-bottom:12px}',
-            '.wzset input[type=range]{flex:1;accent-color:' + C.blue + '}',
+            '.types label.off{opacity:.4;cursor:default}',
             'input[type=checkbox]{accent-color:' + C.blue + ';width:15px;height:15px;cursor:pointer;flex:none}',
             'input[type=number],input[type=text],select,textarea{background:' + C.surface + ';color:' + C.text + ';',
             'border:1px solid ' + C.surface2 + ';border-radius:5px;padding:4px 7px;font-size:12px}',
@@ -22124,97 +22117,6 @@
             return el;
         }
 
-        // A small window to try the wheel zoom step: turn the wheel over the pad, change the step beside it.
-        function wheelTest() {
-            const old = sr.querySelector('.wcwrap');
-            if (old) old.remove();
-            const wrap = document.createElement('div');
-            wrap.className = 'wcwrap';
-            const dlg = document.createElement('div');
-            dlg.className = 'wc wz';
-            wrap.appendChild(dlg);
-            const head = document.createElement('div');
-            head.className = 'wchead';
-            const ttl = document.createElement('b');
-            ttl.textContent = 'Try the wheel zoom step';
-            head.appendChild(ttl);
-            dlg.appendChild(head);
-            const pad = document.createElement('div');
-            pad.className = 'wzpad';
-            const sq = document.createElement('div');
-            sq.className = 'wzsq';
-            const pct = document.createElement('b');
-            const notes = document.createElement('span');
-            notes.className = 'hint';
-            notes.textContent = 'Point here and turn the mouse wheel';
-            pad.appendChild(sq);
-            pad.appendChild(pct);
-            pad.appendChild(notes);
-            dlg.appendChild(pad);
-            let scale = 1, notches = 0;
-            function show() {
-                pct.textContent = Math.round(scale * 100) + ' %';
-                const s = Math.max(0.1, Math.min(4, scale));
-                sq.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
-                if (notches) notes.textContent = (notches > 0 ? notches + ' notch' + (notches === 1 ? '' : 'es') + ' in' : -notches + ' notch' + (notches === -1 ? '' : 'es') + ' out') + ' · ' + cfg.wheelZoomStep + ' % each';
-            }
-            pad.addEventListener('wheel', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                const f = 1 + cfg.wheelZoomStep / 100;
-                scale *= e.deltaY < 0 ? f : 1 / f;
-                notches += e.deltaY < 0 ? 1 : -1;
-                show();
-            }, { passive: false });
-            const set = document.createElement('div');
-            set.className = 'wzset';
-            const lab = document.createElement('span');
-            lab.textContent = 'Step (%)';
-            const range = document.createElement('input');
-            range.type = 'range';
-            range.min = 2; range.max = 100; range.step = 1;
-            const box = document.createElement('input');
-            box.type = 'number';
-            box.min = 2; box.max = 100; box.step = 1;
-            function put(v, save) {
-                v = Math.max(2, Math.min(100, Math.round(+v) || DEFAULTS.wheelZoomStep));
-                cfg.wheelZoomStep = v;
-                range.value = v;
-                box.value = v;
-                if (wzMain) wzMain.value = v;
-                if (save) persist();
-                show();
-            }
-            range.addEventListener('input', function () { put(range.value, false); });
-            range.addEventListener('change', function () { put(range.value, true); });
-            box.addEventListener('change', function () { put(box.value, true); });
-            box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); box.blur(); } });
-            set.appendChild(lab);
-            set.appendChild(range);
-            set.appendChild(box);
-            dlg.appendChild(set);
-            const foot = document.createElement('div');
-            foot.className = 'wcfoot';
-            const rs = document.createElement('button');
-            rs.textContent = 'Back to 100 %';
-            rs.addEventListener('click', function () { scale = 1; notches = 0; notes.textContent = 'Point here and turn the mouse wheel'; show(); });
-            const sp = document.createElement('span');
-            sp.className = 'auto';
-            sp.textContent = 'Changes save as you make them.';
-            const done = document.createElement('button');
-            done.className = 'primary';
-            done.textContent = 'Done';
-            done.addEventListener('click', function () { wrap.remove(); });
-            foot.appendChild(rs);
-            foot.appendChild(sp);
-            foot.appendChild(done);
-            dlg.appendChild(foot);
-            wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) wrap.remove(); });
-            sr.appendChild(wrap);
-            put(cfg.wheelZoomStep, false);
-        }
-        let wzMain = null;
-
         tab('preview', 'Preview');
         section('When previews show');
         const act = pick('activation', 'Show previews',
@@ -22280,20 +22182,6 @@
         num('zoomLimit', 'Enlarge small originals up to (×)',
             'When the full-size picture is smaller than the screen, the preview window draws it bigger, up to this many times its real size. ' +
             '1 never enlarges. Pictures bigger than the screen always shrink to fit. Default 4.', 0.1, 8, 0.1);
-        const wz = numBox('wheelZoomStep', 2, 100, 1);
-        wzMain = wz;
-        const wzBtn = document.createElement('button');
-        wzBtn.type = 'button';
-        wzBtn.textContent = 'Try it…';
-        setTip(wzBtn, 'A pad to turn the wheel over and watch the zoom count up and down');
-        wzBtn.addEventListener('click', wheelTest);
-        const wzRow = document.createElement('span');
-        wzRow.className = 'inl';
-        wzRow.appendChild(wzBtn);
-        wzRow.appendChild(wz);
-        row('Wheel zoom step (%)',
-            'Once you click a preview to keep it, the mouse wheel over it zooms in and out. This is how much each notch of the wheel zooms. ' +
-            'The + and − keys step 25 %. Default 15.', wzRow);
         num('displayScale', 'Display scaling',
             'The status bar shows the zoom as a percentage, where 100 % is the picture’s real size. If that looks wrong, set this to the scaling ' +
             'in your system’s display settings, e.g. 1.25 for 125 %. Default 1.', 1, 4, 0.25);
@@ -22354,11 +22242,13 @@
                 ['off', 'Don’t convert'], ['jpg', 'JPEG'], ['png', 'PNG'], ['webp', 'WebP']]);
         const types = document.createElement('span');
         types.className = 'types';
+        const typeBoxes = [];
         CONVERT_FROM.forEach(function (t) {
             const l = document.createElement('label');
             const c = document.createElement('input');
             c.type = 'checkbox';
             c.checked = (cfg.saveConvertTypes || []).indexOf(t[0]) !== -1;
+            typeBoxes.push({ id: t[0], box: c, label: l });
             c.addEventListener('change', function () {
                 const now = (cfg.saveConvertTypes || []).filter(function (x) { return x !== t[0]; });
                 if (c.checked) now.push(t[0]);
@@ -22369,8 +22259,20 @@
             l.appendChild(document.createTextNode(t[1]));
             types.appendChild(l);
         });
-        const typesRow = row('Convert these', 'The kinds of picture that are converted when saved. One already in the format above is saved as it is.', types);
-        const syncConv = function () { typesRow.hidden = conv.el.value === 'off'; };
+        const typesRow = row('Convert these', 'The kinds of picture that are converted when saved. The format picked above is greyed out: it is already that.', types);
+        const syncConv = function () {
+            typesRow.hidden = conv.el.value === 'off';
+            typeBoxes.forEach(function (t) {
+                const self = t.id === conv.el.value;
+                t.box.disabled = self;
+                t.label.classList.toggle('off', self);
+                if (self) t.box.checked = false;
+            });
+            if ((cfg.saveConvertTypes || []).indexOf(conv.el.value) !== -1) {
+                cfg.saveConvertTypes = cfg.saveConvertTypes.filter(function (x) { return x !== conv.el.value; });
+                persist();
+            }
+        };
         conv.el.addEventListener('change', syncConv);
         syncConv();
         const ren = pick('saveRename', 'Rename',

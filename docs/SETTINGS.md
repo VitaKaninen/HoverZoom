@@ -21,9 +21,13 @@ layouts (one long scroll, an Advanced fold, a "How it works" button) where they 
   `GAL_IS`, Saving's `SAVE_IS`.
 - **Preview tab specifics (v0.504.0):** the hotkey select sits inline after *Show previews* and shows
   only for "Only while a hotkey is held" (the key still applies in pointing mode, at its last value).
-  `sizeGate` shows inverted as *Preview all pictures* (on = `sizeGate` false, the default). *Wheel zoom
-  step* has *Try it…* (`wheelTest()`): a pad that counts wheel notches and the zoom, with a slider
-  and box that save as they move.
+  `sizeGate` shows inverted as *Preview all pictures* (on = `sizeGate` false, the default).
+- **`wheelZoomStep` retired v0.505.0** (user: the status bar's zoom control covers it), fixed at
+  `WHEEL_ZOOM_STEP` 15. Not to be confused with the wheel FLIPPING pictures (gallery, fullscreen,
+  widget): no setting for that; one notch is one step by design (`TW_WHEEL_STEP_PX` 50 against a
+  100 px notch, and a step under `STEP_GAP_MS` after the last is dropped until `tourFast()`).
+- **Convert ticks (v0.505.0):** the format picked in *Convert to* is unticked and greyed out among
+  the *Convert these* ticks, and dropped from `saveConvertTypes`.
 - **The user's slimming rule:** a setting most people would never touch is not offered; its
   behaviour is fixed at the old default. Ask before retiring one (user approves each cut).
 - **Retired v0.503.0, fixed at:** `minDisplayed` 16 (`MIN_DISPLAYED`), `smallBelow` 48
@@ -39,7 +43,7 @@ layouts (one long scroll, an Advanced fold, a "How it works" button) where they 
 - **`galleryRowMin` became `galMinH()`:** 60 % of a full-screen row (`screen.availHeight / galleryRows`),
   never under 48; `GAL_MIN_H` 120 only when the screen height is unknown. Stateless, and it scales
   with the display, where a fixed 120 px was right for a ~1080 px screen only.
-- **Kept on purpose:** `displayScale` (below), `wheelZoomStep`, both memory caps (Advanced),
+- **Kept on purpose:** `displayScale` (below), both memory caps (Advanced),
   `saveRename`, and `tourFade` (on trial: the user turned it off once via the `tourFadeOff1`
   migration to judge whether it earns its row).
 - **The widget/gallery right-click menu** (`galMenuShow`) holds only Endless, Load all, and the

@@ -536,8 +536,8 @@ Turn Endless back on afterwards.
 9b.5a **Settings tabs.** Open Settings: tabs Preview · Slideshow · Galleries · Saving · Sites · Advanced,
      and ? in the title bar. **Expect:** a row's tip shows over its label's words only, not the empty
      space beside them; Show previews → Only while a hotkey is held shows the key select on the same
-     row; Wheel zoom step → Try it… counts notches over its pad and its slider changes the step;
-     Saving → Convert to JPEG shows a row of format ticks, Don't convert hides it; ? shows the help and a second
+     row; Saving → Convert to JPEG shows a row of format ticks with JPEG unticked and greyed out,
+     Don't convert hides it; ? shows the help and a second
      press goes back to the tab you were on; reload with the panel open and it comes back on the same tab. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
 9b.6 **◀ ▶ have no tooltips** on either widget; ⇅ says "Start / stop the slideshow".
 9b.7 **Destructive buttons ask.** Settings → Reset to defaults, the request log's Clear, a learned-gallery Forget:
