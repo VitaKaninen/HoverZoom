@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.483.0
+// @version      0.486.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -266,7 +266,8 @@
         galleryCoverMark: true,     // a blue border, inside the cell, on the cover's picture in its gallery
         galleryReadyMark: true,     // a blue corner on gallery pictures whose full size is held
         galleryPreload: true,       // read the first page of every gallery on screen ahead of a click
-        galleryRowMin: 120,         // px: gallery rows never shorter; spare room grows them; past that, pages
+        galleryRows: 5,             // rows of thumbnails on a gallery page, while each is at least galleryRowMin tall
+        galleryRowMin: 120,         // px: gallery rows never shorter; fewer rows then, past that, pages
         hoverPreload: true,         // load the page's pictures ahead of the user, as far as they show interest
         minDisplayed: 16,           // ignore images displayed smaller than this, whatever they are
         smallBelow: 48,             // px: smaller pictures preview only as an avatar or an emoji
@@ -14720,7 +14721,7 @@
             }
             return { out: out, all: i === asp.length, next: i };
         };
-        const minH = Math.min(galMinH(), H - 2 * G);
+        const minH = Math.min(galPagedH(H).h, H - 2 * G);
         if (fill !== false && place(minH).all) {
             let lo = minH, hi = H - 2 * G, best = place(lo);
             for (let k = 0; k < 24; k++) {
@@ -14907,9 +14908,11 @@
         return Math.max(48, +cfg.galleryRowMin || GAL_MIN_H);
     }
 
-    // A paged gallery's rows in a window H tall: the set row height in every window, as many as fit, spread down the height (user: one size in all modes).
+    // A paged gallery's rows in a window H tall: cfg.galleryRows rows filling it, unless that makes them shorter than galMinH(); then as many of that height as fit, spread down the height.
     function galPagedH(H) {
-        const G = GAL_GAP, m = Math.min(galMinH(), H - 2 * G), n = Math.max(1, Math.floor((H - G) / (m + G)));
+        const G = GAL_GAP, want = Math.max(1, Math.round(+cfg.galleryRows) || 5), hw = (H - G * (want + 1)) / want;
+        if (hw >= galMinH()) return { n: want, h: hw };
+        const m = Math.min(galMinH(), H - 2 * G), n = Math.max(1, Math.floor((H - G) / (m + G)));
         return { n: n, h: m };
     }
 
@@ -22264,8 +22267,11 @@
             'A blue corner, bottom-right, on each gallery picture whose full size is loaded: a hover shows it at once.').el.addEventListener('change', galCellMarksSoon);
         check('galleryPreload', 'Read the galleries on screen ahead of a click',
             'One at a time, nearest the pointer first, so a gallery opens at once. Stops on this page if the site refuses a request.').el.addEventListener('change', galMarkSoon);
-        num('galleryRowMin', 'Gallery row height',
-            'In px. The height of the thumbnails in a gallery, the same in a window and in fullscreen; a gallery that does not fit on one screen is split into pages. One that fits grows its rows to fill the screen. (default: 120)', 48, 2000, 1)
+        num('galleryRows', 'Gallery rows per page',
+            'How many rows of thumbnails fill the screen. A gallery that does not fit is split into pages; one that fits grows its rows to fill the screen. (default: 5)', 1, 30, 1)
+            .el.addEventListener('change', function () { if (galCur) galRefit(); });
+        num('galleryRowMin', 'Smallest gallery row',
+            'In px. In a short window rows never get smaller than this: fewer rows fit on a page instead. (default: 120)', 48, 2000, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
         const foot = document.createElement('div');
         foot.className = 'foot';

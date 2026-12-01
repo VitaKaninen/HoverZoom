@@ -150,11 +150,12 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   cleared by `galMove`/`galScroll`) — the tick and disc then shift by one slot when it appears.
   Open door's chip = yellow ✕, `galChipsSync()` on every open/close. No first-uses text (user: "just
   show the icon"; GM `hoverZoomPeekHints` left unread).
-- **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row height is `galMinH()` =
-  `cfg.galleryRowMin` ("Gallery row height", default 120, never under 48). If everything fits at it
-  the binary search grows the rows from there; else pages at exactly that height, spread down the screen
-  (`galPagedH`; v0.474.0, user: thumbnails the same size windowed and fullscreen — before, paged rows grew to fill
-  the height, v0.301.0, so each window size drew another size). Not shared out evenly: v0.422.0 counted each
+- **Pages** (`galRows(asp, hole, page)` → `{out, pages, page}`): the row height is `galPagedH(H)` — `cfg.galleryRows`
+  ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` = `cfg.galleryRowMin`
+  ("Smallest gallery row", default 120, never under 48); then as many rows of that height as fit (user v0.486.0: the
+  clicked picture snaps to row lines, so rows should be a share of the screen; this reverses v0.474.0's fixed px height,
+  which kept thumbnails one size windowed and fullscreen). If everything fits at that height the binary search grows
+  the rows from there (fill; user v0.485.0 reverted a v0.484.0 that dropped fill); else pages at exactly that height. Not shared out evenly: v0.422.0 counted each
   picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
   looked worse). A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
@@ -1056,8 +1057,8 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   the old state), and at build — never gate it on `isConnected` (an Endless switch builds the picture before it is
   attached: the icon stayed blank, v0.475.0). No `f` key (removed v0.474.0, user: never asked for it).
 - **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
-  growing to fill a paged screen, v0.301.0): paged rows are exactly `galleryRowMin` tall in any window (`galPagedH`),
-  the spare height goes into the gaps between rows; a gallery that fits on one screen still grows (fill). The clicked
+  growing to fill a paged screen, v0.301.0): paged rows were exactly `galleryRowMin` tall in any window — since
+  v0.486.0 they are `galleryRows` to a screen (see Pages), so they scale with the window height; a gallery that fits on one screen still grows (fill). The clicked
   picture keeps `galBoxKeep`'s size everywhere (`galCornerRect` → `galBoxSize`, clamped to the window); only its place
   follows the window's anchor. Drags and corner resizes work in fullscreen too and save as outside it.
 - **One box per window size** (`galBoxKeep` {u, W, H, asp}; `galKeepNow`, `galKept`; user v0.365.0): set at a user's open,

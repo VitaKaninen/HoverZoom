@@ -1326,10 +1326,14 @@ eq('template: an unknown token stays', N.fillNameTemplate('[nope] [num]', { num:
 eq('template: the original name', N.fillNameTemplate('[site] - [page_title] - [orig_name]', { site: 'Wikipedia', title: 'Red panda', name: '0001', now: NOW }), 'Wikipedia - Red panda - 0001');
 eq('template: all empty', N.fillNameTemplate('[site] - ([page_title])', { now: NOW }), '');
 // ---- gallery pages: rows never under the minimum (cfg.galleryRowMin); past that the set is laid out as pages, rows grown to fill.
-const galPH = function (min) {
+const galPH = function (min, rows) {
     const a = src.indexOf('    function galMinH('), b = src.indexOf('    // The row lines of a paged gallery');
-    return new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.slice(a, b) + NL + 'return galPagedH;')({ galleryRowMin: min }, 12, 120);
+    return new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.slice(a, b) + NL + 'return galPagedH;')({ galleryRowMin: min, galleryRows: rows || 99 }, 12, 120);
 };
+eq('rows per page: 5 rows fill a 1080 window', galPH(120, 5)(1080), { n: 5, h: 201.6 });
+eq('rows per page: a shorter window, 5 smaller rows', galPH(120, 5)(800).n, 5);
+eq('rows per page: rows never under the smallest; fewer of them instead', galPH(120, 5)(600), { n: 4, h: 120 });
+eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.slice(src.indexOf('    function galMinH('), src.indexOf('    // The row lines of a paged gallery')) + NL + 'return galPagedH;')({ galleryRowMin: 120 }, 12, 120)(1080).n, 5);
 {
     const a = src.indexOf('    function galRows('), b = src.indexOf('    // The shading: the page dark');
     const rows = new Function('vpW', 'vpH', 'GAL_GAP', 'galMinH', 'galPagedH', 'GAL_PG_TOP', src.slice(a, b) + NL + 'return galRows;')
@@ -1384,7 +1388,7 @@ const galPH = function (min) {
 // ---- resizing the clicked picture: snaps to row edges, gap middles and the window's centre lines; Alt (not here) is free.
 {
     const cut = function (from, to) { const a = src.indexOf(from), b = src.indexOf(to, a); return src.slice(a, b); };
-    const S = new Function('const GAL_GAP = 12, GAL_MIN_H = 120, GAL_FLY_FRAC = 0.2, POS_SNAP_EDGE = 16, POS_SNAP_CENTRE = 40, GAL_STRIP_H = 60, GAL_PIC_MIN_W = 196, GAL_PIC_MIN_H = 130, cfg = {}, galCur = null;' + NL +
+    const S = new Function('const GAL_GAP = 12, GAL_MIN_H = 120, GAL_FLY_FRAC = 0.2, POS_SNAP_EDGE = 16, POS_SNAP_CENTRE = 40, GAL_STRIP_H = 60, GAL_PIC_MIN_W = 196, GAL_PIC_MIN_H = 130, cfg = { galleryRows: 99 }, galCur = null;' + NL +
         cut('    function posPt(', '    // The window placed by a spec') +
         cut('    function galRowLines(', '    // The strip\'s box') + cut('    function galSnapH(', '    function galFlyPut(') +
         NL + 'return {galRowLines, galSnapH, galPagedRows, galLines, galEdgeOn, galEdgeAt, galPlace, galBoxSnap};')();
