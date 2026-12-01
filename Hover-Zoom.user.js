@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.475.0
+// @version      0.476.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -5924,7 +5924,7 @@
 
     function enterFull() {
         if (galFly && !fullPrev && !galScreen) galKeepNow(null, galFly.asp);     // before lockScroll moves vpW
-        if (galCur || galWant) { galScreen = true; galFullSync(); }      // the gallery behind goes fullscreen too, and stays when the preview closes
+        if (galCur || galWant) galScreen = true;      // the gallery behind goes fullscreen too, and stays when the preview closes
         // Captured before anything moves: this is the only moment the pre-fullscreen state exists.
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
         // is not the one that went in. See E57.
@@ -5936,7 +5936,7 @@
         box.style.cursor = '';      // onMove's inline cursor outranks the .full rule
         applyLook();                // border off BEFORE fitFull() measures with it. See E43.
         setIcon(fsEl, ICON_EXIT);
-        setTip(fsEl, galScreen ? 'Back to the gallery, still fullscreen (Esc or ⛶ on the clicked picture: leave fullscreen)' : 'Leave fullscreen');
+        setTip(fsEl, galScreen ? 'Back to the gallery, still fullscreen (Esc: leave fullscreen)' : 'Leave fullscreen');
         if (!placed) place();           // fullscreen is a placed state, whatever it started as
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -5951,7 +5951,8 @@
             } catch (e) { fullApi = false; fullReq = null; }
         }
         fitFull();
-        if (galCur || galWant) galRefit();      // the gallery's picture goes small in the corner
+        if (galCur || galWant) galRefit();
+        galFullSync();
     }
 
     function leaveFull() {
@@ -6005,6 +6006,7 @@
         setIcon(fsEl, ICON_FULL);
         setTip(fsEl, 'Fullscreen');
         if (galCur || galWant) galRefit();
+        galFullSync();
         if (!view) return;
         view.fixedW = null;
         view.fixedH = null;
@@ -16072,8 +16074,8 @@
     // ⛶ and ✕ icon and tips for what a press does now: ⛶ corners in while a fullscreen slideshow is up, out otherwise.
     function galFullSync() {
         const b = galFullBtn, x = galCloseBtn, sl = fullActive();
-        if (x && x.isConnected) setTip(x, sl ? 'Close the slideshow; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
-        if (!b || !b.isConnected) return;
+        if (x) setTip(x, sl ? 'Close the slideshow; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
+        if (!b) return;
         const p = b.__hzPath;
         if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
         setTip(b, sl ? 'Close the slideshow; the gallery stays fullscreen'

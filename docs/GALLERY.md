@@ -1027,7 +1027,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `fullActive()` → `leaveFull`, else a slideshow from `galFullAt`. ✕ (`galCloseStep`): `fullActive()` → `leaveFull`;
   `galScreen` → `galScreenLeave`; else `galHide('hole')`. `galFullSync` draws ⛶'s corners in while a fullscreen
   slideshow is up, out otherwise, and sets both tips; run on mouseenter of the picture, ⛶ and ✕ and from
-  `galScreenOn`/`galScreenDone`/`enterFull`. No `f` key (removed v0.474.0, user: never asked for it).
+  `galScreenOn`/`galScreenDone`, the END of `enterFull` and `restoreFull` (it reads `fullPrev`: synced earlier it drew
+  the old state), and at build — never gate it on `isConnected` (an Endless switch builds the picture before it is
+  attached: the icon stayed blank, v0.475.0). No `f` key (removed v0.474.0, user: never asked for it).
 - **One size in every mode** (user v0.474.0, reverses v0.360.0's small fullscreen picture, `galFullRect`, and the rows
   growing to fill a paged screen, v0.301.0): paged rows are exactly `galleryRowMin` tall in any window (`galPagedH`),
   the spare height goes into the gaps between rows; a gallery that fits on one screen still grows (fill). The clicked
