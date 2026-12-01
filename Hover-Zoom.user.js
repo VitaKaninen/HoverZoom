@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.491.0
+// @version      0.492.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -13334,10 +13334,10 @@
     const GAL_FADE_MS = 200;
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
-    const GAL_KEPT_KEY = 'hzGalLists3';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
+    const GAL_KEPT_KEY = 'hzGalLists4';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
     const GAL_KEPT_MS = Infinity;
-    const GAL_KINDS_KEY = 'hzDoorKinds3';  // sessionStorage: {href: 'gallery'}, a link read once as a gallery is not read again in this tab
-    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
+    const GAL_KINDS_KEY = 'hzDoorKinds4';  // sessionStorage: {href: 'gallery'}, a link read once as a gallery is not read again in this tab
+    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2', 'hzGalLists3', 'hzDoorKinds3', 'hzGalCounts3'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
     const GAL_TRIES = 4;                // bigger sizes tried per thumbnail
     const GAL_LAZY = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-echo', 'data-defer-src', 'data-url'];
     const GAL_MAX = Infinity;           // every picture the page has
@@ -14229,7 +14229,7 @@
                     .filter(function (x) { return x.thumb && !/^(data|blob):/.test(x.thumb); }).slice(0, GAL_MAX);
             } catch (err) { dbg('gallery frame could not list the page', String(err)); return []; }
         };
-        let shapes = null, foreign = 0, domSig = null, domFiles = false;
+        let shapes = null, foreign = 0, domSig = null, fileSigs = new Set();
         const linkOf = function (x) {
             try { const u = new URL(x.link || x.links[0], location.href); return u.origin === location.origin ? u : null; } catch (e) { return null; }
         };
@@ -14247,7 +14247,7 @@
             if (items.filter(function (x) { return doorReason(x.el); }).length > half) return 'other galleries (learned doors)';
             if (items.filter(function (x) { const u = linkOf(x); return u && galPathShape(u.pathname) === here; }).length > half) return 'other galleries (links shaped like this page, ' + here + ')';
             if (sig !== domSig && items.filter(function (x) { return !!offSite(x); }).length > half) return 'elsewhere (links to another site’s pages)';
-            if (sig !== domSig && domFiles && items.filter(function (x) { return (x.link || (x.links && x.links[0])) && !toFile(x); }).length > half) return 'elsewhere (links to a page, where the gallery’s own link to their files)';
+            if (fileSigs.size && !fileSigs.has(sig) && items.filter(function (x) { return (x.link || (x.links && x.links[0])) && !toFile(x); }).length > half) return 'elsewhere (links to a page, where the gallery’s own link to their files)';
             return 'own';
         };
         // The gallery's own pictures: the commonest card shape and every shape up to its last card, from the first list holding any, less a shape there that leads to other galleries while another does not (a post page's own pictures, then the site's feed); a shape after it is judged once.
@@ -14260,8 +14260,10 @@
                 let dom = null, last = -1;
                 Object.keys(n).forEach(function (k) { if (!dom || n[k] > n[dom]) dom = k; });
                 domSig = dom;
-                const domXs = items.filter(function (x) { return x.sig === dom; });
-                domFiles = domXs.filter(toFile).length > domXs.length / 2;
+                Object.keys(n).forEach(function (k) {     // shapes whose cards link to their files: a page-linking shape beside them is not the gallery's, even the commonest
+                    const xs = items.filter(function (x) { return x.sig === k; });
+                    if (xs.length >= 3 && xs.filter(toFile).length > xs.length / 2) fileSigs.add(k);
+                });
                 items.forEach(function (x, i) { if (x.sig === dom) last = i; });
                 items.forEach(function (x, i) { if (i <= last) { if (!by.has(x.sig)) by.set(x.sig, []); by.get(x.sig).push(x); } });
                 const v = new Map();
@@ -16829,7 +16831,7 @@
         if (set.pages[set.page].join('-') !== before || set.pv) galPageWork(set, L);     // new cells may be on the pages whose originals load
     }
 
-    const GAL_COUNTS_KEY = 'hzGalCounts3';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
+    const GAL_COUNTS_KEY = 'hzGalCounts4';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
     const GAL_COUNTS_MAX = 3000;
     let galCountsMemo = null;
     function galCountsAll() {
