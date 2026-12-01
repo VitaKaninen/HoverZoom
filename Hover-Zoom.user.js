@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.481.0
+// @version      0.482.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7723,18 +7723,21 @@
 
     // Which of a fetched page's groups ([[link href or '']]) is its own: the biggest, unless that one links to pages like this one (/gallery/ cards on a /gallery/ page) and another holds GAL_OWN_MIN.
     function galChoose(groups, pageHref) {
-        const seg = function (h) { try { return new URL(h).pathname.split('/')[1].toLowerCase(); } catch (e) { return null; } };
-        const mine = seg(pageHref);
-        const sib = function (g) {
-            if (!mine) return false;
-            let n = 0;
-            g.forEach(function (h) { if (h && seg(h) === mine) n++; });
-            return n * 2 > g.length;
+        const seg = function (h) {
+            try {
+                const u = new URL(h), p = u.pathname.split('/').filter(Boolean);
+                return p.length === 1 && !/\./.test(p[0]) ? 'slug@' + u.host : (u.pathname.split('/')[1] || '').toLowerCase();
+            } catch (e) { return null; }
         };
+        const mine = seg(pageHref), slugs = /^slug@/.test(mine || '');
+        const host = function (h) { try { return new URL(h).host; } catch (e) { return ''; } };
+        const count = function (g, f) { let n = 0; g.forEach(function (h) { if (h && f(h)) n++; }); return n; };
+        const sib = function (g) { return !!mine && count(g, function (h) { return seg(h) === mine; }) * 2 > g.length; };
+        const away = function (g) { return slugs && count(g, function (h) { return host(h) !== host(pageHref) && !/\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(h); }) * 2 > g.length; };
         let best = -1, own = -1;
         groups.forEach(function (g, i) {
             if (best < 0 || g.length > groups[best].length) best = i;
-            if (g.length >= GAL_OWN_MIN && !sib(g) && (own < 0 || g.length > groups[own].length)) own = i;
+            if (g.length >= GAL_OWN_MIN && !sib(g) && !away(g) && (own < 0 || g.length > groups[own].length)) own = i;
         });
         return best >= 0 && own >= 0 && own !== best && sib(groups[best]) ? own : best;
     }

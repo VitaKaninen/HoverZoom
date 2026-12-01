@@ -1079,6 +1079,12 @@ eq('gallery group: a results page keeps its gallery cards', vd.galChoose([gl('ga
 eq('gallery group: too few own pictures leaves the strip', vd.galChoose([gl('gallery', 20), gl('photo', 3)], GP), 0);
 eq('gallery group: unlinked pictures count as own', vd.galChoose([gl('gallery', 20), ['', '', '', '', '']], GP), 1);
 eq('gallery group: none', vd.galChoose([], GP), -1);
+const SP = 'https://s.com/sophie-in-backstage/';
+const slugs = function (n) { const o = []; for (let i = 0; i < n; i++) o.push('https://s.com/other-set-' + i + '/'); return o; };
+const files = function (n) { const o = []; for (let i = 0; i < n; i++) o.push('https://cdn.s.com/content/1/p-' + i + '.jpg'); return o; };
+eq('gallery group: slug site, own pictures beat a related strip of slug pages', vd.galChoose([files(20), slugs(46)], SP), 0);
+eq('gallery group: slug site, an off-site strip is never the own group', vd.galChoose([slugs(40), ['https://a.com/', 'https://b.com/', 'https://c.com/', 'https://d.com/', 'https://e.com/', 'https://f.com/']], 'https://s.com/blondes/'), 0);
+eq('gallery group: slug site, a slug results page keeps its cards', vd.galChoose([slugs(40), files(3)], 'https://s.com/blondes/'), 0);
 const PS = 'div.thumb-nav>div>div>main';   // pictoa's strip: selected and lazy cells carry extra classes
 eq('chains alike: a state class added', vd.chainsAlike('img>a>div.thumb-nav-img>' + PS, 'img>a.img-sel>div.lasy.thumb-nav-img>' + PS), true);
 eq('chains alike: other classes are another shape', vd.chainsAlike('img>a>div.thumb-nav-img>' + PS, 'img>a.gallery-link>div.cover-box>' + PS), false);

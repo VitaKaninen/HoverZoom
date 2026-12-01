@@ -32,6 +32,12 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   `main`/`article`). eporner's header menu holds 8 category tiles in one group; a 5-picture gallery lost to them
   (`galChoose`: its 20 related-gallery cards are `sib`, so the biggest non-sib group won), the tiles linked to
   `/cat/` pages, and the door was then judged 'results'. The frame read never had it (hidden menu, `widgetEntries`).
+- **Slug sites (v0.482.0, pmatehunter.com):** galleries live at a bare `/<slug>/`, so `galChoose`'s "related strip" test
+  (links whose first path part equals the page's) never fired and the 46-card Related Galleries strip beat the 15–20
+  own pictures → every door 'results', no chips. On a one-slug page, `seg` = `slug@host` (any one-part path on that host
+  is a sibling), and a group mostly linking off-site pages (not image files) cannot be "own" — the 6-tile Free Sites
+  ad strip would otherwise win on category pages. Video posts there (`…-video/`) have no picture group and still
+  read the strip, as before.
 - **`galLeafAt` matches by a shared 6+ digit id too** (`sameFileId`, dates excluded). eporner's gallery list drops a
   title's apostrophe (`standing-dp-s-…`) where the photo page writes `-039-`, so `sameStem` failed on both pages
   checked and the gallery read as 'results'.
