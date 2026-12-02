@@ -121,6 +121,14 @@ Test pages:
     - eporner, Chrome, v0.405.0: verified. Door kinds settled ~3 s after load; counts were read about one page every 0.5 s,
       done by ~14 s; thumbnails 30 per gallery (whole galleries under 30), ~110 ms each from a warm cache.
 
+2.4 **A gallery's photos are pictures, not galleries** (v0.517.0). Any eporner `/gallery/…/` page.
+    - **Expect:** no ▦ on the gallery's own photos (each links to its `/photo/…/` page); ▦ on the related-gallery cards
+      below. Hovering a photo shows its full size (2592×1728-class, sharp), not the 296-wide thumbnail stretched.
+    - **Fail:** ▦ on the photos, or a blurry preview with `hit (declared by the linked page)` naming a `_296x1000` file in
+      the debug log. A rule learned wrongly before v0.517.0 goes after ~10 photo hovers or one click into a photo.
+    - eporner, Browser pane, v0.517.0: verified. 20 ▦ on 20 related cards, none on 66 photos; photo 004 showed
+      `…-004.jpg` 2592×1728 from the photo page's own markup.
+
 ---
 
 ## 3. Main page: rounds of 10 thumbnails + 1 original per gallery (v0.415.0)
