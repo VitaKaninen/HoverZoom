@@ -794,8 +794,9 @@ LibreWolf.
   cannot decode it, so it falls through. Conversion verified in Chromium; the blob hand-off to the
   manager is not verified.
 - **Save rows** (user v0.513.0, `saveRowStart`/`saveStage`/`saveProg`/`saveRowEnd`): every middle-click save gets a row
-  bottom-left — name, bar, "x of y MB · speed · time left" (speed over the last 4 s), ✕ stops it (`saveCtlCut` aborts the
-  `GM_download`/`GM_xhr` handle and frees `midSaved` for a retry). Saved: green 4 s; failed: red 12 s. The ⤓ queue's
+  in the Downloads window (v0.515.0; GALLERY.md "Downloads window") — name, bar, "x of y MB · speed · time left" (speed
+  over the last 4 s), ✕ stops it (`saveCtlCut` aborts the `GM_download`/`GM_xhr` handle and frees `midSaved` for a
+  retry). Saved: green 4 s; failed: red until ✕, plus a note if the window is shut. The press itself toasts "Saving…". The ⤓ queue's
   saves have no `ctl.row` and are untouched. Tampermonkey's default download mode fetches the file itself and hands the
   browser a finished blob, so the browser's own list shows nothing until it is done: the row is the only live view.
   Measured on pmatehunter in Chrome: ~400 KB/s per download, the server's own cap.

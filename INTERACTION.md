@@ -399,7 +399,7 @@ the current picture on screen (`T35`).
 - **The widget** (`E63`) is a page row `◀ Page n / N ▶` (a screen of whole pictures from the counter's list;
   shown only at 4+ pictures a page on average; a click, ↑ ↓ / PageUp / PageDown and a typed page all close any open window first, fullscreen too; ▶ with no page after says "No more pages" in red 2 s — `docs/TOUR.md`) above `◀ n / N ▶`
   and the ⇅ button, in a box of its own, placed by the shared dock that Forum Stumbler and RNFP also
-  use. Hidden while a gallery is open: the gallery's strip is its widget (`G6`). With `tourFade` it fades by the pointer's distance, gone at 75 px, only in fullscreen (never on a page); shown on pages with two pictures at the slideshow's floor, or while a slideshow runs. A pinned picture shows its own number. Click either number to type where
+  use. Hidden while a gallery is open: the gallery's strip is its widget (`G6`). A ⤓ ring joins it while downloads run or failed (opens the Downloads window); shown on pages with two pictures at the slideshow's floor, or while a slideshow runs. A pinned picture shows its own number. Click either number to type where
   to go (`twAsk`, "Jump to page: [n] (n/N)"; a click away goes only if it was changed, and does nothing else): past what is loaded it goes to the last loaded and asks for more, so the next try
   reaches further. Right-click: a menu of where the preview opens, the widget's options and the
   gallery options (`galMenuShow`). After the count: a yellow `(N)` for skipped duplicates, then an

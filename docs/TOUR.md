@@ -31,11 +31,10 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   — and again when the pointer comes near, which catches a page that changed without
   scrolling (no MutationObserver: design invariant). With `debug` on, a changed count logs
   `twReport()`: every drawn picture and the gate that dropped it, URLs replaced by `U1…` labels
-  (the user diagnoses private sites with it — keep it URL-free). With `tourFade` both widgets fade, **the page widget only in fullscreen, the gallery's strip in fullscreen
-  or over its clicked picture** (`twCovers`; user v0.363.0: on a page the widget never fades, not even over a
-  preview — scroll to see under it; with `tourFade` off the 0.25 under-a-covering-window fade is fullscreen-only too), by the pointer's
-  distance from their edges: 1 over them, 0 at `TW_FADE_PX` 75 (`twFadeAt`, `twOpacity`, `galStripFade`; user v0.319.0 — a
-  step at a fixed distance was the complaint). Without it, under a window that covers it the widget sits at `TW_COVER_OPACITY` (0.25) unless the pointer is within `TW_NEAR`; a `mouseover` on the host covers a pointer resting where it appears.
+  (the user diagnoses private sites with it — keep it URL-free). Only in fullscreen, under a window that covers it (`twCovers`), the widget sits at `TW_COVER_OPACITY` (0.25)
+  unless the pointer is within `TW_NEAR` (`twOpacity`); on a page it never fades (user v0.363.0: scroll to see under
+  it); a `mouseover` on the host covers a pointer resting where it appears. The distance fade (`tourFade`) was removed
+  v0.515.0 (user). The widget's ⤓ ring opens the Downloads window (GALLERY.md "Downloads window").
 - **Colours** (v0.321.0, user): Forum Stumbler's — `usDock.THEME` dark or light by the page behind, Catppuccin
   accents (`TW_ACCENTS`, Latte on light) — with the user's own over them (`widgetColors`, edited in Advanced →
   Appearance → Widget colours: two sample widgets over a sample preview, a picker per colour, both sets, one reset).
@@ -109,7 +108,7 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   more is asked for (`twLoadFurther`: `tourMoreOnce(true)` / a gallery's `far`). Page k on a page =
   scroll to screen k; with a slideshow up, its first picture there (`twGoPage`).
 - **Right-click menu** (`galMenuShow`, shared with a gallery's picture): `position`, `keepClearWidget`,
-  `keepClearStatus`, `tourKeyStart`, `tourFade`, the gallery options where galleries exist, All settings.
+  `keepClearStatus`, `tourKeyStart`, the gallery options where galleries exist, All settings.
 - **A step resets the size** (`commitSwap` clears `fixedW/fixedH`, v0.317.0, user): a hand-set size
   belongs to the picture it was set on.
   ◀ ▶ repeat when held (`twHoldOn`); that listener must be capture — see `../../CLAUDE.md`.
@@ -1063,7 +1062,6 @@ The keys in `DEFAULTS`. Remember the hoisting trap in `../CLAUDE.md`: every
 | Key | Default | What |
 |---|---|---|
 | `tourButtons` | `true` | show the widget |
-| `tourFade` | `false` | both widgets fade with the pointer's distance, gone at 75 px |
 | `tourKeyStart` | `true` | → / ← with nothing open start at the first / last picture |
 | `tourMinDisplayed` | `128` | the tour's floor on the longer side as drawn, px (§1a) |
 | `tourLoadMore` | `true` | scrolling along ahead so a feed loads more (§9) |

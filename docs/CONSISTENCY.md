@@ -17,7 +17,7 @@ a good idea built in one place goes everywhere it makes sense.
 | One label per setting everywhere | — | Settings panel, right-click menu, manager menu, gallery buttons | applied v0.426.0 | SETTINGS.md |
 | Destructive buttons `confirm()` | miss log Clear | Reset to defaults, colours reset, request log Clear, rule-health Clear, learned-gallery Forget | applied v0.426.0; activity Clear and list-row ✕ n/a | SETTINGS.md |
 | One home per help text | ⓘ box (`galInfoShow`) | right-click menu's "Using the gallery" lines (duplicated, drifted) | replaced by a menu item opening ⓘ, v0.426.0 | GALLERY.md tooltips |
-| On-screen words are the user's: widget, gallery button, download bar | — | "strip" in menu, ⓘ box, join prompt, toasts | fixed v0.426.0; code names unchanged | — |
+| On-screen words are the user's: widget, gallery button, Downloads window | — | "strip" in menu, ⓘ box, join prompt, toasts | fixed v0.426.0; code names unchanged | — |
 | Every right-click menu entry is also in Settings | `galMenuShow` | all 13 entries | already true | GALLERY.md |
 | Right-click opens the one menu | `galMenuShow` | widget, gallery widget, corner picture | already true; the preview keeps the browser's menu (E9, deliberate) | VIEWER.md |
 | Hold to repeat | `twHoldOn` | picture ◀ ▶ on both widgets | already true; page ◀ ▶ none on either (consistent) | TOUR.md |

@@ -36,6 +36,7 @@ point**; if a task genuinely spans two, read two.
 | which link is the next page, or whether a link is a pager control — shared with Forum Stumbler / Open Links in New Tab | [`docs/NEXT-PAGE.md`](docs/NEXT-PAGE.md) — the shared `shared/us-next.js`; never edit a synced copy |
 | rate limiting, a 429, the one-at-a-time list, or the request log shared with Forum Stumbler | [`docs/REQUEST-LOG.md`](docs/REQUEST-LOG.md) — the shared `shared/us-log.js`; never edit a synced copy; **log first, no new pacing logic without a log** |
 | galleries — the ▦ chip on a door floats the linked page's thumbnails (gallery mode retired v0.291.0) | [`docs/GALLERY.md`](docs/GALLERY.md); resuming it: [`docs/NEXT.md`](docs/NEXT.md) |
+| the Downloads window — the ⤓ queue and middle-click saves, and the rings that open it | [`docs/GALLERY.md`](docs/GALLERY.md) "Downloads window" |
 | the activity window — the plain-words log of background loading, `act()` | [`docs/ACTIVITY.md`](docs/ACTIVITY.md) |
 | the prediction log — what the user did beside what was loaded ahead, anonymised, `predNote()` | [`docs/PREDICT.md`](docs/PREDICT.md) |
 | the user cites a preload kind `L1`–`L25` or a moment `M1`–`M14`, or states what should load first | [`docs/PRELOAD.md`](docs/PRELOAD.md) — every kind, its queue, when it runs now |

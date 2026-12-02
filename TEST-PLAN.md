@@ -548,11 +548,15 @@ Turn Endless back on afterwards.
      v0.512.0, Dark Reader on: with the reminder colour on, reload: accents are true mauve (not dark purple);
      turn privacy off: every accent back to blue at once.
 9b.5d **A middle-click save shows its progress** (v0.513.0). Convert on save set to PNG. Hover a video on
-     pmatehunter.com/sort/videos/, middle-click it. **Expect:** a row bottom-left at once with the file name, a bar
-     and "x of y MB · speed · time left"; the network carries one download only (no 2-minute silent wait first);
+     pmatehunter.com/sort/videos/, middle-click it. **Expect:** "Saving…" at the pointer; the widget's ⤓ ring
+     fills; opened, the Downloads window has a row with the file name, a bar and "x of y MB · speed · time left"; the network carries one download only (no 2-minute silent wait first);
      ✕ stops it ("Stopped"), a second middle-click then starts it again; left alone it turns green "Saved". Pin
      the video: the seek bar is blue where buffered and grey elsewhere (v0.514.0) — played through, all blue; skip
      ahead and it shows blue, grey, then blue again round the playhead.
+9b.5f **Downloads window** (v0.515.0). ⤓ a gallery. **Expect:** nothing on the page but a ⤓ ring on the widget and on
+     that gallery link's ▦ pill; each opens the window (the widget's closes it again); the manager menu says
+     "Downloads (saving)". With a gallery open, its own ⤓ "n / N" opens the window. Drag the window by its title over
+     pictures: no preview opens. Make one fail (offline): a note bottom-right with "Open downloads" for 8 s.
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

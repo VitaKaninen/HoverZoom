@@ -104,9 +104,6 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
 - **A load whose frame is taken still answers from its HTML** (v0.356.0; LibreWolf trace: middle press, the open's
   frame was "replaced by a newer hover" 67 ms later and the gallery failed "the load was cancelled"). `galLoad`
   resolves `'cancel'` only when the HTML has nothing either.
-- `download bar: <corner|gallery|above the widget> left,top WxH {galOn, strip, fly, anchor, widget, bar}` — logged on
-  each change of spot (v0.356.0, for the user's "bar stays mid-page after close", not reproduced on fixtures or in
-  Chrome's geometry).
 - **Counts for every door on the page** (user, v0.343.0: "why does it take several minutes"): the preload read only
   doors on screen, serially, each waiting for its thumbnails (`galWarm`, removed v0.440.0). `galCountNext` now runs beside it:
   `galPrePick(true)` (anywhere, nearest the viewport's centre), `GAL_COUNT_PAR` 4 in flight, `galCountLoad` = the
@@ -830,19 +827,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
     false), fixed in the browser's settings, not here (user: no per-browser workarounds).
   - **`pagehide` halts this page's run** (`dlqHalt`, v0.341.0): a save in flight never calls back after a bfcache
     freeze (user: "it stalls when I hit back"); on return the ticks claim it again and `1`s are redone.
-  - **In the gallery's strip while a gallery is open** (user, v0.339.0: it moved round the page as the unit
-    resized): `dlStripHome` moves the `.dl` row (`dlStripEl.__row`) into `galSt.el` as its first row, above the
-    page row, and back on close; `galStripDl` adds `GAL_STRIP_DL` 26 to `galStripH()`, and the change goes through
-    `galStripReshape` (the unit keeps its height, the picture narrows). `galMiddle` sets `galStripDl = dlHere()`
-    before sizing the hole. The row has its own mousedown for its buttons; a press elsewhere on it drags the strip.
-    Its CSS is `.strip .dl …` in the gallery sheet (the row's own sheet does not reach another shadow root). Only
-    the failed list stays in `dlHost`, placed over the unit.
-  - **Strip** (`dlStripPaint`/`dlStripPlace`, own host, in `ours()` and `galTopAt`; `dlStripEl` is the wrapper
-    holding the failed list and the strip): above the gallery's strip/picture while one is open, else flush in the bottom-right corner (no gap, user v0.357.0)
-    (user v0.354.0: it was anchored over the widget wherever that was docked, so it floated mid-screen after a
-    close); just above the widget (`tw.box`, not `tw.rect`) only when the widget is in that corner. Text = this origin's first job with work
-    left, else its first with failures; One bar of the whole job.
-    Shown only in tabs of a job's origin.
+  - **Progress and failures show in the Downloads window**, not on the page — see "Downloads window" below. The
+    always-on strip (corner / over the widget / a row in the gallery's strip, v0.339.0–v0.514.0) is gone: the user
+    found it in the way while browsing on.
   - Fixtures: `test-pages/door-search.html` shims `GM_listValues`/`GM_download` (`window.__saved`; `window.__fail`
     a RegExp of URLs that fail); seed a `hzDlJob:` key in localStorage to drive it. ⤓ for real: set
     `galleryMiddle` in `hoverZoomSettings`, synthetic middle mousedown+mouseup on `#d7 img` (door-grow, 150).
@@ -978,6 +965,30 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   with opacity < 1 is a backdrop root, so inside the fading set the blur would show nothing
   mid-fade. It transitions `backdrop-filter`, goes on in `galShow`, off wherever `galCur` is cleared.
 
+## Downloads window (v0.515.0, user 2026-12-02)
+
+One window for the ⤓ queue and middle-click saves, **shut by default** (`dlWinOpen`), opened from:
+the widget's ⤓ ring (`tw.dl`, shown only while this site has work or failures; a click toggles), a ring in the pill
+of a door whose gallery is queued (`dlDoors`, `[data-hz-dl]`, rides on the door's ▦ chip pill), the open gallery's
+own ⤓ while it downloads (`galDownloadAll`: stopping moved into the window), the manager menu (`Downloads`,
+always; label `(saving)` / `(N failed)` re-registered only when that word changes, not per picture), and a note
+(`dlNote`, bottom-right above the widget, 8 s, "Open downloads") when a queue ends with failures or a save fails.
+A queue that ends clean is still a pointer toast (`dlqEndSay`).
+
+- `dlPaint(jobs)` is the one repaint: widget ring, door rings, menu label, window if open. From `dlqTick` (2 s), each
+  queue mark, each save row change; `saveProg` asks via `dlRingSoon` (1 s). Ring = this site's jobs' pictures plus
+  this tab's in-flight and failed saves (`dlSum`), done in the accent, failed red (`dlRing`, `pathLength` 100).
+- Window (`dlWinBuild`, host `dlHost`, in `ours()` and `galTopAt`): saves on top ("Pictures and videos", the rows
+  `saveRowStart` makes — saved/stopped rows go after 4 s / 1.5 s, a failed row stays until its ✕), then every
+  job of every site (this site's first; another site's says it is carried on by a tab of that site), each with its
+  bar, Stop / Clear (`dlqAsk` confirms), Retry failed, and per failed picture Retry / Page. A job's failed list is
+  rebuilt only when its signature changes, or its thumbnails reload every tick.
+- Buttons act on mousedown through `__act` (`dlEat`), and every press stops there. Dragging the title lays a
+  full-viewport cover in the host's shadow root and `cancel()`s: without it the drag crossed pictures and opened
+  previews and text selection under the window. Position is kept for the page only (`dlWinPos`), not stored.
+- Doors' rings exist only on doors carrying a ▦ chip (the chip's pill is where they go); a gallery queued from a
+  door without one has no door ring.
+
 ## Endless (v0.359.0, user; INTERACTION.md `G12`)
 
 `cfg.galleryEndless` (remembered; ☐ Endless at the clicked picture's bottom-left (Show all galleries, `galleryEndlessViewed` / `galEndlessViewedSet`, only in the menu and Settings since v0.433.0 (user), tip `GAL_ALL_TIP`: the traffic it costs),
@@ -1105,8 +1116,8 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   and `galInfoAfter` eats that press's mouseup / click / auxclick / dblclick / contextmenu until the next press
   (≤ 5 s; 1.5 s let a slow click through). `enterFull`/`restoreFull` call `galRefit` (a maximise fallback fires no `resize`).
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
-  picture is under the preview unless the pointer is on it) and `galStripFade` ran at a switch while the new picture
-  still sat at its card, so in fullscreen both stayed hidden until the pointer moved.
+  picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
+  card, so in fullscreen it stayed hidden until the pointer moved.
 - **Back into a gallery with the slideshow on** waits (≤ 6 s) for every thumbnail to be fed before it can step to
   the last picture; meanwhile `tourEntries` is [] and the old gallery's picture stayed up (user v0.365.0).
   `galLandShow` blanks the frame and swaps in the landing picture from `galLists` (`galBestOf`) at once.

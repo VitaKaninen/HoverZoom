@@ -46,8 +46,8 @@ layouts (one long scroll, an Advanced fold, a "How it works" button) where they 
   never under 48; `GAL_MIN_H` 120 only when the screen height is unknown. Stateless, and it scales
   with the display, where a fixed 120 px was right for a ~1080 px screen only.
 - **Kept on purpose:** `displayScale` (below), both memory caps (Advanced),
-  `saveRename`, and `tourFade` (on trial: the user turned it off once via the `tourFadeOff1`
-  migration to judge whether it earns its row).
+  `saveRename`. `tourFade` (widgets fading with the pointer's distance) was removed v0.515.0 by the user;
+  `readSettings` deletes the stored key.
 - **The widget/gallery right-click menu** (`galMenuShow`) holds only Endless, Load all, and the
   actions; every other setting lives in the panel alone.
 

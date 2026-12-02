@@ -22,6 +22,10 @@ for (log first).
 **Handoff (session of 2026-12-02, v0.514.0):** ⤓ queue deadline is on silence, not the whole file (GALLERY.md); seek bar
 blue only where buffered (VIEWER.md). Seek bar checked on the test page with a faked gapped `buffered`; the ⤓ fix is
 **not run live** — TEST-PLAN 9b.5e.
+v0.515.0 (same session): the download strip and bottom-left save rows became the **Downloads window**, shut by
+default (GALLERY.md "Downloads window"); widget fade setting `tourFade` removed. Checked on the fixtures in the pane
+(door ring, widget ring, menu label, failure note, Retry, ✕, drag); **not run live** — TEST-PLAN 9b.5f. A stray empty
+`C:\Users\VitaKaninen\AppData\Local\strip_rm.py` from a mistaken command was handed to the user to recycle.
 
 **Handoff (session of 2026-11-27):** the user asked for (1) the shared next-page finder → built v0.460.0/v0.461.0
 (`docs/NEXT-PAGE.md`; FS 0.92.0, OLINT 1.49.0); (2) TEST-PLAN 4.7 → the finder was checked live on eporner and two
