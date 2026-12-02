@@ -666,7 +666,9 @@ offline.
   **It also runs on arrival when the preload was cut** (`candSig(el, PL_GUESSES)` is `''`) **or the
   candidates have changed since** — the preload shows at once, then `upgradeViewer` if the full one
   beats it (docked ring meanwhile). Before v0.126.0 a cut preload was final, so the slideshow showed
-  smaller pictures than a hover of the same one.
+  smaller pictures than a hover of the same one. **Both entry paths need the check:** the step path
+  (`pre.sig`) and the widget's start (`cutPre` in `tourFromStart`, missing until v0.511.0 — Commons'
+  first slide stayed at the 250px srcset entry).
 - **The ring belongs to the token.** A resolve hides it in its `finally` only if not cancelled, so
   whatever cancels the token must hide it: `cancel()` does, and `tourShow()` does first thing.
   Before v0.138.0 a step that took the preload branch cancelled a pending live resolve and never

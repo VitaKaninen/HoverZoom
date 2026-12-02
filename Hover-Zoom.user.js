@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.510.0
+// @version      0.511.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -356,7 +356,7 @@
     }
     function privacyOn() {
         const p = privState(), on = privIncognito() || !!p.ever || Date.now() < (p.until || 0) + PRIV_WARN_MS;
-        if (on) privTouched = true;
+        if (on) { privTouched = true; if (!ssSwept) ssSweep(); }
         return on;
     }
     // Privacy mode on until `until` (ms), for good with `ever`, or off with neither.
@@ -425,25 +425,36 @@
         if (!privTouched || !tabObj || typeof GM_saveTab !== 'function') return;
         clearTimeout(tabSaveT);
         tabSaveT = setTimeout(function () {
-            const o = {};
+            const o = {}, s = {};
             storeHeld.forEach(function (v, k) { o[k] = v === STORE_GONE ? { gone: 1 } : { v: v }; });
+            sessHeld.forEach(function (v, k) { if (v !== null) s[k] = v; });
             tabObj[TAB_HELD] = o;
+            tabObj[TAB_SESS] = s;
             try { GM_saveTab(tabObj); } catch (e) { /* manager without tab storage */ }
         }, 300);
     }
     function tabHeldClear() {
         clearTimeout(tabSaveT);
+        sessHeld.clear();
         if (!tabObj || typeof GM_saveTab !== 'function') return;
         delete tabObj[TAB_HELD];
+        delete tabObj[TAB_SESS];
         try { GM_saveTab(tabObj); } catch (e) { /* manager without tab storage */ }
     }
-    function tabHeldLoad(done) {
+    function tabHeldLoad(done, sessDone) {
         if (typeof GM_getTab !== 'function') return;
         try {
             GM_getTab(function (t) {
                 tabObj = t || {};
+                const s = tabObj[TAB_SESS], sk = s ? Object.keys(s) : [];
+                if (sk.length) {
+                    privTouched = true;
+                    sk.forEach(function (k) { if (!sessHeld.has(k)) sessHeld.set(k, s[k]); });
+                    ssSweep();
+                    sessDone(s);
+                }
                 const o = tabObj[TAB_HELD];
-                if (!o || !Object.keys(o).length) { if (storeHeld.size) tabHeldSave(); return; }
+                if (!o || !Object.keys(o).length) { if (storeHeld.size || sessHeld.size) tabHeldSave(); return; }
                 privTouched = true;
                 Object.keys(o).forEach(function (k) {
                     const v = o[k].gone ? STORE_GONE : o[k].v;
@@ -455,6 +466,37 @@
                 done();
             });
         } catch (e) { /* manager without tab storage */ }
+    }
+
+    // The site's sessionStorage, or the manager's tab storage once privacy mode touched this page (the site cannot read that).
+    const TAB_SESS = 'hzSess';                  // GM_saveTab key: the tab-only entries kept out of the site's sessionStorage
+    const SS_KEYS = ['hzGalLists5', 'hzDoorKinds5', 'hzGalCounts5', 'hoverZoomPointer', 'hz-panel', 'hzNoFrame', 'hzNextPage', 'hoverZoomTabSpot'];
+    const sessHeld = new Map();         // key -> value, null = removed
+    let ssSwept = false;
+    function ssGet(k) {
+        if (sessHeld.has(k)) return sessHeld.get(k);
+        try { return sessionStorage.getItem(k); } catch (e) { return null; }
+    }
+    function ssSet(k, v) {
+        if (privTouched || privacyOn()) { sessHeld.set(k, String(v)); try { sessionStorage.removeItem(k); } catch (e) { /* storage refused */ } tabHeldSave(); return; }
+        sessionStorage.setItem(k, v);       // throws when full: callers drop entries and retry
+    }
+    function ssDel(k) {
+        if (sessHeld.has(k)) { sessHeld.set(k, null); tabHeldSave(); }
+        try { sessionStorage.removeItem(k); } catch (e) { /* storage refused */ }
+    }
+    // Move what the site's sessionStorage holds of ours into tab storage.
+    function ssSweep() {
+        ssSwept = true;
+        SS_KEYS.forEach(function (k) {
+            try {
+                const v = sessionStorage.getItem(k);
+                if (v === null) return;
+                if (!sessHeld.has(k)) sessHeld.set(k, v);
+                sessionStorage.removeItem(k);
+            } catch (e) { /* storage refused */ }
+        });
+        tabHeldSave();
     }
 
     // A deletion the user asked for, made on the disk's copy too: while nothing is kept, the page's own copy is not the disk's.
@@ -6380,7 +6422,7 @@
     const POS_TAB_KEY = 'hoverZoomTabSpot';     // sessionStorage: where the user last dropped a window in this tab
 
     function posTab() {
-        try { return JSON.parse(sessionStorage.getItem(POS_TAB_KEY)) || null; } catch (e) { return null; }
+        try { return JSON.parse(ssGet(POS_TAB_KEY)) || null; } catch (e) { return null; }
     }
 
     // 'remember': this site's spot when per-site is on and it has one, else the last drop anywhere. Otherwise the
@@ -6393,7 +6435,7 @@
 
     function posSave(kind, spec) {
         if (cfg.position !== 'remember') {
-            try { sessionStorage.setItem(POS_TAB_KEY, JSON.stringify(spec)); } catch (e) { /* storage refused */ }
+            try { ssSet(POS_TAB_KEY, JSON.stringify(spec)); } catch (e) { /* storage refused */ }
             return;
         }
         const st = posStore();
@@ -11724,7 +11766,7 @@
     // The pointer the previous page in this tab last saw, if the window is the same size.
     function ptrLoad() {
         try {
-            const p = JSON.parse(sessionStorage.getItem(PTR_KEY));
+            const p = JSON.parse(ssGet(PTR_KEY));
             if (!p || Date.now() - p.t > PTR_KEEP_MS || p.w !== window.innerWidth || p.h !== window.innerHeight) return null;
             return { x: p.x, y: p.y };
         } catch (e) { return null; }
@@ -11732,8 +11774,8 @@
 
     function ptrSave() {
         try {
-            if (!twPtr) { sessionStorage.removeItem(PTR_KEY); return; }
-            sessionStorage.setItem(PTR_KEY, JSON.stringify({ x: twPtr.x, y: twPtr.y, t: Date.now(),
+            if (!twPtr) { ssDel(PTR_KEY); return; }
+            ssSet(PTR_KEY, JSON.stringify({ x: twPtr.x, y: twPtr.y, t: Date.now(),
                 w: window.innerWidth, h: window.innerHeight }));
         } catch (e) { /* storage refused */ }
     }
@@ -12421,7 +12463,7 @@
         if (at < 0) at = list.length - 1;
         const myToken = twStarting = token = { cancelled: false, fresh: true };
         showSpinner();
-        let res = null, el = null, displayed = null, fromPage = false;
+        let res = null, el = null, displayed = null, fromPage = false, cutPre = false;
         try {
             for (let tries = 0; tries < TOUR_START_TRIES && at >= 0 && at < list.length; tries++, at += dir) {
                 let entry = list[at];
@@ -12448,6 +12490,7 @@
                 primeLink(el);
                 const pre = plGet(el);
                 res = warm || (preFits(pre, displayed) ? pre.res : null);
+                cutPre = !warm && !!res && pre.sig !== undefined && pre.sig !== candSig(el);     // the preload spent one guess: search in full once shown
                 fromPage = !res;
                 if (!res) res = await tourPageRes(el, displayed);
                 if (!res && !myToken.cancelled) { fromPage = false; res = await resolve(el, displayed, myToken, null); }
@@ -12469,6 +12512,7 @@
         place();
         twSync();
         if (fromPage && el.isConnected) tourRest(el, displayed, myToken);
+        else if (cutPre) tourRest(el, displayed, myToken, res);
         const now = tourEntries();
         plFill(now, tour.index, dir);
         if (now.length - 1 - tour.index < TOUR_AHEAD) tourGrow(dir, false);
@@ -14411,7 +14455,7 @@
         if (fix === 'learn door') doorLearn('door', rec.chain, rec.path, rec.h);
         else if (fix === 'drop door') doorLearn('leaf', rec.chain, rec.path);
         else if (fix === 'keep gallery') galKindKeep(rec.h, 'gallery');
-        else if (fix === 'unkeep gallery') { const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { sessionStorage.setItem(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
+        else if (fix === 'unkeep gallery') { const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { ssSet(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
         if (!truth) return;
         reloadSettings();
         if (!cfg.missLog || !logOn('missLog')) return;
@@ -14503,14 +14547,14 @@
     // With onMore the frame stays after its first report and scrolls its page, reporting what joins (onEnd says why it stopped).
     const GAL_NOFRAME_KEY = 'hzNoFrame';    // sessionStorage: {host: true}, sites whose pages refuse a frame
     function galNoFrame(href) {
-        try { return !!(JSON.parse(sessionStorage.getItem(GAL_NOFRAME_KEY) || '{}') || {})[new URL(href).host]; } catch (e) { return false; }
+        try { return !!(JSON.parse(ssGet(GAL_NOFRAME_KEY) || '{}') || {})[new URL(href).host]; } catch (e) { return false; }
     }
     function galNoFrameNote(href) {
         try {
-            const all = JSON.parse(sessionStorage.getItem(GAL_NOFRAME_KEY) || '{}') || {}, h = new URL(href).host;
+            const all = JSON.parse(ssGet(GAL_NOFRAME_KEY) || '{}') || {}, h = new URL(href).host;
             if (all[h]) return;
             all[h] = true;
-            sessionStorage.setItem(GAL_NOFRAME_KEY, JSON.stringify(all));
+            ssSet(GAL_NOFRAME_KEY, JSON.stringify(all));
             dbg('gallery: ' + h + ' refuses a frame; its galleries are read from their HTML from now on in this tab');
         } catch (e) { /* storage unavailable */ }
         galLists.forEach(function (list, k) {      // what is known is all there will be: final counts, ⤓ jobs stop growing
@@ -17504,7 +17548,7 @@
     let galCountsMemo = null;
     function galCountsAll() {
         if (galCountsMemo) return galCountsMemo;
-        try { galCountsMemo = JSON.parse(sessionStorage.getItem(GAL_COUNTS_KEY) || '{}') || {}; } catch (e) { galCountsMemo = {}; }
+        try { galCountsMemo = JSON.parse(ssGet(GAL_COUNTS_KEY) || '{}') || {}; } catch (e) { galCountsMemo = {}; }
         return galCountsMemo;
     }
     function galCountKeep(href, n) {
@@ -17516,13 +17560,13 @@
         const out = {};
         keys.forEach(function (k) { out[k] = all[k]; });
         galCountsMemo = out;
-        try { sessionStorage.setItem(GAL_COUNTS_KEY, JSON.stringify(out)); } catch (e) { /* full: counts are a convenience */ }
+        try { ssSet(GAL_COUNTS_KEY, JSON.stringify(out)); } catch (e) { /* full: counts are a convenience */ }
     }
 
     let galKeptMemo = null;
     function galKeptAll() {
         if (galKeptMemo) return galKeptMemo;
-        try { galKeptMemo = JSON.parse(sessionStorage.getItem(GAL_KEPT_KEY) || '{}') || {}; } catch (e) { galKeptMemo = {}; }
+        try { galKeptMemo = JSON.parse(ssGet(GAL_KEPT_KEY) || '{}') || {}; } catch (e) { galKeptMemo = {}; }
         return galKeptMemo;
     }
 
@@ -17546,10 +17590,10 @@
         const all = galKeptAll(), keys = Object.keys(all).sort(function (a, b) { return all[a].at - all[b].at; });
         let json = JSON.stringify(all);
         while (keys.length) {
-            try { sessionStorage.setItem(GAL_KEPT_KEY, json); return; }
+            try { ssSet(GAL_KEPT_KEY, json); return; }
             catch (e) { const drop = keys.splice(0, Math.max(1, Math.ceil(keys.length / 10))); drop.forEach(function (k) { delete all[k]; }); json = JSON.stringify(all); }     // full: drop the oldest tenth and try again
         }
-        try { sessionStorage.removeItem(GAL_KEPT_KEY); } catch (e) { /* nothing kept */ }
+        try { ssDel(GAL_KEPT_KEY); } catch (e) { /* nothing kept */ }
     }
 
     // A gallery's known picture count: [n, whole] from memory, the kept list, or the kept count.
@@ -17566,7 +17610,7 @@
     let galKindsMemo = null;
     function galKindsKept() {
         if (galKindsMemo) return galKindsMemo;
-        try { galKindsMemo = JSON.parse(sessionStorage.getItem(GAL_KINDS_KEY) || '{}') || {}; } catch (e) { galKindsMemo = {}; }
+        try { galKindsMemo = JSON.parse(ssGet(GAL_KINDS_KEY) || '{}') || {}; } catch (e) { galKindsMemo = {}; }
         return galKindsMemo;
     }
     function galKindKeep(href, k) {
@@ -17576,7 +17620,7 @@
         all[href] = k;
         const keys = Object.keys(all);
         for (let i = 0; i < keys.length; i++) {
-            try { sessionStorage.setItem(GAL_KINDS_KEY, JSON.stringify(all)); return; }
+            try { ssSet(GAL_KINDS_KEY, JSON.stringify(all)); return; }
             catch (e) { delete all[keys[i]]; }      // full: drop the oldest and try again
         }
     }
@@ -21175,7 +21219,7 @@
         });
         if (req) req.done({ status: doc ? 200 : 0 });
         const store = { page: href.split('#')[0], lists: {}, files: [] };
-        const save = function () { try { sessionStorage.setItem(NEXT_KEY, JSON.stringify(store)); } catch (e) { /* full or blocked */ } };
+        const save = function () { try { ssSet(NEXT_KEY, JSON.stringify(store)); } catch (e) { /* full or blocked */ } };
         let path = '/';
         try { path = '/' + new URL(href).pathname.split('/').filter(Boolean).join('/'); } catch (e) { /* keep / */ }
         let doors = doc && !refused ? nextDoors(doc, path) : [];
@@ -21246,9 +21290,9 @@
     // Arrival: the lists the last page read are this page's galleries already; its files are measured as they are asked for.
     function nextArrive() {
         let st = null;
-        try { st = JSON.parse(sessionStorage.getItem(NEXT_KEY) || 'null'); } catch (e) { st = null; }
+        try { st = JSON.parse(ssGet(NEXT_KEY) || 'null'); } catch (e) { st = null; }
         if (!st || st.page !== location.href.split('#')[0]) return;
-        try { sessionStorage.removeItem(NEXT_KEY); } catch (e) { /* blocked */ }
+        try { ssDel(NEXT_KEY); } catch (e) { /* blocked */ }
         Object.keys(st.lists || {}).forEach(function (h) {
             const list = st.lists[h];
             if (!Array.isArray(list) || galLists.has(h)) return;
@@ -21452,7 +21496,7 @@
     function savePanelState() {
         if (!isTopFrame) return;
         try {
-            sessionStorage.setItem(PANEL_STATE_KEY, JSON.stringify({
+            ssSet(PANEL_STATE_KEY, JSON.stringify({
                 open: !!panelHost, tab: panelTab, scroll: panelScroll(), pos: panelPos,
             }));
         } catch (e) { /* sandboxed or storage-less page; the panel simply starts fresh */ }
@@ -21461,7 +21505,7 @@
     function restorePanelState() {
         if (!isTopFrame) return;
         let s = null;
-        try { s = JSON.parse(sessionStorage.getItem(PANEL_STATE_KEY)); } catch (e) { return; }
+        try { s = JSON.parse(ssGet(PANEL_STATE_KEY)); } catch (e) { return; }
         if (!s || typeof s !== 'object') return;
         if (typeof s.tab === 'string') panelTab = s.tab;
         if (s.pos && typeof s.pos.left === 'number' && typeof s.pos.top === 'number') panelPos = s.pos;
@@ -23278,7 +23322,15 @@
         try { GM_addValueChangeListener(PRIV_KEY, function (n, o, v, remote) { if (!remote) return; privState(true); privacyOn(); refreshSiteMenu(); privTintAll(); }); } catch (e) { /* not every manager */ }
     }
     setTimeout(privAccent, 0);
-    tabHeldLoad(function () { Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); });
+    tabHeldLoad(function () { Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); }, function (s) {
+        const merge = function (memo, k) { try { return memo && Object.assign(JSON.parse(s[k] || '{}') || {}, memo); } catch (e) { return memo; } };
+        galKeptMemo = merge(galKeptMemo, GAL_KEPT_KEY);
+        galCountsMemo = merge(galCountsMemo, GAL_COUNTS_KEY);
+        galKindsMemo = merge(galKindsMemo, GAL_KINDS_KEY);
+        if (!twPtr) twPtr = ptrLoad();
+        if (!panelHost && s[PANEL_STATE_KEY]) restorePanelState();
+        galMarkSoon();
+    });
 
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Hover Zoom settings', showPanel);

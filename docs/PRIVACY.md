@@ -64,9 +64,13 @@ privacy sessions (previews, galleries opened from the list and in a new tab, pag
 second site) changed only the privacy timer; the same gallery opening with privacy off changed 6 records. A new tab
 showed none of the private session's ticks. Activity stayed empty. `saveSettings()` no longer writes a Forget copy
 while not recording (it only ever copied old data, but stamped the time).
-Not covered by the gate, tab-only and gone with the tab: the site's own `sessionStorage` (`hzGalLists5`,
-`hzDoorKinds5`, `hzGalCounts5`, `hoverZoomPointer`, `hz_panel`) — the site can read it, and a browser that restores
-sessions keeps it until the tab closes.
+**The site's `sessionStorage`** (the site can read it; a browser that restores sessions keeps it): every key in
+`SS_KEYS` goes through `ssGet`/`ssSet`/`ssDel` (user v0.511.0). Once privacy mode has touched the page they write to
+`sessHeld`, mirrored into the manager's tab storage under `TAB_SESS` beside `TAB_HELD`, and `ssSweep()` moves any
+of ours already in the site's storage over (first `privacyOn()` true, and on tab load). Boot reads run before
+`GM_getTab` answers, so the second argument of `tabHeldLoad` re-reads them (gallery memos merged, pointer, panel).
+Left on the site, holding no addresses: `hzPageDebug`, `hzDlHere`, `hzPredTab` (logs are off while private).
+**A new sessionStorage key that holds addresses joins `SS_KEYS` and uses `ssSet`.**
 
 ## Forget and the stored-data window
 
@@ -78,7 +82,7 @@ sessions keeps it until the tab closes.
   tabs stop keeping (`FORGOT_KEY`).
 - Settings → Privacy → *Everything Hover Zoom keeps*: every GM value by name (`storeName`), size,
   View, Delete, Delete all; closing after a delete reloads the page.
-- Not covered by Forget: the site's own `sessionStorage` (tab only, gone with the tab) and the
+- Not covered by Forget: the site's own `sessionStorage` from before privacy mode (tab only; tab storage is cleared) and the
   download queue's bytes in the site's IndexedDB (`dlqForgetGone()` at boot drops any queue no live
   tab carries — no `DLQ_TABP` heartbeat within `DLQ_LOCK_MS` and not this tab's own `DLQ_HERE` — and
   the existing `heldDiskSync(false)` then clears the bytes; so a closed tab's half-done download is

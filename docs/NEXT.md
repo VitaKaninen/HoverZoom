@@ -59,10 +59,19 @@ that reads stored data but keeps new data only for the tab → v0.507.0 (`GM_sav
 always-on users, a manager-menu item with a popup, an opt-in reminder colour → v0.507.0; (3) every log off while private
 (the activity log had kept recording under a greyed box), an activity-window note → v0.507.0/v0.508.0; (4) every blue
 accent mauve under the reminder → v0.509.0/v0.510.0; (5) a thorough live test that nothing is kept → done in Chrome,
-method and results in PRIVACY.md "Proving nothing is kept". Last question to the user: should privacy mode move the five
-site-`sessionStorage` entries (`hzGalLists5` etc.) into Tampermonkey tab storage? — not answered. Chrome was left with
+method and results in PRIVACY.md "Proving nothing is kept". The five site-`sessionStorage` entries → tab storage while private: user said yes, built v0.511.0. Chrome was left with
 privacy off; the user resets the settings. Not checked: the widget's absence on pmatehunter single-gallery pages with
 privacy off (thought to be `twGalleryPage`, normal), the manager menu item itself, the activity note, timed expiry.
+
+**Handoff (fifth session of 2026-12-01, v0.511.0):** (1) privacy mode keeps our site-`sessionStorage` keys in tab
+storage (PRIVACY.md) — tests pass, **not run live** (needs the installed script at ≥ v0.511.0; check with the
+stored-snapshot method plus `Object.keys(sessionStorage)` on the site); (2) Commons cat "low res on hover" — not
+reproduced in Chrome (hovers reach the 4–5k px originals), but the widget's ▶ start showed a one-guess preload (the
+250px srcset entry) with no full search after; fixed (`cutPre` in `tourFromStart`). Open: each Commons hover also
+probes two non-pictures 4× each — the `File:` page link (`looksLikeImage` passes `/wiki/File:X.jpg`) and a
+`thumb.wikimedia.org` URL with `/thumb` dropped but the `250px-` segment kept (some rule other than MediaWiki's;
+finding it with an `upgradeRules` call in node was denied by the classifier, not retried). If the user still sees
+low res, ask: hover or ▶, and which browser.
 
 ## Waiting on the user (ask only if they bring it up)
 
