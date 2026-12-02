@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.515.0
+// @version      0.516.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -1811,6 +1811,15 @@
         const ids = function (u) { const f = String(u).split(/[?#]/)[0].split('/').pop(); return (f.match(/\d{6,}/g) || []).filter(function (d) { return !/^(19|20)\d\d(0[1-9]|1[0-2])/.test(d); }); };     // a date is shared by a day's photos
         const y = ids(b);
         return ids(a).some(function (d) { return y.indexOf(d) >= 0; });
+    }
+
+    // A linked page's own files that are the thumbnail's picture: same stem (named), or same file id when few files share it.
+    function bodyMatches(body, shown) {
+        if (!shown) return [];
+        const byId = body.filter(function (u) { return u !== shown && !sameStem(u, shown) && sameFileId(u, shown); });
+        const idOk = byId.length <= 3;      // more than a few sharing it: a gallery's id, not one picture's
+        return body.filter(function (u) { return u !== shown && (sameStem(u, shown) || (idOk && byId.indexOf(u) >= 0)); })
+            .map(function (u) { return { url: u, named: sameStem(u, shown) }; });
     }
 
     const THUMB_PARAM = /(?:^|[_-])(?:thumb|thumbnail|tn|small|preview|icon|avatar)(?:$|[_-])/i;
@@ -3747,9 +3756,8 @@
                 tries.push({ url: page.declared.url,
                     named: !!page.same || !!page.declared.mainVideo || !!(shown && sameStem(page.declared.url, shown)),
                     from: 'the page the thumbnail links to (og: media)' });
-            page.body.forEach(function (u) {
-                if (shown && u !== shown && sameStem(u, shown))
-                    tries.push({ url: u, named: true, from: look ? 'the site\'s own viewer' : 'the page the thumbnail links to (its own markup)' });
+            bodyMatches(page.body, shown).forEach(function (m) {
+                tries.push({ url: m.url, named: m.named, from: look ? 'the site\'s own viewer' : 'the page the thumbnail links to (its own markup)' });
             });
             // Largest of the page's own answers, not the first — og: may be a share crop.
             for (const t of tries.slice(0, LINKED_TRIES)) {
@@ -3778,6 +3786,12 @@
                     continue;
                 }
                 if (await motionRefused(t.url)) continue;
+                if (native && !native.scaled && !dim.video && dim.w <= native.w && dim.h <= native.h) {      // the thumbnail itself under another name: ranks by size, not as the page's answer
+                    const small = { url: t.url, w: dim.w, h: dim.h, display: dim.display, from: t.from };
+                    dbg('linked page: no bigger than the thumbnail on screen, so not taken as the original', small);
+                    emit(small);
+                    continue;
+                }
                 if (trusted && dim.w * dim.h <= trusted.w * trusted.h) continue;
                 if (trusted && trusted.video && !dim.video) continue;
                 trusted = { url: t.url, w: dim.w, h: dim.h, video: !!dim.video, duration: dim.duration,

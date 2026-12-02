@@ -46,8 +46,8 @@ const sizeFromHeaders = new Function(
 const location = { href: 'https://example.com/page/index.html' };
 const body = src.slice(start, end);
 const exported = new Function('location', body +
-    '\nreturn {parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply};')(location);
-const { parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply } = exported;
+    '\nreturn {parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, bodyMatches, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply};')(location);
+const { parseSrcset, looksLikeImage, isVideoUrl, upgradeCandidates, upgradeRules, linkParamCandidates, blockMatch, sameStem, sameFileId, bodyMatches, urlStem, betterHit, sniffAnimated, sniffFormat, gifFrames, taughtRuleFrom, taughtApply } = exported;
 
 let pass = 0, fail = 0;
 const NL = String.fromCharCode(10);
@@ -714,6 +714,17 @@ eq('different ids are different pictures',
     sameFileId('https://x/19155703-casey-0002_296x1000.jpg', 'https://x/37096555-standing-dp-s_296x1000.jpg'), false);
 eq('a shared date is not a shared id',
     sameFileId('/a/IMG_20231105_1201.jpg', '/a/IMG_20231105_1830.jpg'), false);
+
+// eporner's /photo/ page names the original under another slug than the gallery's thumbnail (v0.516.0).
+const epThumb = 'https://c/g/43626465-anal-dp-slutty-teen-anita-bellini-aka-anita-berl-003_296x1000.jpg';
+eq('the linked page\'s file under another slug is the thumbnail\'s picture (shape test kept)',
+    JSON.stringify(bodyMatches(['https://c/g/43626465-anal-amp-dp-slutty-teen-anita-bellini-aka-anita-003.jpg',
+        'https://c/g/43626465-anal-amp-dp-slutty-teen-anita-bellini-aka-anita-003_880x660.jpg', epThumb,
+        'https://c/g/43499593-vixen-welcome-surprise-040_296x1000.jpg'], epThumb).map(function (m) { return m.named; })), '[false,false]');
+eq('an id shared by many of the page\'s files is a gallery\'s, not one picture\'s',
+    bodyMatches(['/g/1234567_01.jpg', '/g/1234567_02.jpg', '/g/1234567_03.jpg', '/g/1234567_04.jpg'], '/g/1234567_05_t.jpg').length, 0);
+eq('a same-stem file is named',
+    JSON.stringify(bodyMatches(['/a/cat.jpg', '/a/dog.jpg'], '/a/cat_thumbnail.jpg')), '[{"url":"/a/cat.jpg","named":true}]');
 
 // The tail must be separator-led and short, or the rule starts matching neighbouring pictures.
 eq('a digit with no separator is a different picture, not a size',
