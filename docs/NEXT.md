@@ -54,6 +54,16 @@ the manager menu item itself). LibreWolf private windows: privacy mode shows loc
 mistaken command, `C:\Users\VitaKaninen\AppData\Local\splice.py`, is outside the project; the user was given a
 command to recycle it.
 
+**Handoff (fourth session of 2026-12-01, v0.507.0–v0.510.0, privacy redesign):** the user asked for (1) privacy mode
+that reads stored data but keeps new data only for the tab → v0.507.0 (`GM_saveTab`); (2) "until I turn it off" for
+always-on users, a manager-menu item with a popup, an opt-in reminder colour → v0.507.0; (3) every log off while private
+(the activity log had kept recording under a greyed box), an activity-window note → v0.507.0/v0.508.0; (4) every blue
+accent mauve under the reminder → v0.509.0/v0.510.0; (5) a thorough live test that nothing is kept → done in Chrome,
+method and results in PRIVACY.md "Proving nothing is kept". Last question to the user: should privacy mode move the five
+site-`sessionStorage` entries (`hzGalLists5` etc.) into Tampermonkey tab storage? — not answered. Chrome was left with
+privacy off; the user resets the settings. Not checked: the widget's absence on pmatehunter single-gallery pages with
+privacy off (thought to be `twGalleryPage`, normal), the manager menu item itself, the activity note, timed expiry.
+
 ## Waiting on the user (ask only if they bring it up)
 
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
