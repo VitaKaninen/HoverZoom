@@ -7,6 +7,15 @@ Keep this file to what is still open; delete an item the moment it is done or an
 
 None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
+**Privacy redesign (user, 2026-12-01; proposed, waiting on go-ahead):** reads of stored data stay as now; new data held
+for the **tab** (`GM_saveTab`, already granted), not the page, so a gallery seen in privacy mode still shows its tick
+back on the list page. Manager menu item `Turn on privacy mode` ↔ `Turn off…` opens an on-page popup: duration
+(incl. *until I turn it off* — reverses "no forever"), ☐ reminder colour (off by default). Reminder colour: data held
+only for this tab (ticks, widget border, our UI borders) drawn in it; stored data keeps its own colour (green ticks).
+Lists are append-only, so items past the disk copy's length are the temporary ones. Colour: user said orange; clashes
+with the widget's `dead` #fab387 — proposed mauve #cba6f7. Activity window: always a text block after the last
+section on what it logs and that it is wiped on close. Drops the "logging is on" badge question.
+
 **Handoff (session of 2026-11-27):** the user asked for (1) the shared next-page finder → built v0.460.0/v0.461.0
 (`docs/NEXT-PAGE.md`; FS 0.92.0, OLINT 1.49.0); (2) TEST-PLAN 4.7 → the finder was checked live on eporner and two
 gaps were fixed; the activity-line half is not run yet (needs the installed script at ≥ v0.461.0); (3) Collected data
@@ -48,8 +57,8 @@ convert ticks per format → v0.504.0; (3) wheel zoom step retired, the picked c
 (4) privacy → v0.506.0, all in `docs/PRIVACY.md`: one storage gate (`hzSet`/`hzGet`/`hzDel`), timed privacy mode with
 a quiet 30 s end note, Privacy tab, stored-data window, Forget recent, Run-switch dialogs, abandoned downloads dropped,
 request log off by default. Tested on the test page only. Last question to the user: add a small "logging is on"
-badge while an address-holding log (request log, judged-wrong log) is on? — not answered. Also unanswered: whether
-LibreWolf's manager reports private windows (`GM_info.isIncognito`; TEST-PLAN 9b.5b). A stray empty file from a
+badge while an address-holding log (request log, judged-wrong log) is on? — superseded by the user's privacy redesign
+(below). LibreWolf private windows: privacy mode shows locked on (user checked, 2026-12-01). A stray empty file from a
 mistaken command, `C:\Users\VitaKaninen\AppData\Local\splice.py`, is outside the project; the user was given a
 command to recycle it.
 

@@ -537,7 +537,7 @@ Turn Endless back on afterwards.
      Advanced's log ticks greyed out; look through a gallery, reload: no new tick on it. At the end time,
      with the page in view, a note bottom-right counts down 30 s; *Keep it on 30 more minutes* extends it;
      left alone it turns off, with no system notification and nothing in the taskbar. In a private window:
-     "On: this is a private window" (Tampermonkey; note what LibreWolf's manager shows).
+     "On: this is a private window" (Tampermonkey; LibreWolf: shown locked on, user 2026-12-01).
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.
