@@ -7,6 +7,18 @@ Keep this file to what is still open; delete an item the moment it is done or an
 
 None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
+**Handoff (session of 2026-12-01/02, v0.512.0–v0.513.0):** the user asked for, and got: gallery strip ◀ ▶ back at the
+outer edges with one text size (v0.488/489 reversed); Advanced → memory readout toggle (`galleryMemory`); privacy tint
+under Dark Reader fixed (`drKeep` light-dark(), PRIVACY.md); clicked-picture rows per shape `kp`/`kl` (portrait 2,
+landscape 1); "Arrow keys start the slideshow" wording; manager menu shows activity window, exports and Draw lines only
+while debug is on; saves send the page as Referer (pmatehunter CDN 403s without it); a save fetches the file once
+(convert-on sniffed whole videos, 120 s, then re-downloaded); bottom-left save rows with speed/ETA/✕; buffered stretches
+on the seek bar. Answered without code: widget fade is fullscreen/gallery only; Google's "Save" button in LibreWolf is
+Google's own; eporner's 340 KB mp4 is the full-size original (GIF 17.7 MB, thumbnail WebP 1.45 MB). Verified live in
+Chrome: an 82.7 MB pmatehunter save ran one download at the server's ~400 KB/s cap; the user has not confirmed the file
+arrived whole. Open: the ⤓ queue still fails any single file over `SAVE_FETCH_MS` (120 s) — large videos at 400 KB/s;
+parallel ranged chunks to beat the per-download cap were mentioned, not asked for (log first). No question to the user is open.
+
 **Handoff (session of 2026-11-27):** the user asked for (1) the shared next-page finder → built v0.460.0/v0.461.0
 (`docs/NEXT-PAGE.md`; FS 0.92.0, OLINT 1.49.0); (2) TEST-PLAN 4.7 → the finder was checked live on eporner and two
 gaps were fixed; the activity-line half is not run yet (needs the installed script at ≥ v0.461.0); (3) Collected data
