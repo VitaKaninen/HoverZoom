@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.516.0
+// @version      0.517.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -8164,7 +8164,7 @@
         const tries = [];
         if (page.declared && page.declared.url !== shown)
             tries.push({ url: page.declared.url, named: !!(shown && sameStem(page.declared.url, shown)) });
-        page.body.forEach(function (x) { if (shown && x !== shown && sameStem(x, shown)) tries.push({ url: x, named: true }); });
+        bodyMatches(page.body, shown).forEach(function (m) { tries.push(m); });
         let trusted = null, failed = false;
         for (const t of tries.slice(0, LINKED_TRIES)) {
             if (blocked(t.url)) continue;
@@ -8172,6 +8172,7 @@
             if (!dim) { failed = true; continue; }
             if (!t.named && !sameShape(native, dim)) continue;
             if (!bigEnough(dim, displayed)) continue;
+            if (native && !native.scaled && !dim.video && dim.w <= native.w && dim.h <= native.h) continue;      // as resolve(): the thumbnail under another name
             if (!trusted || dim.w * dim.h > trusted.w * trusted.h) trusted = { w: dim.w, h: dim.h };
         }
         const v = doorVerdict({ linked: 'fetched', trusted: trusted, displayed: displayed, failed: failed });

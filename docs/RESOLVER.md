@@ -340,7 +340,7 @@ the same 296×197 thumbnail under another slug (`…-anal-amp-dp-…-anita-003_2
 2592×1728 original under that slug. `sameStem` missed the original, so og was the only answer; `trusted` outranks size,
 so it replaced the URL rule's 2592×1728 hit, and `doorVerdict` (trusted not bigger than displayed) called every photo
 link a door — the "gallery that links to itself".
-- **`bodyMatches`**: body files sharing the thumbnail's 6+ digit id (`sameFileId`) are tried too, shape test kept
+- **`bodyMatches`** (`resolve` and the door scan's `doorProbe`): body files sharing the thumbnail's 6+ digit id (`sameFileId`) are tried too, shape test kept
   (`named` only for a stem match). More than 3 files sharing the id = a gallery's id, none taken.
 - **A linked-page answer no bigger than the thumbnail's own file** (`native`, not `scaled`) is emitted untrusted, so
   it ranks by size. `betterHit`'s trusted-over-size is unchanged.
