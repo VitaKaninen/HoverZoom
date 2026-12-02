@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.507.0
+// @version      0.508.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -1053,7 +1053,7 @@
     // To the window: straight in when this page drew it itself, else over the channel the window listens on.
     function actOff() { try { return cfg.actLog === false || privacyOn(); } catch (e) { return false; } }      // TDZ: act() runs before cfg at boot
     // A log's switch, off while privacy mode is on.
-    function logOn(k) { return !!cfg[k] && !privacyOn(); }
+    function logOn(k) { return cfg[k] !== false && !privacyOn(); }
     function actSend(m) {
         if (actOff()) return;
         m.to = 'win';
@@ -14396,7 +14396,7 @@
         else if (fix === 'unkeep gallery') { const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { sessionStorage.setItem(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
         if (!truth) return;
         reloadSettings();
-        if (!logOn('missLog')) return;
+        if (!cfg.missLog || !logOn('missLog')) return;
         const log = missRead(MISS_LOG_KEY, {});
         const hosts = log.hosts && typeof log.hosts === 'object' ? log.hosts : {}, rows = Array.isArray(log.rows) ? log.rows : [];
         const hs = hosts[pageHost()] || (hosts[pageHost()] = { ok: 0, miss: 0 });
@@ -20727,7 +20727,7 @@
     }
 
     // ---- prediction log: what the user did beside what was loaded ahead, anonymised (docs/PREDICT.md)
-    function predOn() { return logOn('predictLog') && isTopFrame; }
+    function predOn() { return !!cfg.predictLog && logOn('predictLog') && isTopFrame; }
     function predStore() {
         let st = null;
         try { st = JSON.parse(hzGet(PRED_KEY, '') || 'null'); } catch (e) { st = null; }

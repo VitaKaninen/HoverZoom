@@ -235,6 +235,7 @@ function rig(opts) {
         const fn = new Function('usLog', 'cfg', 'noRush',
             'const hostOf = (u) => new URL(u, "https://page.example/").hostname;\n'
             + 'const loggedBusy = new Set();\n'
+            + 'const privacyOn = () => false;\n' + grabFn('logOn') + '\n'
             + grabFn('hzLog') + '\n' + grabFn('logBusy') + '\nreturn { hzLog, logBusy };');
         return { box, w: fn(lg, cfg, (h) => slowed.has(h)), rows: () => (box.s ? JSON.parse(box.s).rows : []) };
     };
