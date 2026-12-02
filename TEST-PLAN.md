@@ -338,7 +338,9 @@ Test pages:
       window gets nothing.
     - **Memory full:** on a gallery bigger than the memory cap (Settings → Advanced → *Memory for an open gallery*; set it
       to 64 to try it), **expect** `memory keep: dropped …` and then `gallery originals: memory full`, and no more
-      original requests until you page on.
+      original requests until you page on. Then run the slideshow on past where the cap filled (fullscreen, a few
+      hundred pictures). **Expect:** no `The picture on screen lost its kept copy` warnings in Activity, no picture
+      flashing stretched to the next one's shape, and steps marked "already loaded" appear at once (v0.518.0).
 
 7.1 **Load all off (data saver): 2 galleries of thumbnails ahead, no originals.** Untick Load all in the right-click menu, close the
     gallery, then middle-click a cover and don't hover any picture.

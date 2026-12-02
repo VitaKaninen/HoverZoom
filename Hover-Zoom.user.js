@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.517.0
+// @version      0.518.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2731,7 +2731,9 @@
     // Revoke a blob: URL, but not while the window shows it (a hidden tab re-reads it on return); setMedia/clearMedia flush.
     const revokeWait = new Set();
     function blobOnScreen(u) { return !!u && ((imgEl && imgEl.getAttribute('src') === u) || (vidEl && vidEl.getAttribute('src') === u)); }
-    function revokeSoon(u) { if (!u) return; if (blobOnScreen(u)) revokeWait.add(u); else URL.revokeObjectURL(u); }
+    const blobGone = new Set();     // blob: URLs revoked or about to be: a res still pointing at one holds nothing
+    function blobDead(u) { return !!u && blobGone.has(u); }
+    function revokeSoon(u) { if (!u) return; blobGone.add(u); if (blobOnScreen(u)) revokeWait.add(u); else URL.revokeObjectURL(u); }
     function revokeFlush() { revokeWait.forEach(function (u) { if (!blobOnScreen(u)) { revokeWait.delete(u); URL.revokeObjectURL(u); } }); }
 
     // blob: where the policy allows it, data: otherwise — every blocked engine measured takes one.
@@ -2766,7 +2768,7 @@
         heldBlobs.set(url, { blob: blob, objUrl: objUrl });
         heldBytes += blob.size;
         if (!onDisk) heldPut(url, blob);
-        keepTrim();
+        keepTrim(url);      // not placed yet (plKeepImage gives its item): exempt, or it reads as farthest and dies on arrival
     }
 
     function heldDrop(u) {
@@ -6237,6 +6239,7 @@
             if (warm && im.naturalWidth && Date.now() - t0 > PL_COLD_MS) plWentCold();
             if (ahFiles.has(res.url)) ahWarmSeen(res.url, Date.now() - t0);
             if (seq !== swapSeq || !view || !tourActive()) return;
+            if (!im.naturalWidth && res.display && res.display !== res.url) { swapViewer(Object.assign({}, res, { display: null }), warm); return; }     // a dropped copy: never resize over the old picture
             hideSpinner();
             commitSwap(res);
             showCover(im);
@@ -13753,7 +13756,7 @@
         return u + '\n' + ((a && a.getAttribute('href')) || '');
     }
     function plGet(el) {
-        if (galOwns(el) && el.__hzItem) { const h = el.__hzItem.hit; return h ? { res: h, displayed: sizeOf(el) } : undefined; }
+        if (galOwns(el) && el.__hzItem) { const h = el.__hzItem.hit; return h && !blobDead(h.display) ? { res: h, displayed: sizeOf(el) } : undefined; }
         return plDone.get(plKey(el));
     }
     function plHas(el) { return plDone.has(plKey(el)); }
@@ -13936,7 +13939,7 @@
 
     // The memory keep (user, 2026-11-26): a gallery keeps KEEP_BACK_PAGES pages behind the user and everything ahead, nothing behind past
     // KEEP_BEHIND_MS; over the gallery cap the farthest goes first (keepDist: other galleries, then behind x2, then ahead); the rest of the page oldest first.
-    function keepTrim() {
+    function keepTrim(fresh) {
         galCellMarksSoon();
         const P = keepPlaces(), t = Date.now(), caps = keepCaps(), gal = [], page = [];
         let galB = 0, pageB = 0;
@@ -13969,9 +13972,9 @@
             }
         };
         let cut = 0;
-        gal.forEach(function (e) { if (e.drop) { drop(e); galB -= e.b; cut++; } });
+        gal.forEach(function (e) { if (e.drop && e.url !== fresh) { drop(e); galB -= e.b; cut++; } });
         if (galB > caps.gal) {
-            const rest = gal.filter(function (e) { return !e.drop; }).sort(function (a, b) {
+            const rest = gal.filter(function (e) { return !e.drop && e.url !== fresh; }).sort(function (a, b) {
                 const da = keepDist(a.lin, P.now), db = keepDist(b.lin, P.now);
                 if (da !== db) return da > db ? -1 : 1;                             // farthest first
                 return a.age - b.age;                                               // as far: oldest first
@@ -13986,7 +13989,7 @@
     function plKeepImage(res, item) {
         const thumb = item && item.thumb;
         if (item) keepItem.set(res.url, item);
-        if (plKeep.some(function (k) { return k.url === res.url; })) return;
+        if (blobDead(res.display) || plKeep.some(function (k) { return k.url === res.url; })) return;
         const im = new Image();
         if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
         im.src = res.display || res.url;
@@ -17875,8 +17878,8 @@
                     galResolve(img, own).then(function (hit) {
                         galOrigNote(it, hit, own);
                         ahT('orig', galOrigEv(tag, (img.__hzItem && img.__hzItem.thumb) || img.src, t0, hit, own, it), job);
+                        if (hit && !tok.cancelled && img.__hzItem) img.__hzItem.hqTried = img.__hzItem.predOr = true;     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
                         if (hit) { got++; if (!hit.video) { plKeepImage(hit, img.__hzItem); ahFiles.add(hit.url); } size(hit); nextWarmSeen(hit.url, performance.now() - t0); }
-                        if (hit && !tok.cancelled && img.__hzItem) img.__hzItem.hqTried = img.__hzItem.predOr = true;     // a miss is asked again by the next run
                         if (hit && hit.video && !own.cutNow) galClipQueue(set, img, tag, job);
                         if (r) r.done({ status: hit ? 200 : 0 });
                     }, function () { if (r) r.done({ status: 0 }); }).then(function () { if (it) it.hqBusy = false; free(); galHqLive.delete(live); running--; next(); });

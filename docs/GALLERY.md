@@ -404,6 +404,12 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   revoked, so it holds nothing. Left behind (≤ v0.472.0) it kept `hqTried` (runs skipped it), its blue corner, and its
   ~3× estimate in the cap — phantoms piled up over minutes until runs stopped `memory full, 0 found` and hovers
   re-downloaded what was marked held (user 2026-12-01). `keepBlob`'s revoke also clears that URL's `probeCache` answer.
+  **A fresh hold is exempt from its own trim** (`keepTrim(url)` from `holdBlob`, v0.518.0): `keepItem` is set only
+  later by `plKeepImage(hit, item)`, so at a full cap the new blob read as Infinity and was revoked on arrival while
+  its item kept `hit` (dead `blob:` display) and `hqTried` — every slideshow step showed "already loaded", swapped to a
+  dead URL (stretched old picture, then `imgBytesGone` refetch; user 2026-12-02, eporner 900-picture gallery).
+  Also: `hqTried` is set before `plKeepImage` so its trim can clear it; `blobGone` marks every revoked URL and
+  `plGet`/`plKeepImage` refuse a res whose display is in it; `swapViewer` retries a failed staged load from `res.url`.
 - **Gallery, endless** (`ahG`, made in `galMiddle` unless a queue switch, dropped in `galHide`): thumbnails
   (first 2 pages) of the next `ahAheadN` galleries — 2, then 5 once the user steps forward or reaches gallery 2, never
   more (user v0.434.0: 10 was overkill) (`ahGalAhead`, run on every landing and page step, and when Endless is ticked).
