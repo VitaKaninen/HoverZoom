@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.505.0
+// @version      0.506.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -313,11 +313,226 @@
         showPostEnd: false,         // draw the slideshow's post end (red) and sidebars (orange)
         actLog: true,               // keep this page's activity (the activity window's lines) in memory
         ruleHealth: true,           // count each built-in rule's hits and misses per site, and skip one that never works
-        logRequests: true,          // keep the shared request log (us-log): refusals and climb-downs only
+        logRequests: false,         // keep the shared request log (us-log): refusals and climb-downs only; off by default (user v0.506.0)
+        learnSites: true,           // keep what is learned about each site (CFG_LEARN, STORE_LEARN) on disk
+        privacyFor: 60,             // minutes privacy mode stays on once turned on
+        privacyV1: true,            // migrated: the request log turned off once (user v0.506.0)
         missLog: false,             // keep a log of gallery links judged wrong, found out on arrival (addresses included)
     };
 
     const KEY = 'hoverZoomSettings';
+
+    // ---- the one door to storage. Privacy mode, a site Hover Zoom is off on, or a record kind turned off keeps
+    // a write in this page only; every kept write first notes the value it replaces for Forget recent. docs/PRIVACY.md.
+    const PRIV_KEY = 'hoverZoomPrivacy';        // {until}: privacy mode on until then, and PRIV_WARN_MS more while its warning shows
+    const FORGOT_KEY = 'hoverZoomForgot';     // the time of the last Forget or delete; a tab that sees it change keeps nothing more
+    const UNDO_KEY = 'hoverZoomUndo';           // {key: [{t, v} | {t, last, n} | {t, cfg}]}: a store before its first write in each hour
+    const PRIV_WARN_MS = 30000, PRIV_UNDO_MS = 26 * 3600000, PRIV_LATER_MS = 30 * 60000;
+    const STORE_FREE = [KEY, PRIV_KEY, UNDO_KEY, FORGOT_KEY];
+    const STORE_FREE_PREFIX = ['hzDl', 'hzHeldDisk:'];      // the download queue works across tabs; dropped once its tab is gone
+    const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom'];
+    const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'ruleHealth',
+        'hoverZoomPos', 'hoverZoomDock', 'hoverZoomGalleryAnchor', 'hoverZoomSaveCounts'];
+    const CFG_LEARN = ['avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'badgeAreas', 'pagerAreas',
+        'doorScanned', 'videoDelays', 'siteAudio'];
+    const STORE_GONE = {};
+    const storeHeld = new Map();        // this page's writes that never reached the disk
+    const undoNoted = {};               // key -> the hour this page last noted it
+    let privMemo = null, privMemoAt = 0;
+    let privTouched = false;            // this page saw privacy mode on: it keeps nothing until reloaded
+
+    function privIncognito() {
+        try { return typeof GM_info !== 'undefined' && !!GM_info.isIncognito; } catch (e) { return false; }
+    }
+    function privState(fresh) {
+        if (fresh || !privMemo || Date.now() - privMemoAt > 1000) {
+            try { privMemo = JSON.parse(GM_getValue(PRIV_KEY, '') || '{}') || {}; } catch (e) { privMemo = {}; }
+            privMemoAt = Date.now();
+        }
+        return privMemo;
+    }
+    function privacyOn() {
+        const on = privIncognito() || Date.now() < (privState().until || 0) + PRIV_WARN_MS;
+        if (on) privTouched = true;
+        return on;
+    }
+    function privSet(until) {
+        try { GM_setValue(PRIV_KEY, JSON.stringify({ until: until })); } catch (e) { /* storage unavailable */ }
+        privState(true);
+        if (until) privTouched = true;
+    }
+
+    // Does this page keep records of this kind on disk?
+    function recording(k) {
+        if (privacyOn() || privTouched) return false;
+        try {
+            if (!siteEnabled()) return false;
+            if (k === 'learn') return cfg.learnSites !== false;
+            if (k === 'marks') return cfg.galleryTicks !== false;
+        } catch (e) { /* before cfg: boot only reads */ }
+        return true;
+    }
+    function storeKeeps(k) {
+        if (STORE_FREE.indexOf(k) !== -1 || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; })) return true;
+        return recording(STORE_LISTS.indexOf(k) !== -1 ? 'marks' : STORE_LEARN.indexOf(k) !== -1 ? 'learn' : '');
+    }
+    function hzGet(k, d) {
+        if (storeHeld.has(k)) { const v = storeHeld.get(k); return v === STORE_GONE ? d : v; }
+        return GM_getValue(k, d);
+    }
+    function hzSet(k, v) {
+        if (!storeKeeps(k)) {
+            storeHeld.set(k, v);
+            if (v === '' || v === '[]' || v === '{}') GM_setValue(k, v);      // a clear holds nothing: it reaches the disk
+            return;
+        }
+        storeHeld.delete(k);
+        undoNote(k);
+        GM_setValue(k, v);
+    }
+    function hzDel(k) {
+        storeHeld.set(k, STORE_GONE);
+        if (storeKeeps(k)) { storeHeld.delete(k); undoNote(k); }
+        GM_deleteValue(k);
+    }
+
+    // A deletion the user asked for, made on the disk's copy too: while nothing is kept, the page's own copy is not the disk's.
+    function diskEdit(k, fn) {
+        try {
+            const raw = GM_getValue(k, '');
+            if (!raw) return;
+            const v = fn(JSON.parse(raw));
+            GM_setValue(k, JSON.stringify(v));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    // Before a store's first write in an hour: what it held, for Forget recent. A list keeps only its last entry.
+    function undoNote(k) {
+        if (k === UNDO_KEY || k === PRIV_KEY || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; })) return;
+        const now = Date.now(), hr = Math.floor(now / 3600000);
+        if (undoNoted[k] === hr) return;
+        undoNoted[k] = hr;
+        try {
+            const u = JSON.parse(GM_getValue(UNDO_KEY, '') || '{}') || {};
+            const list = u[k] || [];
+            if (list.length && Math.floor(list[list.length - 1].t / 3600000) === hr) return;
+            const prev = GM_getValue(k, null);
+            let c;
+            if (STORE_LISTS.indexOf(k) !== -1) {
+                let a = [];
+                try { a = JSON.parse(prev || '[]') || []; } catch (e) { a = []; }
+                c = { t: now, last: a.length ? a[a.length - 1] : null, n: a.length };
+            } else if (k === KEY) {
+                let o = {};
+                try { o = JSON.parse(prev || '{}') || {}; } catch (e) { o = {}; }
+                const sub = {};
+                CFG_LEARN.forEach(function (x) { if (o[x] !== undefined) sub[x] = o[x]; });
+                c = { t: now, cfg: sub };
+            } else c = { t: now, v: prev };
+            list.push(c);
+            u[k] = list;
+            Object.keys(u).forEach(function (x) {
+                u[x] = (u[x] || []).filter(function (e) { return e && now - e.t < PRIV_UNDO_MS; });
+                if (!u[x].length) delete u[x];
+            });
+            GM_setValue(UNDO_KEY, JSON.stringify(u));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    // Every store back to before `since` (an hour earlier, to be sure), or everything gone when `since` is 0.
+    function forgetSince(since) {
+        const keep = function (k) { return STORE_FREE.indexOf(k) !== -1 || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; }); };
+        let disk = {};
+        try { disk = JSON.parse(GM_getValue(KEY, '') || '{}') || {}; } catch (e) { disk = {}; }
+        if (!since) {
+            try { GM_listValues().forEach(function (k) { if (!keep(k) || k === UNDO_KEY) GM_deleteValue(k); }); } catch (e) { /* storage unavailable */ }
+            CFG_LEARN.forEach(function (x) { delete disk[x]; });
+        } else {
+            let u = {};
+            try { u = JSON.parse(GM_getValue(UNDO_KEY, '') || '{}') || {}; } catch (e) { u = {}; }
+            const cut = since - 3600000;
+            Object.keys(u).forEach(function (k) {
+                const c = (u[k] || []).filter(function (e) { return e.t >= cut; })[0];
+                if (!c) return;
+                if (k === KEY) {
+                    CFG_LEARN.forEach(function (x) { if (c.cfg[x] === undefined) delete disk[x]; else disk[x] = c.cfg[x]; });
+                } else if (STORE_LISTS.indexOf(k) !== -1) {
+                    let a = [];
+                    try { a = JSON.parse(GM_getValue(k, '') || '[]') || []; } catch (e) { a = []; }
+                    const at = c.last == null ? -1 : a.lastIndexOf(c.last);
+                    a = a.slice(0, at !== -1 ? at + 1 : c.last == null ? 0 : Math.min(c.n, a.length));
+                    if (a.length) GM_setValue(k, JSON.stringify(a)); else GM_deleteValue(k);
+                } else if (c.v == null) GM_deleteValue(k);
+                else GM_setValue(k, c.v);
+                u[k] = u[k].filter(function (e) { return e.t < cut; });
+                if (!u[k].length) delete u[k];
+            });
+            GM_setValue(UNDO_KEY, JSON.stringify(u));
+        }
+        GM_setValue(KEY, JSON.stringify(disk));
+        forgetTell();
+    }
+    function forgetTell() { try { GM_setValue(FORGOT_KEY, Date.now()); } catch (e) { /* storage unavailable */ } }
+    if (typeof GM_addValueChangeListener === 'function') {
+        try { GM_addValueChangeListener(FORGOT_KEY, function (n, o, v, remote) { if (remote) privTouched = true; }); } catch (e) { /* not every manager */ }
+    }
+
+    // Privacy mode's end: PRIV_WARN_MS before, a quiet note in the corner of a page in view; never a system alert (user).
+    let privWarnHost = null, privWarnTxt = null;
+    function privWarnHide() { if (privWarnHost) { privWarnHost.remove(); privWarnHost = null; } }
+    function privWarnShow(u) {
+        if (!privWarnHost) {
+            privWarnHost = document.createElement('div');
+            privWarnHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
+            const r = hzShadow(privWarnHost);
+            const st = document.createElement('style');
+            st.textContent = '.pw{font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:8px;' +
+                'padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}' +
+                'button{font:inherit;font-size:12px;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:4px 10px;cursor:pointer}' +
+                'button.p{background:#89b4fa;color:#1e1e2e;border-color:#89b4fa}';
+            r.appendChild(st);
+            const box = document.createElement('div');
+            box.className = 'pw';
+            privWarnTxt = document.createElement('span');
+            box.appendChild(privWarnTxt);
+            [['Keep it on 30 more minutes', 'p', function () { privSet(Date.now() + PRIV_LATER_MS); }], ['Turn it off now', '', function () { privSet(0); }]]
+                .forEach(function (b) {
+                    const x = document.createElement('button');
+                    x.type = 'button';
+                    x.textContent = b[0];
+                    x.className = b[1];
+                    x.addEventListener('click', function () { b[2](); privWarnHide(); if (panelHost) openPanel(); });
+                    box.appendChild(x);
+                });
+            r.appendChild(box);
+            (document.body || document.documentElement).appendChild(privWarnHost);
+        }
+        privWarnTxt.textContent = 'Privacy mode turns off in ' + Math.max(0, Math.ceil((u + PRIV_WARN_MS - Date.now()) / 1000)) + ' s';
+    }
+    function privTick() {
+        if (privIncognito()) return;
+        const u = privState(true).until || 0, now = Date.now();
+        if (!u) { privWarnHide(); return; }
+        if (now >= u + PRIV_WARN_MS) { privSet(0); privWarnHide(); if (panelHost) openPanel(); return; }
+        if (now >= u && document.visibilityState === 'visible') privWarnShow(u); else privWarnHide();
+    }
+
+    // A stored key in words, for the stored-data window.
+    function storeName(k) {
+        const names = { hoverZoomGallerySeen: 'Galleries you looked through', hoverZoomGalleryVisited: 'Gallery pages you opened',
+            hoverZoomGallerySaved: 'Gallery pictures you saved', hoverZoomGallerySavedFrom: 'Galleries you saved from',
+            hoverZoomHoverPattern: 'Where in galleries you look, per site', hoverZoomSizeTrust: 'Thumbnail size checks, per site',
+            hzHtmlWhole: 'Sites whose pages are read whole', hoverZoomNoRush: 'Sites that refused fast loading',
+            ruleHealth: 'Built-in rules that keep missing, per site', hoverZoomPos: 'Window places', hoverZoomDock: 'Widget places',
+            hoverZoomGalleryAnchor: 'Gallery picture places, per site', hoverZoomSaveCounts: 'Save name counters',
+            hoverZoomReqLog: 'Request log', hoverZoomPredict: 'Gallery prediction log', hoverZoomPressed: 'Gallery links being checked',
+            hoverZoomMissLog: 'Gallery links judged wrong', hoverZoomUndo: 'Earlier copies kept for Forget (26 hours)',
+            hoverZoomPrivacy: 'Privacy mode timer', hoverZoomForgot: 'When something was last forgotten', hzDlFind: 'Download queue' };
+        if (names[k]) return names[k];
+        if (k.indexOf('hzDl') === 0) return 'Download queue';
+        if (k.indexOf('hzHeldDisk:') === 0) return 'Download queue: pictures kept by ' + k.slice(11);
+        return k;
+    }
 
     const RETIRED = ['avatarAgedOn', 'maxWidthPct', 'maxHeightPct', 'dimOpacity', 'bottomReserve',
         'sameShapeOnly', 'keepSearching', 'followLinks', 'hoverThroughOverlays',
@@ -377,13 +592,14 @@
         }
         if (o.saveNameTemplate === '[site] - ([page_title]) - [date]_[time]-###') o.saveNameTemplate = '[site] - [page_title] - [orig_name]';
         // The default became 'always' (one gallery, one naming); a stored old default follows it, once.
+        if (!o.privacyV1) { o.logRequests = false; o.privacyV1 = true; }
         if (!o.saveRenameV2) { if (o.saveRename === 'meaningless') o.saveRename = 'always'; o.saveRenameV2 = true; }
         return o;
     }
 
     function readSettings() {
         try {
-            const raw = GM_getValue(KEY, null);
+            const raw = hzGet(KEY, null);
             const o = migrate(raw ? JSON.parse(raw) : {});
             RETIRED.forEach(function (k) { delete o[k]; });
             return o;
@@ -401,8 +617,17 @@
     // Anything that moves: the stored setting and the per-tab button ask the same question.
     function videoPreviewsOn() { return playVideos && cfg.videoMode !== 'none'; }
 
+    // What this page learned about sites is left out of the save while it records nothing (`recording`).
     function saveSettings() {
-        GM_setValue(KEY, JSON.stringify(cfg));
+        let out = cfg;
+        if (!recording('learn')) {
+            let disk = {};
+            try { disk = JSON.parse(GM_getValue(KEY, '') || '{}') || {}; } catch (e) { disk = {}; }
+            out = Object.assign({}, cfg);
+            CFG_LEARN.forEach(function (x) { out[x] = disk[x] !== undefined ? disk[x] : DEFAULTS[x]; });
+        }
+        undoNote(KEY);
+        GM_setValue(KEY, JSON.stringify(out));
     }
 
     // Sound is remembered per site as two values — the mute flag and the level it comes back to.
@@ -1877,7 +2102,7 @@
     const RULE_HEALTH_MAX = 300;
 
     function ruleHealth() {
-        try { return JSON.parse(GM_getValue(RULE_HEALTH_KEY, '') || '{}') || {}; }
+        try { return JSON.parse(hzGet(RULE_HEALTH_KEY, '') || '{}') || {}; }
         catch (e) { console.warn('[Hover Zoom] unreadable rule health, starting fresh', e); return {}; }
     }
 
@@ -1887,7 +2112,7 @@
             keys.sort(function (a, b) { return m[a].t - m[b].t; })
                 .slice(0, keys.length - RULE_HEALTH_MAX).forEach(function (k) { delete m[k]; });
         }
-        try { GM_setValue(RULE_HEALTH_KEY, JSON.stringify(m)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(RULE_HEALTH_KEY, JSON.stringify(m)); } catch (e) { /* storage unavailable */ }
     }
 
     // Leave out a rule that has never worked on this host and keeps 404ing there, bar the odd retry.
@@ -2373,10 +2598,10 @@
     function heldDiskSync(on) {
         heldDisk = on;
         let was = 0;
-        try { was = GM_getValue(HELD_FLAG + location.origin, 0); } catch (e) { return; }
-        if (on && !was) { try { GM_setValue(HELD_FLAG + location.origin, Date.now()); } catch (e) { /* storage unavailable */ } }
+        try { was = hzGet(HELD_FLAG + location.origin, 0); } catch (e) { return; }
+        if (on && !was) { try { hzSet(HELD_FLAG + location.origin, Date.now()); } catch (e) { /* storage unavailable */ } }
         if (!on && was) {
-            try { GM_deleteValue(HELD_FLAG + location.origin); } catch (e) { /* storage unavailable */ }
+            try { hzDel(HELD_FLAG + location.origin); } catch (e) { /* storage unavailable */ }
             heldDo('readwrite', function (s) { return s.clear(); }).then(function (r) { dbg('kept originals on disk: cleared', { ok: !!r }); });
         }
     }
@@ -5951,7 +6176,7 @@
 
     function posStore() {
         try {
-            const v = JSON.parse(GM_getValue(POS_KEY, 'null'));
+            const v = JSON.parse(hzGet(POS_KEY, 'null'));
             if (v && typeof v === 'object') {
                 if (!v.spot && (v.tour || v.hover)) v.spot = v.tour || v.hover;
                 delete v.tour; delete v.hover;
@@ -5985,7 +6210,7 @@
         k.sites = k.sites || {};
         k.sites[pageHost()] = spec;
         k.last = spec;
-        GM_setValue(POS_KEY, JSON.stringify(st));
+        hzSet(POS_KEY, JSON.stringify(st));
     }
 
     // Which memory a window opened now answers to, if any.
@@ -6522,13 +6747,13 @@
     // The next number for a name, remembered across visits so a later save never repeats one.
     function saveCount(key) {
         let all = {};
-        try { all = JSON.parse(GM_getValue('hoverZoomSaveCounts', '') || '{}') || {}; } catch (e) { /* fresh */ }
+        try { all = JSON.parse(hzGet('hoverZoomSaveCounts', '') || '{}') || {}; } catch (e) { /* fresh */ }
         const n = (all[key] || 0) + 1;
         delete all[key];
         all[key] = n;
         const keys = Object.keys(all);
         for (let i = 0; i < keys.length - 500; i++) delete all[keys[i]];
-        try { GM_setValue('hoverZoomSaveCounts', JSON.stringify(all)); } catch (e) { /* this name only */ }
+        try { hzSet('hoverZoomSaveCounts', JSON.stringify(all)); } catch (e) { /* this name only */ }
         return n;
     }
 
@@ -10763,7 +10988,7 @@
 
     function dockStore() {
         try {
-            const v = JSON.parse(GM_getValue(DOCK_KEY, 'null'));
+            const v = JSON.parse(hzGet(DOCK_KEY, 'null'));
             if (v && typeof v === 'object') return v;
         } catch (e) { console.warn('[Hover Zoom] widget position unreadable; using the default', e); }
         return { sites: {}, last: null };
@@ -10780,7 +11005,7 @@
         st.sites = st.sites || {};
         st.sites[pageHost()] = spec;
         st.last = spec;
-        GM_setValue(DOCK_KEY, JSON.stringify(st));
+        hzSet(DOCK_KEY, JSON.stringify(st));
     }
 
     // First run: on top of Forum Stumbler's bar when it is on the page, the window's corner when not.
@@ -13915,7 +14140,7 @@
     }
 
     function missRead(key, dflt) {
-        try { const v = JSON.parse(GM_getValue(key, '') || 'null'); return v && typeof v === 'object' ? v : dflt; } catch (e) { return dflt; }
+        try { const v = JSON.parse(hzGet(key, '') || 'null'); return v && typeof v === 'object' ? v : dflt; } catch (e) { return dflt; }
     }
 
     // A press on a linked thumbnail: what this page takes the link for, for the page it opens to check.
@@ -13935,7 +14160,7 @@
                 thought: galResultsAt(img, h) ? 'results' : doorReason(img) ? 'gallery' : 'none' };
             const now = Date.now(), all = missRead(MISS_PEND_KEY, []).filter(function (p) { return p && now - p.at < MISS_PEND_MS && p.h !== h; });
             all.push(rec);
-            GM_setValue(MISS_PEND_KEY, JSON.stringify(all.slice(-MISS_PEND_MAX)));
+            hzSet(MISS_PEND_KEY, JSON.stringify(all.slice(-MISS_PEND_MAX)));
         } catch (x) { /* nothing recorded */ }
     }
 
@@ -13946,7 +14171,7 @@
         const now = Date.now(), all = missRead(MISS_PEND_KEY, []);
         const rec = all.find(function (p) { return p && now - p.at < MISS_PEND_MS && same(p.h) && p.from !== here; });
         if (!rec) return;
-        GM_setValue(MISS_PEND_KEY, JSON.stringify(all.filter(function (p) { return p !== rec && now - p.at < MISS_PEND_MS; })));
+        hzSet(MISS_PEND_KEY, JSON.stringify(all.filter(function (p) { return p !== rec && now - p.at < MISS_PEND_MS; })));
         const go = function () { setTimeout(function () { missJudge(rec).catch(function (e) { dbg('arrival check failed', String(e)); }); }, MISS_SETTLE_MS); };
         if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
     }
@@ -13981,7 +14206,7 @@
             rows.push({ t: new Date().toISOString().slice(0, 16).replace('T', ' '), host: pageHost(), from: rec.from, to: location.href.split('#')[0],
                 thought: rec.thought, was: truth, fix: fix, chain: rec.chain, v: version() });
         } else hs.ok++;
-        GM_setValue(MISS_LOG_KEY, JSON.stringify({ hosts: hosts, rows: rows.slice(-MISS_LOG_MAX) }));
+        hzSet(MISS_LOG_KEY, JSON.stringify({ hosts: hosts, rows: rows.slice(-MISS_LOG_MAX) }));
     }
 
     // The miss log as text: a line per host, then a block per miss.
@@ -14096,14 +14321,14 @@
     const GAL_WHOLE_KEY = 'hzHtmlWhole', GAL_WHOLE_RUN = 3, GAL_WHOLE_CHECK = 0.1;
     const galFromHtml = new Set();      // hrefs whose list is their page's HTML (a frame's first report can be short)
     function galWholeAll() {
-        try { return JSON.parse(GM_getValue(GAL_WHOLE_KEY, '{}')) || {}; } catch (e) { return {}; }
+        try { return JSON.parse(hzGet(GAL_WHOLE_KEY, '{}')) || {}; } catch (e) { return {}; }
     }
     function galWholeHost(href) { try { return new URL(href).host; } catch (e) { return ''; } }
     function galHtmlWhole(href) { const s = galWholeAll()[galWholeHost(href)]; return !!(s && s.whole); }
     function galWholePut(h, s) {
         const all = galWholeAll();
         if (s) all[h] = s; else delete all[h];
-        try { GM_setValue(GAL_WHOLE_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(GAL_WHOLE_KEY, JSON.stringify(all)); } catch (e) { /* storage unavailable */ }
     }
     // A read to its end finished: the same count as the HTML counts toward trusting it, more drops the trust.
     function galWholeSeen(href, from, now) {
@@ -15714,7 +15939,7 @@
     const hpSeen = new Map();       // gallery href -> {h: positions previewed, k: their page keys}, this visit
     let hpMemo = null;
     function hpStore() {
-        if (!hpMemo) { try { hpMemo = JSON.parse(GM_getValue(HP_KEY, '') || '{}') || {}; } catch (e) { hpMemo = {}; } }
+        if (!hpMemo) { try { hpMemo = JSON.parse(hzGet(HP_KEY, '') || '{}') || {}; } catch (e) { hpMemo = {}; } }
         return hpMemo;
     }
     // Place keys of position i in an n-picture gallery: sJ J from the start; when whole, eJ J from the end and mid.
@@ -15835,7 +16060,7 @@
         st[host] = v;
         const hosts = Object.keys(st);
         if (hosts.length > HP_SITES) hosts.slice(0, hosts.length - HP_SITES).forEach(function (k) { delete st[k]; });     // oldest sites first
-        try { GM_setValue(HP_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(HP_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
         dbg('hover pattern: gallery recorded', { rec: rec, galleries: v.length, pattern: hpPick(v) });
     }
     // The open gallery's pattern pictures, built cells or stand-ins; none with G: pressed before a preview (M10).
@@ -16636,7 +16861,7 @@
 
     // ---- the sizes a site declares for its thumbnails: trusted per site until the loaded files keep disagreeing
     function sizeTrust() {
-        if (!sizeTrustMemo) { try { sizeTrustMemo = JSON.parse(GM_getValue(SIZE_TRUST_KEY, '') || '{}') || {}; } catch (e) { sizeTrustMemo = {}; } }
+        if (!sizeTrustMemo) { try { sizeTrustMemo = JSON.parse(hzGet(SIZE_TRUST_KEY, '') || '{}') || {}; } catch (e) { sizeTrustMemo = {}; } }
         return sizeTrustMemo;
     }
     function galSizeTrusted(host) {
@@ -16655,7 +16880,7 @@
         if (Math.abs(Math.log(asp * item.dh / item.dw)) <= GAL_DECL_TOL) s.ok++; else s.bad++;
         if (s.ok + s.bad > 100) { s.ok = Math.round(s.ok / 2); s.bad = Math.round(s.bad / 2); }
         if (galSizeTrusted(host) !== was) dbg('gallery sizes: the site\'s declared sizes ' + (was ? 'no longer trusted' : 'trusted again'), { host: host, ok: s.ok, bad: s.bad });
-        if (!sizeTrustT) sizeTrustT = setTimeout(function () { sizeTrustT = 0; try { GM_setValue(SIZE_TRUST_KEY, JSON.stringify(m)); } catch (e) { /* storage unavailable */ } }, 2000);
+        if (!sizeTrustT) sizeTrustT = setTimeout(function () { sizeTrustT = 0; try { hzSet(SIZE_TRUST_KEY, JSON.stringify(m)); } catch (e) { /* storage unavailable */ } }, 2000);
     }
 
     // A cell placed by the site's size got its file (or none): shown, its shape corrected if the size was wrong.
@@ -17783,6 +18008,7 @@
     const DLQ_LOCK = 'hzDlLock:';       // + origin: {tab, t}, the tab working that site's queue
     const DLQ_TABP = 'hzDlTab:';        // + tab: {o: origin, t}, a tab of a site with a queue, renewed each tick
     const DLQ_FIND = 'hzDlFind';        // {href, item, i, n, why, at}: the page a failed picture's Page opened, to find it on
+    const DLQ_HERE = 'hzDlHere';        // sessionStorage: this tab has carried a queue of this site
     const DLQ_FIND_MS = 60000;          // a find older than this is not for this page; also the longest it scrolls
     const DLQ_WORKERS = 3;              // downloads at once, at most
     const DLQ_GAP_MIN = 400;            // ms between download starts, random in this range
@@ -17801,7 +18027,7 @@
         try {
             GM_listValues().forEach(function (k) {
                 if (k.indexOf(DLQ_JOB) !== 0) return;
-                try { const j = JSON.parse(GM_getValue(k, 'null')); if (j && j.id && Array.isArray(j.items)) out.push(j); } catch (e) { /* unreadable: skipped */ }
+                try { const j = JSON.parse(hzGet(k, 'null')); if (j && j.id && Array.isArray(j.items)) out.push(j); } catch (e) { /* unreadable: skipped */ }
             });
         } catch (e) { return []; }
         return out.sort(function (a, b) { return a.made - b.made; });
@@ -17841,21 +18067,21 @@
         dlqTick();
     }
 
-    function dlqAlive(id) { try { return !!GM_getValue(DLQ_JOB + id, ''); } catch (e) { return false; } }
-    function dlqPut(job) { try { GM_setValue(DLQ_JOB + job.id, JSON.stringify(job)); } catch (e) { dbg('download queue: could not store', String(e)); } }
+    function dlqAlive(id) { try { return !!hzGet(DLQ_JOB + id, ''); } catch (e) { return false; } }
+    function dlqPut(job) { try { hzSet(DLQ_JOB + job.id, JSON.stringify(job)); } catch (e) { dbg('download queue: could not store', String(e)); } }
     function dlqStates(job) {
         let s = '';
-        try { s = String(GM_getValue(DLQ_ST + job.id, '') || ''); } catch (e) { s = ''; }
+        try { s = String(hzGet(DLQ_ST + job.id, '') || ''); } catch (e) { s = ''; }
         return s.length === job.items.length ? s : s.slice(0, job.items.length) + '0'.repeat(Math.max(0, job.items.length - s.length));
     }
     function dlqLeft(st) { let n = 0; for (let i = 0; i < st.length; i++) if (st[i] === '0' || st[i] === '1') n++; return n; }
     function dlqFailed(st) { const o = []; for (let i = 0; i < st.length; i++) if (st[i] === '3') o.push(i); return o; }
     function dlqRetrying(job, st) { const e = dlqErrs(job.id); return Object.keys(e).map(Number).filter(function (i) { return st[i] === '0' || st[i] === '1'; }); }
-    function dlqErrs(id) { try { return JSON.parse(GM_getValue(DLQ_ERR + id, '{}')) || {}; } catch (e) { return {}; } }
-    function dlqRetries(id) { try { const r = JSON.parse(GM_getValue(DLQ_RETRY + id, '[]')); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+    function dlqErrs(id) { try { return JSON.parse(hzGet(DLQ_ERR + id, '{}')) || {}; } catch (e) { return {}; } }
+    function dlqRetries(id) { try { const r = JSON.parse(hzGet(DLQ_RETRY + id, '[]')); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
 
     function dlqDrop(id) {
-        try { [DLQ_JOB, DLQ_ST, DLQ_ERR, DLQ_RETRY].forEach(function (p) { GM_deleteValue(p + id); }); } catch (e) { /* storage unavailable */ }
+        try { [DLQ_JOB, DLQ_ST, DLQ_ERR, DLQ_RETRY].forEach(function (p) { hzDel(p + id); }); } catch (e) { /* storage unavailable */ }
     }
 
     function dlqCancel(id) {
@@ -17874,7 +18100,7 @@
     // Try failed pictures again: asked from any tab, done by the one working the site's queue.
     function dlqRetry(job, idx) {
         const want = new Set(dlqRetries(job.id).concat(idx));
-        try { GM_setValue(DLQ_RETRY + job.id, JSON.stringify(Array.from(want))); } catch (e) { return; }
+        try { hzSet(DLQ_RETRY + job.id, JSON.stringify(Array.from(want))); } catch (e) { return; }
         dlqTick();
     }
 
@@ -17882,11 +18108,11 @@
     function dlqTakeRetries(job) {
         const idx = dlqRetries(job.id);
         if (!idx.length) return false;
-        try { GM_deleteValue(DLQ_RETRY + job.id); } catch (e) { return false; }
+        try { hzDel(DLQ_RETRY + job.id); } catch (e) { return false; }
         if (dlqRun.dl && dlqRun.dl.id === job.id) { dlqRun.dl.retry(idx); return true; }
         let st = dlqStates(job);
         idx.forEach(function (i) { if (st[i] === '3') st = st.slice(0, i) + '0' + st.slice(i + 1); });
-        try { GM_setValue(DLQ_ST + job.id, st); } catch (e) { /* storage unavailable */ }
+        try { hzSet(DLQ_ST + job.id, st); } catch (e) { /* storage unavailable */ }
         return true;
     }
 
@@ -17897,7 +18123,7 @@
         job.skipped = n - job.items.length;
         job.read = 'queued';
         if (!job.items.length) return 0;
-        try { GM_setValue(DLQ_ST + job.id, '0'.repeat(job.items.length)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(DLQ_ST + job.id, '0'.repeat(job.items.length)); } catch (e) { /* storage unavailable */ }
         dlqPut(job);
         dbg('download queue: gallery queued', { href: job.href, pictures: job.items.length, saved: job.skipped, note: job.note });
         return job.items.length;
@@ -17905,22 +18131,22 @@
 
     function dlqLockHeld(origin) {
         let l = null;
-        try { l = JSON.parse(GM_getValue(DLQ_LOCK + origin, 'null')); } catch (e) { l = null; }
+        try { l = JSON.parse(hzGet(DLQ_LOCK + origin, 'null')); } catch (e) { l = null; }
         return l && l.tab !== dlqTab && Date.now() - l.t < DLQ_LOCK_MS ? l : null;
     }
 
     // Still this tab's site queue? Renewed on the way, so a throttled tick cannot let it go stale mid-download.
     function dlqMine(origin) {
         if (dlqLockHeld(origin)) return false;
-        try { GM_setValue(DLQ_LOCK + origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return false; }
+        try { hzSet(DLQ_LOCK + origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return false; }
         return true;
     }
 
     function dlqRelease() {
         if (!dlqRun) return;
         let l = null;
-        try { l = JSON.parse(GM_getValue(DLQ_LOCK + dlqRun.origin, 'null')); } catch (e) { l = null; }
-        if (l && l.tab === dlqTab) { try { GM_deleteValue(DLQ_LOCK + dlqRun.origin); } catch (e) { /* storage unavailable */ } }
+        try { l = JSON.parse(hzGet(DLQ_LOCK + dlqRun.origin, 'null')); } catch (e) { l = null; }
+        if (l && l.tab === dlqTab) { try { hzDel(DLQ_LOCK + dlqRun.origin); } catch (e) { /* storage unavailable */ } }
     }
 
     // Another tab took the site's queue, or nothing is left: this tab stops its own part.
@@ -17936,9 +18162,31 @@
         if (!on && !dlqPresent) return;
         dlqPresent = on;
         try {
-            if (on) GM_setValue(DLQ_TABP + dlqTab, JSON.stringify({ o: location.origin, t: Date.now() }));
-            else GM_deleteValue(DLQ_TABP + dlqTab);
+            if (on) hzSet(DLQ_TABP + dlqTab, JSON.stringify({ o: location.origin, t: Date.now() }));
+            else hzDel(DLQ_TABP + dlqTab);
         } catch (e) { /* storage unavailable */ }
+        if (on) { try { sessionStorage.setItem(DLQ_HERE, '1'); } catch (e) { /* tab only */ } }
+    }
+
+    // A queue no open tab carries is dropped, and with it this site's kept bytes (user v0.506.0: a closed tab forgets its half-done downloads).
+    function dlqForgetGone() {
+        if (typeof GM_listValues !== 'function') return;
+        let here = false;
+        try { here = sessionStorage.getItem(DLQ_HERE) === '1'; } catch (e) { here = true; }
+        const live = {};
+        try {
+            GM_listValues().forEach(function (k) {
+                if (k.indexOf(DLQ_TABP) !== 0) return;
+                let p = null;
+                try { p = JSON.parse(hzGet(k, 'null')); } catch (e) { p = null; }
+                if (p && Date.now() - p.t < DLQ_LOCK_MS) live[p.o] = true;
+            });
+        } catch (e) { return; }
+        dlqJobs().forEach(function (j) {
+            if (live[j.origin] || (here && j.origin === location.origin) || Date.now() - j.made < DLQ_LOCK_MS) return;
+            dlqDrop(j.id);
+            dbg('download queue: no tab carries it any more, dropped', { href: j.href });
+        });
     }
 
     // Another tab of this site still open? Unknown counts as yes, so nothing warns on a guess.
@@ -17949,9 +18197,9 @@
             GM_listValues().forEach(function (k) {
                 if (k.indexOf(DLQ_TABP) !== 0 || k === DLQ_TABP + dlqTab) return;
                 let p = null;
-                try { p = JSON.parse(GM_getValue(k, 'null')); } catch (e) { p = null; }
+                try { p = JSON.parse(hzGet(k, 'null')); } catch (e) { p = null; }
                 if (p && p.o === location.origin && Date.now() - p.t < DLQ_LOCK_MS) n++;
-                else if (!p || Date.now() - p.t > 3600000) GM_deleteValue(k);
+                else if (!p || Date.now() - p.t > 3600000) hzDel(k);
             });
         } catch (e) { return true; }
         return n > 0;
@@ -18000,7 +18248,7 @@
         galDlShow(jobs);
         if (!here.length) { dlqHalt(); return; }
         if (dlqLockHeld(location.origin)) { if (dlqRun && dlqRun.owned) dbg('download queue: another tab took this site\'s queue'); dlqHalt(); return; }
-        try { GM_setValue(DLQ_LOCK + location.origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return; }
+        try { hzSet(DLQ_LOCK + location.origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return; }
         if (!dlqRun) { dlqRun = { origin: location.origin, owned: false, dl: null, nextAt: 0 }; return; }     // work from the next tick, once a tab claiming at the same moment has had its say
         dlqRun.owned = true;
         let took = false;
@@ -18020,7 +18268,7 @@
         const live = new Set(jobs.map(function (j) { return j.id; }));
         try {
             GM_listValues().forEach(function (k) {
-                [DLQ_ST, DLQ_ERR, DLQ_RETRY].forEach(function (p) { if (k.indexOf(p) === 0 && !live.has(k.slice(p.length))) GM_deleteValue(k); });
+                [DLQ_ST, DLQ_ERR, DLQ_RETRY].forEach(function (p) { if (k.indexOf(p) === 0 && !live.has(k.slice(p.length))) hzDel(k); });
             });
         } catch (e) { /* storage unavailable */ }
     }
@@ -18034,8 +18282,8 @@
         const save = function (withErrs) {
             if (tok.cancelled || !dlqAlive(job.id)) return;
             try {
-                GM_setValue(DLQ_ST + job.id, st);
-                if (withErrs) GM_setValue(DLQ_ERR + job.id, JSON.stringify(errs));
+                hzSet(DLQ_ST + job.id, st);
+                if (withErrs) hzSet(DLQ_ERR + job.id, JSON.stringify(errs));
             } catch (e) { /* storage unavailable */ }
             dlStripPaint();
             galDlShow();
@@ -18120,17 +18368,17 @@
 
     // A failed picture's Page: open its gallery's page, which scrolls to it there.
     function dlqFindOpen(job, i, err) {
-        try { GM_setValue(DLQ_FIND, JSON.stringify({ href: job.href, item: job.items[i], i: i, n: job.items.length, why: err.why || '', at: Date.now() })); } catch (e) { return; }
+        try { hzSet(DLQ_FIND, JSON.stringify({ href: job.href, item: job.items[i], i: i, n: job.items.length, why: err.why || '', at: Date.now() })); } catch (e) { return; }
         openOriginal(job.href);
     }
 
     // This page was opened by a failed picture's Page: scroll until that picture shows, then mark it.
     function dlqFindHere() {
         let f = null;
-        try { f = JSON.parse(GM_getValue(DLQ_FIND, 'null')); } catch (e) { f = null; }
+        try { f = JSON.parse(hzGet(DLQ_FIND, 'null')); } catch (e) { f = null; }
         const same = function (a, b) { try { const x = new URL(a, location.href), y = new URL(b, location.href); return x.origin + x.pathname === y.origin + y.pathname; } catch (e) { return false; } };
         if (!f || !f.item || Date.now() - f.at > DLQ_FIND_MS || !same(f.href, location.href)) return;
-        try { GM_deleteValue(DLQ_FIND); } catch (e) { /* storage unavailable */ }
+        try { hzDel(DLQ_FIND); } catch (e) { /* storage unavailable */ }
         const keys = new Set(galItemKeys(f.item));
         const path = function (u) { try { const x = new URL(u, location.href); return x.host + x.pathname; } catch (e) { return ''; } };
         const hit = function () {
@@ -18551,7 +18799,7 @@
 
     function galAnchorStore() {
         let st = null;
-        try { st = JSON.parse(GM_getValue(GAL_ANCHOR_KEY, '') || 'null'); } catch (e) { /* unreadable: start again */ }
+        try { st = JSON.parse(hzGet(GAL_ANCHOR_KEY, '') || 'null'); } catch (e) { /* unreadable: start again */ }
         if (!st || typeof st !== 'object') st = {};
         if (!st.sites || typeof st.sites !== 'object') st.sites = {};
         return st;
@@ -18562,7 +18810,7 @@
         const st = galAnchorStore(), host = pageHost();
         if (st.sites[host]) return st.sites[host];
         st.sites[host] = st.last || galAnchorDefault();
-        try { GM_setValue(GAL_ANCHOR_KEY, JSON.stringify(st)); } catch (e) { /* this page only */ }
+        try { hzSet(GAL_ANCHOR_KEY, JSON.stringify(st)); } catch (e) { /* this page only */ }
         return st.sites[host];
     }
 
@@ -18571,7 +18819,7 @@
         const st = galAnchorStore();
         st.sites[pageHost()] = rec;
         st.last = rec;
-        try { GM_setValue(GAL_ANCHOR_KEY, JSON.stringify(st)); } catch (e) { /* this page only */ }
+        try { hzSet(GAL_ANCHOR_KEY, JSON.stringify(st)); } catch (e) { /* this page only */ }
         dbg('gallery picture place saved', { host: pageHost(), rec: JSON.stringify(rec) });
     }
 
@@ -19366,7 +19614,7 @@
     function galList(key) {
         if (galSeen[key]) return galSeen[key];
         let a = [];
-        try { a = JSON.parse(GM_getValue(key, '') || '[]'); } catch (e) { /* unreadable: start empty */ }
+        try { a = JSON.parse(hzGet(key, '') || '[]'); } catch (e) { /* unreadable: start empty */ }
         galSeen[key] = new Set(Array.isArray(a) ? a : []);
         return galSeen[key];
     }
@@ -19377,14 +19625,14 @@
         s.delete(href);
         s.add(href);
         while (s.size > GAL_SEEN_MAX) s.delete(s.values().next().value);
-        try { GM_setValue(key, JSON.stringify(Array.from(s))); } catch (e) { /* storage unavailable */ }
+        try { hzSet(key, JSON.stringify(Array.from(s))); } catch (e) { /* storage unavailable */ }
     }
 
     function galListDel(key, href) {
         galSeen[key] = null;
         const s = galList(key);
-        if (!s.delete(href)) return;
-        try { GM_setValue(key, JSON.stringify(Array.from(s))); } catch (e) { /* storage unavailable */ }
+        if (s.delete(href)) { try { hzSet(key, JSON.stringify(Array.from(s))); } catch (e) { /* storage unavailable */ } }
+        diskEdit(key, function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return x !== href; }); });
     }
 
     // A click on a tick or a saved disc: the link is no longer seen, visited or saved-from, and its marks go.
@@ -20280,12 +20528,12 @@
     function predOn() { return !!cfg.predictLog && isTopFrame; }
     function predStore() {
         let st = null;
-        try { st = JSON.parse(GM_getValue(PRED_KEY, '') || 'null'); } catch (e) { st = null; }
+        try { st = JSON.parse(hzGet(PRED_KEY, '') || 'null'); } catch (e) { st = null; }
         if (!st || !Array.isArray(st.ev) || !st.salt) st = { salt: Math.random().toString(36).slice(2, 12), ev: [] };
         return st;
     }
     function predSalt() {
-        if (!predSaltMemo) { const st = predStore(); predSaltMemo = st.salt; if (!st.ev.length) { try { GM_setValue(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ } } }
+        if (!predSaltMemo) { const st = predStore(); predSaltMemo = st.salt; if (!st.ev.length) { try { hzSet(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ } } }
         return predSaltMemo;
     }
     // A site's name in the log: a salted hash, never the hostname.
@@ -20430,7 +20678,7 @@
         st.ev = st.ev.concat(predBuf);
         predBuf = [];
         if (st.ev.length > PRED_MAX) { const cut = st.ev.length - PRED_MAX; st.ev = st.ev.slice(cut); st.cut = Math.max(0, (st.cut || 0) - cut); }
-        try { GM_setValue(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
     }
     function predHead(n, of) {
         return '# Hover Zoom ' + version() + ' prediction log, ' + n + (of != null && of !== n ? ' of ' + of : '') + ' events. Fields: HoverZoom docs/PREDICT.md. Sites are salted hashes; g = gallery number on its page; ' +
@@ -20450,9 +20698,9 @@
         if (keep[0].e !== 'page') { for (let i = k - 1; i >= 0; i--) if (st.ev[i].e === 'page') { if (st.ev[i].pg === keep[0].pg) keep.unshift(st.ev[i]); break; } }
         st.ev = keep;
         st.cut = Math.max(0, (st.cut || 0) - k);
-        try { GM_setValue(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+        try { hzSet(PRED_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
     }
-    function predClear() { predBuf = []; predPage = null; predSaltMemo = null; predWait = null; try { GM_setValue(PRED_KEY, ''); } catch (e) { /* storage unavailable */ } }
+    function predClear() { predBuf = []; predPage = null; predSaltMemo = null; predWait = null; try { hzSet(PRED_KEY, ''); } catch (e) { /* storage unavailable */ } }
 
     // ---- collected data: every log the script keeps, for the settings rows, Export all and Clear all. See docs/SETTINGS.md "Collected data".
     function dataLogs() {
@@ -20480,8 +20728,8 @@
                   const ok = Object.keys(log.hosts || {}).reduce(function (a, h) { return a + (log.hosts[h].ok || 0); }, 0);
                   return n || ok ? n + ' wrong' + (ok ? ' · ' + ok + ' right' : '') : '';
               },
-              text: missLogText, clear: function () { GM_setValue(MISS_LOG_KEY, ''); }, anon: 'uh',
-              keep: function () { const log = missRead(MISS_LOG_KEY, {}); if (Array.isArray(log.rows) && log.rows.length > DATA_KEEP.misses) { log.rows = log.rows.slice(-DATA_KEEP.misses); GM_setValue(MISS_LOG_KEY, JSON.stringify(log)); } } },
+              text: missLogText, clear: function () { hzSet(MISS_LOG_KEY, ''); }, anon: 'uh',
+              keep: function () { const log = missRead(MISS_LOG_KEY, {}); if (Array.isArray(log.rows) && log.rows.length > DATA_KEEP.misses) { log.rows = log.rows.slice(-DATA_KEEP.misses); hzSet(MISS_LOG_KEY, JSON.stringify(log)); } } },
             { id: 'rules', name: 'Built-in rules that keep missing', key: 'ruleHealth',
               tip: 'Site rules whose full-size guess keeps coming back “not found”. Off: nothing is counted or skipped.',
               count: function () { const n = brokenRules().length; return n ? n + ' missing' : ''; },
@@ -20813,7 +21061,7 @@
         try { GAL_OLD_KEYS.forEach(function (k) { sessionStorage.removeItem(k); }); } catch (e) { /* storage refused */ }
         document.addEventListener('scroll', galScroll, { capture: true, passive: true });
         window.addEventListener('pagehide', function () { try { predSum('leave'); predFlush(); } catch (e) { /* the log is never in the way */ } try { if (galCur && !galLook) hpCommit(galCur); } catch (e) { /* none */ } if (galKeptT) galKeptWrite(); if (galPreLog) { galPreLog.end('cut'); galPreLog = null; } dlqHalt(); dlqPresence(false); });     // a save in flight never calls back after a bfcache freeze: its picture is redone
-        setTimeout(function () { dlqTick(); setInterval(dlqTick, DLQ_TICK_MS); dlqFindHere(); }, 800);
+        setTimeout(function () { dlqForgetGone(); dlqTick(); setInterval(dlqTick, DLQ_TICK_MS); dlqFindHere(); }, 800);
         document.addEventListener('click', dlqNavNote, true);
         document.addEventListener('submit', function (e) {
             try { if (new URL(e.target.action || location.href, location.href).origin === location.origin) dlqNavAt = Date.now(); } catch (x) { /* not a URL */ }
@@ -20913,7 +21161,7 @@
     const NORUSH_KEY = 'hoverZoomNoRush';
     let noRushSet = null;
     const LOG_KEY = 'hoverZoomReqLog';
-    usLog.init({ load: function () { return GM_getValue(LOG_KEY, ''); }, save: function (s) { GM_setValue(LOG_KEY, s); } });
+    usLog.init({ load: function () { return hzGet(LOG_KEY, ''); }, save: function (s) { hzSet(LOG_KEY, s); } });
     const loggedBusy = new Set();    // hosts already logged as refusing on this page
 
     // A row in the shared request log, honouring the setting as it is now (another tab may have changed it).
@@ -20939,7 +21187,7 @@
         if (noRushSet) return noRushSet;
         noRushSet = new Set();
         try {
-            const raw = GM_getValue(NORUSH_KEY, '');
+            const raw = hzGet(NORUSH_KEY, '');
             if (raw) JSON.parse(raw).forEach(function (h) { noRushSet.add(h); });
         } catch (e) { /* nothing stored, or unreadable */ }
         return noRushSet;
@@ -20952,7 +21200,7 @@
         const h = hostOf(url);
         if (!h || noRush(h)) return;
         noRushHosts().add(h);
-        try { GM_setValue(NORUSH_KEY, JSON.stringify(Array.from(noRushHosts()))); }
+        try { hzSet(NORUSH_KEY, JSON.stringify(Array.from(noRushHosts()))); }
         catch (e) { /* the list is an optimisation; losing it costs politeness, not correctness */ }
         hzLog('norush', { host: h, out: 'set' });
         plSerial = true;
@@ -21077,6 +21325,13 @@
             '.types{display:flex;gap:10px;flex-wrap:wrap;flex:none}',
             '.types label{display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}',
             '.types label.off{opacity:.4;cursor:default}',
+            '.pnote{font-size:12.5px;line-height:1.5;color:' + C.text + ';margin:4px 0 6px;cursor:text}',
+            '.wc.ask{width:440px}',
+            '.askfoot{justify-content:flex-end;margin-top:12px}',
+            '.sdlist{max-height:55vh;overflow:auto;margin:10px 0}',
+            '.sdrow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid ' + C.surface + '}',
+            '.sdrow .nm{flex:1}',
+            '.sdrow .sz{font-size:11px;color:' + C.sub + '}',
             'input[type=checkbox]{accent-color:' + C.blue + ';width:15px;height:15px;cursor:pointer;flex:none}',
             'input[type=number],input[type=text],select,textarea{background:' + C.surface + ';color:' + C.text + ';',
             'border:1px solid ' + C.surface2 + ';border-radius:5px;padding:4px 7px;font-size:12px}',
@@ -21281,6 +21536,7 @@
         function dataRows() {
             const refreshers = [];
             dataLogs().forEach(function (l) {
+                if (l.id === 'predict') return;
                 const r = document.createElement('div');
                 r.className = 'row datarow';
                 const lab = document.createElement('label');
@@ -21327,7 +21583,8 @@
                 const on = document.createElement('input');
                 on.type = 'checkbox';
                 on.checked = cfg[l.key] !== false;
-                setTip(on, 'Keep collecting it');
+                on.disabled = privacyOn();
+                setTip(on, on.disabled ? 'Paused while privacy mode is on' : 'Keep collecting it');
                 on.addEventListener('change', function () { cfg[l.key] = on.checked; persist(); if (l.onToggle) l.onToggle(on.checked); });
                 function refresh() {
                     const c = l.count();
@@ -21505,7 +21762,8 @@
                     hpMemo = null;
                     const st = hpStore();
                     delete st[host];
-                    try { GM_setValue(HP_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+                    try { hzSet(HP_KEY, JSON.stringify(st)); } catch (e) { /* storage unavailable */ }
+                    diskEdit(HP_KEY, function (o) { delete o[host]; return o; });
                     b.remove();
                     text.textContent = 'Forgotten on ' + host + '.';
                 });
@@ -21540,6 +21798,7 @@
                     delete all[host];
                     cfg.doorAreas = all;
                     saveSettings();
+                    diskEdit(KEY, function (o) { if (o.doorAreas) delete o.doorAreas[host]; return o; });
                     b.remove();
                     text.textContent = 'Forgotten. Thumbnails on ' + host + ' preview again.';
                     twRecount();
@@ -21930,7 +22189,7 @@
             mount.appendChild(wrap);
             render();
 
-            return { items: items, flush: commitText };
+            return { items: items, flush: commitText, redraw: render };
         }
 
         // The widget colour editor: two sample widgets over a sample preview, a picker for each colour, light and dark pages apart.
@@ -22227,9 +22486,6 @@
             'Off saves data: an original loads only when you preview it.');
         check('galleryMiddle', 'Middle-click opens a gallery',
             GAL_IS + 'On: middle-clicking such a link opens its gallery. Off: middle-click opens the link in a new tab as usual, and ▦ opens the gallery.');
-        check('galleryTicks', 'Mark seen and saved results',
-            GAL_IS + 'A green tick on a gallery you looked through, two on one whose page you opened, and a blue disc where you saved a picture.')
-            .el.addEventListener('change', function () { galMarkSoon(); galCellMarksSoon(); });
         num('galleryRows', 'Rows per page',
             GAL_IS + 'This is how many rows of thumbnails fill the screen on each of its pages. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
@@ -22379,7 +22635,27 @@
             if (cfg.siteMode === o[0]) op.selected = true;
             runSel.appendChild(op);
         });
-        runSel.addEventListener('change', function () { cfg.siteMode = runSel.value; persist(); });
+        runSel.addEventListener('change', function () {
+            const to = runSel.value, from = cfg.siteMode, n = cfg.siteList.length;
+            const done = function () {
+                cfg.siteMode = to;
+                persist();
+                if (to === 'whitelist') askBox('Only on these sites',
+                    'Hover Zoom now works only on the sites in this list. If you switched for privacy: it has already kept records ' +
+                    'from the sites you visited before. Delete them under Privacy, Stored data.', [
+                        ['Go to Privacy', 'primary', function () { showTab('privacy'); }], ['OK', '', null]]);
+            };
+            if (!n) { done(); return; }
+            runSel.value = from;
+            const empty = function () { cfg.siteList = []; sites.items.length = 0; sites.redraw(); runSel.value = to; done(); };
+            askBox('The site list would mean the opposite',
+                'The ' + n + (n === 1 ? ' site in the list is' : ' sites in the list are') + ' where Hover Zoom ' + (from === 'whitelist' ? 'works' : 'stays off') +
+                '. After this change they would be where it ' + (to === 'whitelist' ? 'works' : 'stays off') +
+                ', so the list is emptied. Save a copy first?', [
+                    ['Save a copy, then empty it', 'primary', function () { saveTextFile('Hover Zoom site list ' + dataStamp() + '.txt', cfg.siteList.join('\n')); empty(); }],
+                    ['Empty it', 'danger', empty],
+                    ['Cancel', '', null]]);
+        });
         section('Run', 'Where Hover Zoom works at all. Everywhere except these sites: it stays off on the sites listed below. ' +
             'Only on these sites: it works only on the sites listed. The userscript manager’s menu also turns the current site on or off.', runSel);
         const sites = list('siteList', {
@@ -22419,6 +22695,253 @@
         section('Learned on ' + (pageHost() || 'this site'));
         doorRow();
         hpRow();
+
+        // A small modal question over the panel: buttons [label, class, fn], each closes it first.
+        function askBox(title, text, buttons) {
+            const old = sr.querySelector('.wcwrap');
+            if (old) old.remove();
+            const wrap = document.createElement('div');
+            wrap.className = 'wcwrap';
+            const dlg = document.createElement('div');
+            dlg.className = 'wc ask';
+            const h = document.createElement('div');
+            h.className = 'wchead';
+            const b = document.createElement('b');
+            b.textContent = title;
+            h.appendChild(b);
+            dlg.appendChild(h);
+            const p = document.createElement('p');
+            p.className = 'pnote';
+            p.textContent = text;
+            dlg.appendChild(p);
+            const foot = document.createElement('div');
+            foot.className = 'wcfoot askfoot';
+            buttons.forEach(function (bt) {
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.textContent = bt[0];
+                if (bt[1]) x.className = bt[1];
+                x.addEventListener('click', function () { wrap.remove(); if (bt[2]) bt[2](); });
+                foot.appendChild(x);
+            });
+            dlg.appendChild(foot);
+            wrap.appendChild(dlg);
+            sr.appendChild(wrap);
+        }
+
+        // Every stored value, its size, a look and a delete; this page reloads on closing if anything went, so memory cannot write it back.
+        function storedWindow() {
+            const old = sr.querySelector('.wcwrap');
+            if (old) old.remove();
+            let changed = false;
+            const wrap = document.createElement('div');
+            wrap.className = 'wcwrap';
+            const dlg = document.createElement('div');
+            dlg.className = 'wc';
+            wrap.appendChild(dlg);
+            const head = document.createElement('div');
+            head.className = 'wchead';
+            const ttl = document.createElement('b');
+            ttl.textContent = 'Everything Hover Zoom keeps';
+            head.appendChild(ttl);
+            dlg.appendChild(head);
+            const note = document.createElement('p');
+            note.className = 'hint';
+            note.textContent = 'Kept on this computer only. Your settings and lists are not shown here. If you delete anything, this page reloads when you close this window, so nothing it holds in memory writes it back.';
+            dlg.appendChild(note);
+            const listEl = document.createElement('div');
+            listEl.className = 'sdlist';
+            dlg.appendChild(listEl);
+            const size = function (n) { return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
+            const pretty = function (v) { try { return JSON.stringify(JSON.parse(v), null, 1); } catch (e) { return String(v); } };
+            function draw() {
+                while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+                let disk = {};
+                try { disk = JSON.parse(GM_getValue(KEY, '') || '{}') || {}; } catch (e) { disk = {}; }
+                const learned = {};
+                CFG_LEARN.forEach(function (x) { if (disk[x] && JSON.stringify(disk[x]) !== JSON.stringify(DEFAULTS[x])) learned[x] = disk[x]; });
+                const items = [];
+                if (Object.keys(learned).length) {
+                    items.push({ name: 'What it learned about sites', v: JSON.stringify(learned),
+                        del: function () {
+                            let d = {};
+                            try { d = JSON.parse(GM_getValue(KEY, '') || '{}') || {}; } catch (e) { d = {}; }
+                            CFG_LEARN.forEach(function (x) { delete d[x]; });
+                            GM_setValue(KEY, JSON.stringify(d));
+                        } });
+                }
+                let keys = [];
+                try { keys = GM_listValues().slice().sort(); } catch (e) { keys = []; }
+                keys.forEach(function (k) {
+                    if (k === KEY) return;
+                    const v = GM_getValue(k, '');
+                    if (v === '' || v == null) return;
+                    items.push({ name: storeName(k), v: String(v), del: k === PRIV_KEY ? null : function () { GM_deleteValue(k); } });
+                });
+                if (!items.length) {
+                    const e = document.createElement('div');
+                    e.className = 'empty';
+                    e.textContent = 'Nothing is kept.';
+                    listEl.appendChild(e);
+                    return;
+                }
+                items.forEach(function (it) {
+                    const r = document.createElement('div');
+                    r.className = 'sdrow';
+                    const nm = document.createElement('span');
+                    nm.className = 'nm';
+                    nm.textContent = it.name;
+                    const sz = document.createElement('span');
+                    sz.className = 'sz';
+                    sz.textContent = size(it.v.length);
+                    const ta = document.createElement('textarea');
+                    ta.readOnly = true;
+                    ta.hidden = true;
+                    ta.spellcheck = false;
+                    ta.style.cssText = 'width:100%;box-sizing:border-box;height:140px;font-size:10px;white-space:pre';
+                    const vw = document.createElement('button');
+                    vw.type = 'button';
+                    vw.textContent = 'View';
+                    vw.addEventListener('click', function () {
+                        ta.hidden = !ta.hidden;
+                        ta.value = ta.hidden ? '' : pretty(it.v);
+                        vw.textContent = ta.hidden ? 'View' : 'Hide';
+                    });
+                    r.appendChild(nm);
+                    r.appendChild(sz);
+                    r.appendChild(vw);
+                    if (it.del) {
+                        const dl = document.createElement('button');
+                        dl.type = 'button';
+                        dl.className = 'danger';
+                        dl.textContent = 'Delete';
+                        dl.addEventListener('click', function () {
+                            if (!confirm('Delete “' + it.name + '”? This cannot be undone.')) return;
+                            it.del();
+                            forgetTell();
+                            changed = true;
+                            draw();
+                        });
+                        r.appendChild(dl);
+                    }
+                    listEl.appendChild(r);
+                    listEl.appendChild(ta);
+                });
+            }
+            const foot = document.createElement('div');
+            foot.className = 'wcfoot';
+            const all = document.createElement('button');
+            all.className = 'danger';
+            all.textContent = 'Delete all';
+            setTip(all, 'Everything above. Your settings and lists are kept.');
+            all.addEventListener('click', function () {
+                if (!confirm('Delete everything Hover Zoom has kept? Your settings and lists are kept. This cannot be undone.')) return;
+                forgetSince(0);
+                changed = true;
+                draw();
+            });
+            const sp = document.createElement('span');
+            sp.className = 'auto';
+            const done = document.createElement('button');
+            done.className = 'primary';
+            done.textContent = 'Close';
+            const shut = function () { wrap.remove(); if (changed) location.reload(); };
+            done.addEventListener('click', shut);
+            foot.appendChild(all);
+            foot.appendChild(sp);
+            foot.appendChild(done);
+            dlg.appendChild(foot);
+            wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) shut(); });
+            sr.appendChild(wrap);
+            draw();
+        }
+
+        tab('privacy', 'Privacy');
+        const pIntro = document.createElement('p');
+        pIntro.className = 'pnote';
+        pIntro.textContent = 'Hover Zoom keeps a few records on this computer so it works better on the sites you use. They are never sent ' +
+            'anywhere, but anyone who uses this browser can read them, the same way they could read your browsing history.';
+        mount.appendChild(pIntro);
+        section('Privacy mode', 'While it is on, Hover Zoom keeps nothing new: no marks, nothing learned about sites, no logs, no window or ' +
+            'widget places. What it already knows still works. In a private browser window it is always on.');
+        const pmFor = document.createElement('select');
+        [[30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [360, '6 hours'], [720, '12 hours']].forEach(function (o) {
+            const op = document.createElement('option');
+            op.value = String(o[0]);
+            op.textContent = 'for ' + o[1];
+            if (+cfg.privacyFor === o[0]) op.selected = true;
+            pmFor.appendChild(op);
+        });
+        setTip(pmFor, 'How long it stays on');
+        const pmOn = document.createElement('input');
+        pmOn.type = 'checkbox';
+        const pmBox = document.createElement('span');
+        pmBox.className = 'inl';
+        pmBox.appendChild(pmFor);
+        pmBox.appendChild(pmOn);
+        row('Privacy mode', 'It turns itself off after the time you pick, so it is never left on by mistake. 30 seconds before, a small ' +
+            'note in the corner of a page in view offers to keep it on longer: no sound, no system alert, nothing in the taskbar. ' +
+            'Pages that were open while it was on keep nothing until you reload them.', pmBox);
+        const pmStatus = document.createElement('div');
+        pmStatus.className = 'tplex';
+        mount.appendChild(pmStatus);
+        function pmSync() {
+            const inc = privIncognito(), u = privState(true).until || 0, on = inc || Date.now() < u + PRIV_WARN_MS;
+            pmOn.checked = on;
+            pmOn.disabled = inc;
+            pmFor.disabled = inc;
+            const at = new Date(u);
+            pmStatus.textContent = inc ? 'On: this is a private window.'
+                : on ? 'On until ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + '.' : 'Off.';
+        }
+        pmOn.addEventListener('change', function () {
+            privSet(pmOn.checked ? Date.now() + (+cfg.privacyFor || 60) * 60000 : 0);
+            openPanel();
+        });
+        pmFor.addEventListener('change', function () {
+            cfg.privacyFor = +pmFor.value;
+            persist();
+            if (pmOn.checked && !privIncognito()) privSet(Date.now() + cfg.privacyFor * 60000);
+            pmSync();
+        });
+        pmSync();
+        const PRIV_NOTE = ' Kept only on this computer and never sent anywhere, but anyone who uses this browser can read it, like browsing history.';
+        section('Kept while privacy mode is off');
+        check('galleryTicks', 'Mark seen and saved results',
+            GAL_IS + 'A green tick on a gallery you looked through, two on one whose page you opened, and a blue disc where you saved a picture. ' +
+            'Off: nothing is marked, and the links are not kept.' + PRIV_NOTE)
+            .el.addEventListener('change', function () { galMarkSoon(); galCellMarksSoon(); });
+        check('learnSites', 'Remember what it learns about each site',
+            'Which thumbnails lead to galleries, how long a site’s own video player takes to appear, where in a gallery you tend to look, ' +
+            'and where you put the window and the widget, per site. Off: it still learns within a page, and forgets when the page closes; ' +
+            'what it already knows still works.' + PRIV_NOTE);
+        check('predictLog', 'Gallery prediction log',
+            'In galleries: what you open, page through and skip, beside what was loaded ahead, to tune loading ahead. ' +
+            'No addresses or names.' + PRIV_NOTE);
+        section('Stored data');
+        const sdBtn = document.createElement('button');
+        sdBtn.type = 'button';
+        sdBtn.textContent = 'Open…';
+        sdBtn.addEventListener('click', storedWindow);
+        row('Everything Hover Zoom keeps', 'Each record with its size: look at it, delete it, or delete them all.', sdBtn);
+        const fg = document.createElement('span');
+        fg.className = 'inl';
+        [['Last hour', 3600000], ['Last day', 86400000], ['Everything', 0]].forEach(function (o) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = o[0];
+            if (!o[1]) b.className = 'danger';
+            b.addEventListener('click', function () {
+                if (!confirm(o[1] ? 'Forget what Hover Zoom kept in the ' + o[0].toLowerCase() + '? This page reloads.'
+                    : 'Forget everything Hover Zoom has kept? Your settings and lists are kept. This page reloads.')) return;
+                forgetSince(o[1] ? Date.now() - o[1] : 0);
+                storeHeld.clear();
+                location.reload();
+            });
+            fg.appendChild(b);
+        });
+        row('Forget', 'Puts marks, what was learned, logs and places back as they were before then, like a browser’s “Clear recent history”. ' +
+            'It may forget up to an hour more than you pick. Your settings and lists are kept. Other open tabs keep nothing more until reloaded.', fg);
 
         tab('advanced', 'Advanced');
         check('debug', 'Debug mode',
@@ -22528,6 +23051,7 @@
 
     if (isTopFrame) setTimeout(areaAgeAll, 0);
     if (isTopFrame) setTimeout(missArrive, 0);
+    if (isTopFrame) setInterval(privTick, 1000);
 
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Hover Zoom settings', showPanel);

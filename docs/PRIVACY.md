@@ -1,0 +1,68 @@
+# Privacy: what is kept, the storage gate, privacy mode, Forget
+
+User's goal (v0.506.0): a shared computer must be able to use Hover Zoom without it keeping a
+record, the way a private window does. Not a defence against forensics or the state: that user
+should not run it (user's words). Download and browsing history are the browser's job.
+
+## The gate — every stored write goes through it
+
+- **`hzSet` / `hzGet` / `hzDel`, never `GM_setValue` / `GM_getValue` / `GM_deleteValue` directly**
+  (outside the synced us-* blocks, which store nothing themselves). A direct call bypasses privacy
+  mode. The gate code sits right after `const KEY`, above `let cfg` (TDZ rule): `recording()` reads
+  `cfg` in a `try`, so boot reads work before `cfg` exists.
+- `recording(kind)` is false while privacy mode is on, in a private window (`GM_info.isIncognito`,
+  Tampermonkey; other managers unverified), on a site Hover Zoom is off on (`siteEnabled()` — this
+  closes the gap where a site with learned door rules recorded visits after being turned off), and in
+  any page that saw privacy mode on (`privTouched`: its memory holds unkept data, so it keeps nothing
+  until reloaded; also set when another tab Forgets, via `FORGOT_KEY`). Kinds: `marks` (`STORE_LISTS`,
+  off with `galleryTicks`), `learn` (`STORE_LEARN` + `CFG_LEARN`, off with `learnSites`).
+- Not kept = held in `storeHeld` for this page only; `hzGet` reads it first, so the page works as
+  usual and forgets on close. Exceptions that always reach the disk: `STORE_FREE` (settings, the
+  privacy timer, Forget's copies), the download queue (`hzDl*`, `hzHeldDisk:`), a clear (`''`, `[]`,
+  `{}`), every `hzDel`, and the user's own single deletions (`diskEdit`: hpRow and doorRow Forget,
+  clearing a gallery mark) — without `diskEdit` a Forget pressed in privacy mode would undo itself.
+- **Learned data inside the settings** (`CFG_LEARN`: the area stores, `videoDelays`, `siteAudio`):
+  `saveSettings()` writes the disk's copy of those fields while `recording('learn')` is false, so a
+  settings change saves and the page's learning does not. Known cost: a wait the user adds by hand to
+  `videoDelays` while not recording is lost on reload.
+
+## Privacy mode
+
+`PRIV_KEY` `{until}`. On = `now < until + PRIV_WARN_MS`. Turned on from Settings → Privacy for
+`privacyFor` minutes (30 min – 12 h; no "forever" on purpose: a mode left on tells the next user
+someone hid something). `privTick()` (top frame, 1 s): from `until`, a note bottom-right of a page
+**in view** (`visibilityState`) counts down 30 s with *Keep it on 30 more minutes* / *Turn it off now*;
+then it turns off. Never a system notification, sound, title change or anything that flashes the
+taskbar or wakes a screen (user). Expired with no page in view = turns off silently. Advanced's log
+ticks are disabled while it is on (logs and privacy mode are mutually exclusive by the gate anyway).
+No manager-menu item, so the menu does not advertise it. Not built (user to decide): an always-on
+corner badge while privacy mode or any log is on.
+
+## Forget and the stored-data window
+
+- `undoNote(k)`: before a store's first write in each hour, its old value goes into `UNDO_KEY`
+  (26 h kept): a list keeps only `{last, n}` (lists are append-only, oldest first), the settings keep
+  only their `CFG_LEARN` subset. `forgetSince(t)` restores each store from its earliest copy at or
+  after `t − 1 h` — it may forget up to an hour more, never less. `forgetSince(0)` deletes every
+  store but `STORE_FREE`/download keys and the `CFG_LEARN` fields. Both then reload the page; other
+  tabs stop keeping (`FORGOT_KEY`).
+- Settings → Privacy → *Everything Hover Zoom keeps*: every GM value by name (`storeName`), size,
+  View, Delete, Delete all; closing after a delete reloads the page.
+- Not covered by Forget: the site's own `sessionStorage` (tab only, gone with the tab) and the
+  download queue's bytes in the site's IndexedDB (`dlqForgetGone()` at boot drops any queue no live
+  tab carries — no `DLQ_TABP` heartbeat within `DLQ_LOCK_MS` and not this tab's own `DLQ_HERE` — and
+  the existing `heldDiskSync(false)` then clears the bytes; so a closed tab's half-done download is
+  forgotten the next time a page with the script loads).
+
+## Sites → Run
+
+Switching between "everywhere except" and "only on these sites" with a non-empty list asks first:
+the list would mean the opposite, so it is emptied (*Save a copy, then empty it* / *Empty it* /
+*Cancel*). Switching to "only on these sites" then says that records from before stay until deleted
+under Privacy.
+
+## Defaults (user v0.506.0)
+
+`logRequests` off (migrated off once, `privacyV1`); `actLog` stays on (memory only, gone with the
+page); `ruleHealth` stays on (it is functional: it skips broken rules) but is gated like the rest.
+`predictLog` and `galleryTicks` live on the Privacy tab.

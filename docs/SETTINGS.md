@@ -8,7 +8,9 @@ The settings panel, how `cfg` is read and written, the per-tab staleness trap, t
 layouts (one long scroll, an Advanced fold, a "How it works" button) where they disagree.
 
 - **Tabs:** Preview (with a "The preview window" section; the Window tab merged into it, user
-  v0.504.0) · Slideshow · Galleries · Saving · Sites · Advanced, plus **?** in the
+  v0.504.0) · Slideshow · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record
+  kinds `galleryTicks` / `learnSites` / `predictLog`, stored data, Forget — reasons in
+  [`PRIVACY.md`](PRIVACY.md)) · Advanced, plus **?** in the
   title bar for the help pane (a second press returns to the tab it came from, `panelHelpFrom`).
   The open tab is `panelTab`, kept in the per-tab panel state, so a re-render or reload stays on it.
   Built by `tab(id, title)` in `openPanel()`; everything after a `tab()` call mounts into its pane.

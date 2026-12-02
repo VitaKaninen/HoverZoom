@@ -533,7 +533,18 @@ Turn Endless back on afterwards.
      **Expect:** no preview until you click elsewhere.
 9b.5 **One label per setting.** Right-click the widget on a page with galleries: only Endless mode, Load all of a
      gallery's originals when it opens, and All settings… (v0.503.0). The manager's menu reads ☑ Enable debug mode.
-9b.5a **Settings tabs.** Open Settings: tabs Preview · Slideshow · Galleries · Saving · Sites · Advanced,
+9b.5b **Privacy mode.** Settings → Privacy → Privacy mode ☑ for 30 minutes. **Expect:** "On until hh:mm";
+     Advanced's log ticks greyed out; look through a gallery, reload: no new tick on it. At the end time,
+     with the page in view, a note bottom-right counts down 30 s; *Keep it on 30 more minutes* extends it;
+     left alone it turns off, with no system notification and nothing in the taskbar. In a private window:
+     "On: this is a private window" (Tampermonkey; note what LibreWolf's manager shows).
+9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
+     removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
+     after the reload, older ticks stay.
+9b.5d **Run switch.** Sites: add a site, switch Run to "Only on these sites". **Expect:** a question offering
+     to save a copy and empty the list (Cancel keeps both as they were); then a note pointing at Privacy.
+     A site turned off records nothing: visit a gallery on it, nothing new under Privacy → Open….
+9b.5a **Settings tabs.** Open Settings: tabs Preview · Slideshow · Galleries · Saving · Sites · Privacy · Advanced,
      and ? in the title bar. **Expect:** a row's tip shows over its label's words only, not the empty
      space beside them; Show previews → Only while a hotkey is held shows the key select on the same
      row; Saving → Convert to JPEG shows a row of format ticks with JPEG unticked and greyed out,

@@ -28,6 +28,7 @@ point**; if a task genuinely spans two, read two.
 | whether something may be hovered at all — video, banner, page background, covers, the block list, a player that lands late and the wait learned for it | [`docs/GATES.md`](docs/GATES.md) |
 | finding the original — URL rules, linked pages, imgur, video previews, the loading ring | [`docs/RESOLVER.md`](docs/RESOLVER.md) |
 | the settings panel, stored settings, the manager's menu | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
+| anything stored, privacy mode, Forget, the stored-data window | [`docs/PRIVACY.md`](docs/PRIVACY.md) |
 | the test page, the `debug` log, the Browser pane's many lies | [`docs/TESTING.md`](docs/TESTING.md) |
 | the slideshow (`tour` in the code) and the ◀ ▶ widget that starts it | [`docs/TOUR.md`](docs/TOUR.md) — its first lines give the user's two words, *slideshow* and *widget*; §1a is the scope — what a slideshow leaves out that a hover would show |
 | any banner-gate threshold | [`banner-test-sites.md`](banner-test-sites.md) — ~40 live pages measured in two browsers; every number in the gate sits next to a row |
@@ -84,6 +85,9 @@ the time you would look one up the symptom has already been misdiagnosed. (The s
   guarded on `isTopFrame`.** `@match *://*/*` with no `@noframes` means every ad iframe runs its
   own copy, and the manager lists every frame's menu commands together. Site decisions use
   `pageHost()`, never `location.hostname`. See `E29`.
+- **Store through `hzSet` / `hzGet` / `hzDel`, never `GM_setValue` / `GM_getValue` / `GM_deleteValue`.** A direct
+  call writes through privacy mode and an off site, silently. A new store that records browsing joins
+  `STORE_LISTS` or `STORE_LEARN` (or `CFG_LEARN` inside the settings). See [`docs/PRIVACY.md`](docs/PRIVACY.md).
 - **Make every shadow root with `hzShadow(host)`, never `attachShadow` directly.** It marks the host and each
   element put straight into the root `translate="no"`; without it the browser's page translation rewrites our UI
   ("50 / 86" became "50 and 86", user v0.478.0).

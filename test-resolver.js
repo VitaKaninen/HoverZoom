@@ -1707,5 +1707,66 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('anon: an unquoted read line', dataAnon('ok  read The Name 5 → a gallery', 't', ctx), 'ok  read “title 2” → a gallery');
     eq('anon: rule names survive a hosts-only pass', dataAnon('“booru thumbnail” on cdn.nsfw.xxx', 'h', ctx), '“booru thumbnail” on site3');
 }
+
+// ---- the storage gate (privacy mode, off sites, record kinds) and Forget recent. docs/PRIVACY.md.
+{
+    const gStart = src.indexOf('    // ---- the one door to storage');
+    const gEnd = src.indexOf('    const RETIRED = [');
+    if (gStart < 0 || gEnd < 0) { console.error('storage gate markers not found'); process.exit(1); }
+    const mk = function (opts) {
+        const disk = new Map(Object.entries(opts.disk || {}));
+        const cfg = Object.assign({ galleryTicks: true, learnSites: true }, opts.cfg || {});
+        const api = new Function('GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_addValueChangeListener',
+            'GM_info', 'siteEnabled', 'cfg', 'KEY', 'DEFAULTS',
+            src.slice(gStart, gEnd) + '\nreturn { hzGet, hzSet, hzDel, privSet, privacyOn, recording, forgetSince, storeHeld };')(
+            function (k, d) { return disk.has(k) ? disk.get(k) : d; },
+            function (k, v) { disk.set(k, v); },
+            function (k) { disk.delete(k); },
+            function () { return Array.from(disk.keys()); },
+            undefined, { isIncognito: !!opts.incognito },
+            function () { return opts.site !== false; }, cfg, 'hoverZoomSettings', { doorAreas: {} });
+        return { api: api, disk: disk, cfg: cfg };
+    };
+    let t = mk({});
+    t.api.hzSet('hoverZoomGallerySeen', '["a"]');
+    eq('gate: recording, a mark list reaches the disk', t.disk.get('hoverZoomGallerySeen'), '["a"]');
+    t.api.privSet(Date.now() + 60000);
+    t.api.hzSet('hoverZoomGallerySeen', '["a","b"]');
+    eq('gate: privacy mode keeps a write in the page', t.disk.get('hoverZoomGallerySeen'), '["a"]');
+    eq('gate: ... and the page reads its own copy', t.api.hzGet('hoverZoomGallerySeen', ''), '["a","b"]');
+    t.api.hzSet('hoverZoomReqLog', '');
+    eq('gate: a clear still reaches the disk', t.disk.get('hoverZoomReqLog'), '');
+    t.api.privSet(0);
+    eq('gate: a page that saw privacy mode keeps nothing until reloaded', t.api.recording(''), false);
+    t.api.hzSet('hzDlJob:1', '{}');
+    eq('gate: the download queue always reaches the disk', t.disk.get('hzDlJob:1'), '{}');
+    t = mk({ incognito: true });
+    eq('gate: a private window records nothing', t.api.recording(''), false);
+    t = mk({ site: false });
+    t.api.hzSet('hoverZoomGalleryVisited', '["x"]');
+    eq('gate: a site Hover Zoom is off on records nothing', t.disk.has('hoverZoomGalleryVisited'), false);
+    t = mk({ cfg: { learnSites: false } });
+    t.api.hzSet('hoverZoomHoverPattern', '{"a.com":1}');
+    t.api.hzSet('hoverZoomGallerySeen', '["a"]');
+    eq('gate: learning off keeps learned stores in the page', t.disk.has('hoverZoomHoverPattern'), false);
+    eq('gate: ... but marks still record', t.disk.get('hoverZoomGallerySeen'), '["a"]');
+    t = mk({ cfg: { galleryTicks: false } });
+    t.api.hzSet('hoverZoomGallerySeen', '["a"]');
+    eq('gate: marks off keeps the seen list in the page', t.disk.has('hoverZoomGallerySeen'), false);
+    // Forget recent: a list cut back to its last entry before; a plain value put back; an untouched store left alone.
+    t = mk({ disk: { hoverZoomGallerySeen: '["old"]', hoverZoomPos: '"before"', hoverZoomDock: '"keep"' } });
+    const realNow = Date.now;
+    Date.now = function () { return realNow() - 5 * 3600000; };
+    t.api.hzSet('hoverZoomDock', '"early"');
+    Date.now = realNow;
+    t.api.hzSet('hoverZoomGallerySeen', '["old","new"]');
+    t.api.hzSet('hoverZoomPos', '"after"');
+    t.api.forgetSince(Date.now() - 3600000);
+    eq('forget: the list loses what was added since', t.disk.get('hoverZoomGallerySeen'), '["old"]');
+    eq('forget: a value goes back to before', t.disk.get('hoverZoomPos'), '"before"');
+    eq('forget: a store written hours before stays', t.disk.get('hoverZoomDock'), '"early"');
+    t.api.forgetSince(0);
+    eq('forget everything: the stores go', t.disk.has('hoverZoomDock') || t.disk.has('hoverZoomGallerySeen'), false);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
