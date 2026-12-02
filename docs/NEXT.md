@@ -41,6 +41,18 @@ poster previews; the `.mp4` plays only under videoMode `'all'`). Kept-list keys 
 again whenever the picker changes. Not checked: the `.mp4` actually playing under 'all'; a top-placed strip
 (`.overt`). Last offered: make the video play under "Looping clips only" too (one line) — not answered.
 
+**Handoff (third session of 2026-12-01, v0.503.0–v0.506.0, settings and privacy):** the user asked for (1) the
+settings panel in tabs, slimmed (they approved each cut) → v0.503.0 (SETTINGS.md top section); (2) tips only over a
+label's words, tips that say what each thing is, Window merged into Preview, inline hotkey, *Preview all pictures*,
+convert ticks per format → v0.504.0; (3) wheel zoom step retired, the picked convert format greyed out → v0.505.0;
+(4) privacy → v0.506.0, all in `docs/PRIVACY.md`: one storage gate (`hzSet`/`hzGet`/`hzDel`), timed privacy mode with
+a quiet 30 s end note, Privacy tab, stored-data window, Forget recent, Run-switch dialogs, abandoned downloads dropped,
+request log off by default. Tested on the test page only. Last question to the user: add a small "logging is on"
+badge while an address-holding log (request log, judged-wrong log) is on? — not answered. Also unanswered: whether
+LibreWolf's manager reports private windows (`GM_info.isIncognito`; TEST-PLAN 9b.5b). A stray empty file from a
+mistaken command, `C:\Users\VitaKaninen\AppData\Local\splice.py`, is outside the project; the user was given a
+command to recycle it.
+
 ## Waiting on the user (ask only if they bring it up)
 
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail fetched again as bytes; offered
