@@ -42,7 +42,13 @@ incognito window looks different. Not meant to protect a user caught at the mach
 `privacyTint` (off by default): every blue accent turns mauve (user v0.509.0: "anywhere we use blue"). Our
 stylesheets write blue as `var(--hzacc,#89b4fa)`; `privAccent()` sets `--hzacc` (and `--hzacct` count text,
 `--hzaccg7/4` glows) on the page's `<html>`, which inherits into every shadow root (`all:initial` does not reset
-custom properties). **New blue in a stylesheet must be written `var(--hzacc,#89b4fa)`.** Also: preview frame
+custom properties). **New blue in a stylesheet must be written `var(--hzacc,#89b4fa)`.**
+**Dark Reader** (measured in Chrome v0.512.0): it rewrites every colour custom property it can parse, on any element
+(root, host, inside a shadow root, `!important` or not, `rgb(var())`, `oklch`, `color-mix`), into darkened
+`--darkreader-{bg,text,border}--<name>` copies — mauve became grey fill / dark-purple border — and keeps those copies after
+we remove ours (privacy off left it mauve after a reload). It leaves `light-dark(c, c)` alone, so every tint value goes
+through `drKeep()`; off, `privAccent` sets the three `--darkreader-*--hzacc*` to `initial`, which masks the stale copy so the
+fallback blue shows. Also: preview frame
 (`applyLook`, normally the grey `borderColor`), widget `--border`/`--accent` (`twTheme`), panel border, gallery
 frames (`galMarkVars` `--hzm`). Left blue: the activity window (its own window). New ticks are mauve regardless.
 Checked live in Chrome (Dark Reader on) v0.509.0: chips, counts, panel, widget, preview frame, corner picture. Other tabs follow via a `PRIV_KEY` listener.

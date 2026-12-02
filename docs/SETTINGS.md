@@ -237,10 +237,13 @@ second click on the other entry finally hit the top frame. The tell was both lab
 once — two frames disagreeing about whether the site was listed.
 
 - **Menu commands are registered only when `window.top === window.self`.**
-- **The menu, in order** (`refreshSiteMenu`, then `Hover Zoom settings`): Enable/Disable for this site; ☑ Draw where the
-  slideshow stops (`autoClose: false`); ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast; the panel's words since v0.426.0).
-  Fixed beside `Hover Zoom settings`: Hover Zoom activity window; Export collected data, then clear older records (and
-  its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`). Once the file is saved, each log's `keep` cuts it to
+- `galleryMemory` (Advanced, default on, user v0.512.0): the RAM / Preloaded / Disk readout (`galStoreTick`); off hides it,
+  the tick keeps running for `keepTrim`.
+- **The menu, in order** (`refreshSiteMenu` unregisters every id in `menuIds` and re-adds all): Hover Zoom settings;
+  Enable/Disable for this site; privacy mode; ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast).
+  **Only while debug mode is on** (user v0.512.0): Hover Zoom activity window; Export collected data, then clear older
+  records (and its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`); ☑ Draw where the slideshow stops
+  (`autoClose: false`). The panel keeps all of them regardless. Once the file is saved, each log's `keep` cuts it to
   `DATA_KEEP` (activity 40 blocks, requests 30 reads, prediction 150 events with their page line, misses 10 rows; the
   missing-rules list is state, never trimmed). Purpose: the next export holds only what is new plus what led up to it —
   tokens, not privacy (the user: the panel's Clear buttons are for privacy). No `confirm()`: user's call, and a cancelled

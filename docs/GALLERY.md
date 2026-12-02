@@ -1019,8 +1019,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   text and only runs `galPadFit`, and `galFlyOut` skips `galStripBlank` — blanking narrowed the box, then the rows
   reshuffled when the numbers came back.
 - **The box's least width** (`galPadFit`, run by every `galStripText`; user v0.431.0: keeps the picture small): outside
-  fullscreen, with the strip attached, the box is at least `galStripLeastW()` (the text as it is, at 8.5 px, ◀ ▶ against it — v0.489.0, user: no room kept for numbers to grow; was
-  `galFullW()`) and `GAL_PIC_MIN_W` wide; the picture keeps
+  fullscreen, with the strip attached, the box is at least `galStripLeastW()` (the text as it is, full size, no room kept for numbers to grow; ◀ ▶ at the
+  strip's outer edges, `space-between`). User v0.512.0 reversed v0.489.0 (◀ ▶ against the text) and v0.488.0's text squeezed to
+  `GAL_STRIP_FONT_MIN` before the box widened: the text is always one size; it squeezes only where the box meets the window's edge and `GAL_PIC_MIN_W` wide; the picture keeps
   its height and `.fly.pad` draws it `object-fit: contain` with bars at its sides. `galPlace` and a corner drag widen the
   same way — **never make a narrow picture taller to reach a minimum width** (the old `GAL_PIC_MIN_W / asp` height floor;
   the user keeps pictures small). The same in fullscreen.
@@ -1072,14 +1073,15 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   every mode and v0.477.0's remembered px height — all three are gone, with `galBoxKeep`/`galBoxKept`/`galSnapH`):
   `galGridBox` (pure, tested) = exactly 1 or 2 rows tall (`rec.k`) on the rows of the current layout, on row `rec.gy`
   ({e, i}, from the nearer end), the gap `G` around it like a cell; width = the picture's at that height, never under
-  `GAL_PIC_MIN_W` or the strip at its smallest text (`galStripLeastW`, `GAL_STRIP_FONT_MIN` 8.5 px: user, too much
-  padding when the box was as wide as the full-size strip text). `galRows` takes the box as a function of row height
+  `GAL_PIC_MIN_W` or the strip's text (`galStripLeastW`). **Rows per shape** (user v0.512.0): `rec.kp` for a portrait
+  picture (asp < 1, default 2), `rec.kl` for landscape/square (default 1); a resize saves only the current shape's; an old
+  `rec.k`/`rec.h` is ignored. `galRows` takes the box as a function of row height
   (`galGridBars`), so a fill gallery grows the picture with its rows; 2 rows drop to 1 past `cap` = two full-page rows
   (user: a gallery of few pictures needs no gigantic picture; their 252 px example was put as two full-page rows so it
   works at any window size). `galLayout` moves the box onto the rows it got (`galGridM` = those rows). One row: an `in`
   strip lies over the picture's bottom (`.fly.over`; `galAttH` 0), the picture keeps the full row; the picture's button column (`.endl`, the RAM readout and ☑ Endless), the bottom tools row (`.tools.low`, ⛶) and, for a top strip, the top `.tools` (never `.low`) move clear of it by `--hzsh` (the strip's height, a ResizeObserver; v0.493.0–v0.494.0). Corner drag = 1 ↔ 2
   rows past halfway; a move snaps to row tops, and to the side margin within one row height (no gap too narrow for a
-  cell). Saved: `k`, `gy`, `x`, `ex`, `strip` — no px size. Old records: `h` picks k, `y.m` picks the end.
+  cell). Saved: `kp`, `kl`, `gy`, `x`, `ex`, `strip` — no px size. Old records: `y.m` picks the end.
 - **The box takes the full-size picture's shape** (v0.487.0, `galFlyReshape` from `galFlyUpgrade`'s load): `galFly.asp`
   starts as the page card's shape, and pmatehunter's home cards are landscape crops of some portrait sets, so the
   portrait original sat in a landscape box with ~50 % bars (user report). Keeps the height, refits the width.

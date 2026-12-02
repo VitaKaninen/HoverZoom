@@ -532,7 +532,8 @@ Turn Endless back on afterwards.
 9b.4 **No previews while typing in Settings.** Click into a number box in Settings, then move over a thumbnail.
      **Expect:** no preview until you click elsewhere.
 9b.5 **One label per setting.** Right-click the widget on a page with galleries: only Endless mode, Load all of a
-     gallery's originals when it opens, and All settings… (v0.503.0). The manager's menu reads ☑ Enable debug mode.
+     gallery's originals when it opens, and All settings… (v0.503.0). The manager's menu reads ☐ Enable debug mode with no
+     activity window, exports or Draw where the slideshow stops; tick it and those four appear below it (v0.512.0).
 9b.5b **Privacy mode.** Settings → Privacy → Privacy mode ☑ for 30 minutes. **Expect:** "On until hh:mm";
      Advanced's log ticks greyed out; look through a gallery, reload: no new tick on it. At the end time,
      with the page in view, a note bottom-right counts down 30 s; *Keep it on 30 more minutes* extends it;
@@ -544,6 +545,8 @@ Turn Endless back on afterwards.
      Look through a new gallery, go back to the list: its tick is **mauve**, older ticks green; reload: still
      mauve; close the tab and reopen the list: gone. Activity: clear it, hover a few pictures: no new lines;
      its Diagnostics tick shows unticked. Activity window ends with a centred note on what it keeps.
+     v0.512.0, Dark Reader on: with the reminder colour on, reload: accents are true mauve (not dark purple);
+     turn privacy off: every accent back to blue at once.
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.

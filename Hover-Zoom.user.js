@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.511.0
+// @version      0.512.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -254,6 +254,7 @@
         galleryEndless: true,       // at a gallery's end the next one on the page opens (☐ Endless on the clicked picture)
         galleryLoadAll: true,
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
+        galleryMemory: true,        // the RAM / Preloaded / Disk readout on a gallery's clicked picture
         galleryKeepMB: 1024,        // memory for an open gallery's pictures: 2 pages behind the user and everything ahead
         keepMB: 512,                // memory for pictures loaded ahead elsewhere; the oldest go first       // an open gallery's originals load at once; off: only from a preview on (☐ Load all on the clicked picture)
         galleryTicks: true,         // seen ticks and saved discs on results and in galleries
@@ -864,10 +865,7 @@
         return cfg.referrerSites.some(function (entry) { return entryCovers(entry, host); });
     }
 
-    let siteMenuId = null;
-    let linesMenuId = null;         // the debug lines' toggle, beside the site one
-    let debugMenuId = null;
-    let privMenuId = null;
+    let menuIds = [];              // every manager-menu item, re-added in fixed order by refreshSiteMenu
 
     function privMenuLabel() {
         if (privIncognito()) return 'Privacy mode: on (private window)';
@@ -887,7 +885,7 @@
         privNoteHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
         const r = hzShadow(privNoteHost), b = document.createElement('div');
         b.textContent = text;
-        b.style.cssText = 'font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + (privTint() || '#45475a') + ';' +
+        b.style.cssText = 'font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + (drKeep(privTint()) || '#45475a') + ';' +
             'border-radius:8px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.4);max-width:340px';
         r.appendChild(b);
         (document.body || document.documentElement).appendChild(privNoteHost);
@@ -985,34 +983,27 @@
         return on ? 'Disable for this site' : 'Enable for this site';
     }
 
-    // Re-registering is how the label is kept honest. Top frame only, or every iframe on the page
-    // registers a second copy and the one you click is not the one you meant.
+    // Rebuilds the whole manager menu in fixed order; the debug items show only while debug mode is on (user v0.512.0). Top frame only.
     function refreshSiteMenu() {
-        if (!isTopFrame) return;
-        if (typeof GM_registerMenuCommand !== 'function') return;
-        if (siteMenuId != null) {
+        if (!isTopFrame || typeof GM_registerMenuCommand !== 'function') return;
+        if (menuIds.length) {
             if (typeof GM_unregisterMenuCommand !== 'function') return;
-            try { GM_unregisterMenuCommand(siteMenuId); } catch (e) { return; }
-            siteMenuId = null;
+            try { menuIds.forEach(function (id) { GM_unregisterMenuCommand(id); }); } catch (e) { return; }
         }
-        if (linesMenuId != null) {
-            try { GM_unregisterMenuCommand(linesMenuId); } catch (e) { return; }
-            linesMenuId = null;
-        }
-        if (debugMenuId != null) {
-            try { GM_unregisterMenuCommand(debugMenuId); } catch (e) { return; }
-            debugMenuId = null;
-        }
-        if (privMenuId != null) {
-            try { GM_unregisterMenuCommand(privMenuId); } catch (e) { return; }
-            privMenuId = null;
-        }
+        menuIds = [];
+        const add = function (label, fn, o) { menuIds.push(o ? GM_registerMenuCommand(label, fn, o) : GM_registerMenuCommand(label, fn)); };
         try {
-            siteMenuId = GM_registerMenuCommand(siteMenuLabel(), toggleSite);
-            privMenuId = GM_registerMenuCommand(privMenuLabel(), privMenu);
-            linesMenuId = GM_registerMenuCommand((cfg.showPostEnd ? '☑' : '☐') + ' Draw where the slideshow stops', toggleLines, { autoClose: false });
-            debugMenuId = GM_registerMenuCommand((cfg.debug ? '☑' : '☐') + ' Enable debug mode', toggleDebug);
-        } catch (e) { /* nothing to fall back to; the panel still has the list */ }
+            add('Hover Zoom settings', showPanel);
+            add(siteMenuLabel(), toggleSite);
+            add(privMenuLabel(), privMenu);
+            add((cfg.debug ? '☑' : '☐') + ' Enable debug mode', toggleDebug);
+            if (cfg.debug) {
+                add('Hover Zoom activity window', actOpen);
+                add('Export collected data, then clear older records', function () { dataExportAll(false, true); });
+                add('Export collected data, anonymised, then clear older records', function () { dataExportAll(true, true); });
+                add((cfg.showPostEnd ? '☑' : '☐') + ' Draw where the slideshow stops', toggleLines, { autoClose: false });
+            }
+        } catch (e) { /* nothing to fall back to; the panel has every item */ }
     }
 
     // The menu's copy of the panel's debug checkbox (user, 2026-11-17).
@@ -7001,14 +6992,17 @@
         return (cfg.saveConvertTypes || []).indexOf(fmt.fmt) !== -1;
     }
 
-    function fetchForSave(url, ctl) {
+    // The Referer a save sends: the page the file came from, as the page's own <img>/<video> does (hotlink-protected CDNs answer 403 without it).
+    function saveHeaders(page) { return noReferrerHere() || !/^https?:/.test(page || '') ? {} : { Referer: page }; }
+
+    function fetchForSave(url, ctl, page) {
         return new Promise(function (res) {
             let settled = false;
             const fin = function (v) { if (!settled) { settled = true; res(v); } };
             setTimeout(function () { fin(null); }, SAVE_FETCH_MS);
             try {
                 saveCtlKeep(ctl, GM_xmlhttpRequest({
-                    method: 'GET', url: url, responseType: 'arraybuffer', timeout: SAVE_FETCH_MS,
+                    method: 'GET', url: url, responseType: 'arraybuffer', timeout: SAVE_FETCH_MS, headers: saveHeaders(page),
                     onload: function (r) { fin(r.status && (r.status < 200 || r.status >= 300) ? null : r.response || null); },
                     onerror: function () { fin(null); },
                     ontimeout: function () { fin(null); },
@@ -7064,7 +7058,7 @@
                 a.click();
                 a.remove();
                 if (done) done();
-            } catch (e) { dbg('saving the converted file failed', String(e)); saveAsServed(url, quiet, done, page, fail, ctl); }
+            } catch (e) { dbg('saving the converted file failed', String(e)); saveAsServed(url, quiet, done, page, fail, ctl, true); }
             setTimeout(function () { URL.revokeObjectURL(obj); }, 60000);
         };
         try {
@@ -7082,7 +7076,7 @@
         const asServed = function () { if (held) saveHeld(held.blob, url, quiet, done, page, fail, ctl); else saveAsServed(url, quiet, done, page, fail, ctl); };
         if (cfg.saveConvert === 'off' || (!held && typeof GM_xmlhttpRequest !== 'function') || /^(data|blob):/.test(url)) { asServed(); return; }
         if (!fail) toast('Saving…', 60000);
-        const buf = held ? await held.blob.arrayBuffer().catch(function () { return null; }) : await fetchForSave(url, ctl);
+        const buf = held ? await held.blob.arrayBuffer().catch(function () { return null; }) : await fetchForSave(url, ctl, page);
         if (ctl && ctl.cut) return;
         const fmt = buf ? sniffFormat(new Uint8Array(buf, 0, Math.min(4096, buf.byteLength))) : null;
         if (fmt && fmt.fmt === 'gif') fmt.animated = gifFrames(new Uint8Array(buf)) !== 1;
@@ -7112,16 +7106,26 @@
         } catch (e) { back(String(e)); }
     }
 
-    function saveAsServed(url, quiet, done, page, fail, ctl) {
+    // The file fetched by the manager with the page's Referer; refused (a cancelled dialog aside), fetched by us and saved from memory once.
+    function saveAsServed(url, quiet, done, page, fail, ctl, again) {
         if (typeof GM_download !== 'function') { if (fail) fail('no GM_download'); else openOriginal(url); return; }
         if (ctl && ctl.cut) return;
         try {
-            saveCtlKeep(ctl, GM_download({ url: url, name: saveFolderFor(page) + saveName(url, page), saveAs: !quiet,
+            saveCtlKeep(ctl, GM_download({ url: url, name: saveFolderFor(page) + saveName(url, page), saveAs: !quiet, headers: saveHeaders(page),
                 onload: function () { if (done) done(); },
                 onerror: function (r) {
                     if (ctl && ctl.cut) return;
                     const why = r && r.error;
                     dbg('saving the original failed', { url: url, error: why, details: r && r.details });
+                    if (!again && (quiet || why !== 'not_succeeded') && typeof GM_xmlhttpRequest === 'function') {
+                        fetchForSave(url, ctl, page).then(function (buf) {
+                            if (ctl && ctl.cut) return;
+                            if (buf) { dbg('saving the original from our own fetch', url); saveBlob(new Blob([buf]), saveName(url, page), quiet, done, url, page, fail, ctl); }
+                            else if (fail) fail(why || 'failed');
+                            else if (why && why !== 'not_succeeded') openOriginal(url);
+                        });
+                        return;
+                    }
                     if (fail) fail(why || 'failed');
                     else if (why && why !== 'not_succeeded') openOriginal(url);   // refused outright: save it from the tab
                 } }));
@@ -11430,7 +11434,7 @@
     function twTheme() {
         if (!tw) return;
         twPaint(tw.box, usDock.theme().scheme);
-        const t = privTint();
+        const t = drKeep(privTint());
         if (t) ['border', 'accent'].forEach(function (k) {
             tw.box.style.setProperty('--' + k, t);
             ['bg', 'text', 'border'].forEach(function (d) { tw.box.style.setProperty('--darkreader-' + d + '--' + k, t); });
@@ -11441,17 +11445,21 @@
     function privTintAll() {
         try { twTheme(); } catch (e) { /* no widget */ }
         try { applyLook(); } catch (e) { /* no preview */ }
-        try { if (panelHost && panelHost.__panel) panelHost.__panel.style.borderColor = privTint() || ''; } catch (e) { /* no panel */ }
+        try { if (panelHost && panelHost.__panel) panelHost.__panel.style.borderColor = drKeep(privTint()) || ''; } catch (e) { /* no panel */ }
         try { galMarkSoon(); } catch (e) { /* no marks */ }
         try { [galHost, galTopHost, galFlyHost].forEach(galMarkVars); } catch (e) { /* no gallery */ }
         privAccent();
     }
+    // A colour Dark Reader leaves alone: it rewrites every colour custom property it can parse, light-dark() it cannot (docs/PRIVACY.md).
+    function drKeep(c) { return c ? 'light-dark(' + c + ', ' + c + ')' : c; }
     // Every blue accent in our stylesheets reads var(--hzacc, blue): set on the page root, it reaches every shadow root.
     function privAccent() {
         const r = document.documentElement, t = privTint();
         if (!r) return;
         [['--hzacc', t], ['--hzacct', t], ['--hzaccg7', t && 'rgba(203,166,247,.7)'], ['--hzaccg4', t && 'rgba(203,166,247,.4)']].forEach(function (v) {
-            if (v[1]) r.style.setProperty(v[0], v[1]); else r.style.removeProperty(v[0]);
+            const c = drKeep(v[1]);
+            if (c) r.style.setProperty(v[0], c); else r.style.removeProperty(v[0]);
+            ['bg', 'text', 'border'].forEach(function (d) { r.style.setProperty('--darkreader-' + d + v[0], c || 'initial'); });     // off: 'initial' masks Dark Reader's stale copy, so the fallback blue shows
         });
     }
 
@@ -14091,7 +14099,7 @@
     const GAL_PIC_MIN_W = 160, GAL_PIC_MIN_H = 134;     // the clicked picture never smaller: its ⓘ ↗, ⤓ ✕ ⛶ and the readout / Endless / All column clear of each other (measured v0.423.0)
     const GAL_HD = 7;                   // a resize corner: the frame's 3 px border plus 2 px inside and out
     const GAL_STRIP_W = 190;            // their least width; wider under a wider picture
-    const GAL_STRIP_FONT_MIN = 8.5;     // px: the strip's text squeezes to this before the box widens for it
+    const GAL_STRIP_FONT_MIN = 8.5;     // px: the strip's text squeezes to this only where the box cannot widen (window edge)
     const GAL_STRIP_GAP = 6;            // between the picture and the strip
     let galResizeAt = 0, galRefitTimer = 0;
     let galSt = null, galStripM = { m: 'in', side: 'b' };   // the strip, and where it is: in the picture's frame, docked to it, or out on its own
@@ -15250,7 +15258,7 @@
     function galMarkVars(el) {
         if (!el) return;
         const t = privTint();
-        [['hzm', t || '#063685'], ['hzmg', t ? 'rgba(203,166,247,.55)' : 'rgba(6,54,133,.55)']].forEach(function (v) {
+        [['hzm', t ? drKeep(t) : '#063685'], ['hzmg', t ? drKeep('rgba(203,166,247,.55)') : 'rgba(6,54,133,.55)']].forEach(function (v) {
             el.style.setProperty('--' + v[0], v[1]);
             ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + v[0], v[1]); });     // Dark Reader's copy of the sheet reads these
         });
@@ -15281,7 +15289,7 @@
             '.strip{position:fixed;z-index:4;display:flex;flex-direction:column;justify-content:space-evenly;padding:0 4px;box-sizing:border-box;cursor:move;' +
             'background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);' +
             'font:12px/1 system-ui,sans-serif;pointer-events:auto;box-shadow:var(--shadow);user-select:none}' +
-            '.strip .r{display:flex;align-items:center;justify-content:center;gap:0;height:24px}' +
+            '.strip .r{display:flex;align-items:center;justify-content:space-between;gap:4px;height:24px}' +
             '.strip.one .r.pg{display:none}.strip .b[hidden]{display:none}' +
             '.strip.out{width:max-content}.strip.out .t{padding:0 6px}' +
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
@@ -15295,7 +15303,7 @@
             '.strip input.ask{width:4.5em;box-sizing:border-box;margin:0 auto;padding:1px 4px;font:inherit;text-align:center;color:var(--text);' +
             'background:var(--btn);border:1px solid var(--accent);border-radius:4px;outline:none;cursor:text}' +
             '.strip .askw{display:block;white-space:nowrap;text-overflow:clip;font-size:11px;cursor:default}.strip .askw input.ask{width:3.5em;margin:0 3px}' +
-            '.strip .t{cursor:text;flex:0 1 auto;min-width:0;padding:0 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
+            '.strip .t{cursor:text;flex:1 1 auto;min-width:0;padding:0 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
             '.strip .dl{flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;height:' + (GAL_STRIP_DL - 4) + 'px;padding:0 2px;font:11px/14px system-ui,sans-serif}' +
             '.strip .dl .top{display:flex;align-items:center;gap:6px}.strip .dl .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
             '.strip .dl .x,.strip .dl .fb{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;white-space:nowrap}.strip .dl .x:hover,.strip .dl .fb:hover{background:var(--btnHover)}.strip .dl .fb[hidden]{display:none}' +
@@ -18984,10 +18992,10 @@
             minW: Math.max(GAL_PIC_MIN_W, m !== 'out' ? galStripLeastW() : 0) };
     }
 
-    // The clicked picture's box on the rows (h tall, pitch apart, n of them): rec.k rows tall (1 or 2; 2 drops to 1 past o.cap), on row rec.gy, the gap around it the cells'; the picture's own width, never under o.minW. Pure.
+    // The clicked picture's box on the rows (h tall, pitch apart, n of them): rec.kp (portrait, default 2) or rec.kl (landscape, default 1) rows tall (2 drops to 1 past o.cap), on row rec.gy, the gap around it the cells'; the picture's own width, never under o.minW. Pure.
     function galGridBox(rec, asp, o) {
         const G = GAL_GAP, boxH = function (k) { return (k - 1) * o.pitch + o.h; };
-        let k = Math.round(+rec.k) || (+rec.h > 0 ? (+rec.h >= (boxH(1) + boxH(2)) / 2 ? 2 : 1) : 2);
+        let k = Math.round(+(asp < 1 ? rec.kp : rec.kl)) || (asp < 1 ? 2 : 1);
         k = Math.max(1, Math.min(2, k, o.n));
         while (k > 1 && boxH(k) > o.cap + 0.5) k--;
         const h = boxH(k), ph = Math.max(24, k === 1 && o.over ? h : h - o.sh);
@@ -19022,7 +19030,7 @@
         [s.pgT, s.picT].forEach(function (t) {
             const fs = t.style.fontSize;
             t.style.fontSize = '';
-            const cs = getComputedStyle(t), size = parseFloat(cs.fontSize) || 12, k = least ? Math.min(1, GAL_STRIP_FONT_MIN / size) : 1;
+            const cs = getComputedStyle(t), size = parseFloat(cs.fontSize) || 12, k = 1;
             const rg = document.createRange();
             rg.selectNodeContents(t);
             need = Math.max(need, rg.getBoundingClientRect().width * k);     // the text's own width at full size (never scrollWidth: a flex row is never narrower than itself)
@@ -19032,10 +19040,10 @@
             cv.font = (segs ? '700' : cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'system-ui, sans-serif');
             need = Math.max(need, cv.measureText(pic ? s.picW.replace(/\d/g, '8') : ahead(t.textContent)).width * k + segs * 14 + (pic ? 6 : 0));     // a segment's padding and border; the total's gap
         });
-        return Math.ceil(need + 2 * 20 + 2 * 3 + 8 + 6 + 2);      // ◀ ▶ against the text (user), its 3 px sides, the strip's padding, the frame's border, rounding
+        return Math.ceil(need + 2 * 20 + 2 * 4 + 2 * 3 + 8 + 6 + 2);      // ◀ ▶, their gaps, the text's 3 px sides, the strip's padding, the frame's border, rounding
     }
 
-    // The strip's width at the smallest text galStripSqueeze draws: an attached strip widens the box past the picture only beyond this (user: less padding).
+    // The strip's width at its text as it is, full size: an attached strip widens the box past the picture only beyond this.
     function galStripLeastW() { return galFullW(true); }
 
     // The row lines a place is remembered against: a one-page gallery's own, else the paged grid's, which only the window's height decides.
@@ -19129,7 +19137,8 @@
         if (!galFly) return;
         const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H), k = galFly.k || 1;
         const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
-        galAnchorSave({ x: galAnchorAx(u.x, u.w, W), ex: galEdges(u, W, H, rows).ex, k: k, gy: galGridRow(u.y, k, M), strip: galStripRec(rows) });
+        const old = galAnchorRec(), port = (galFly.asp || 1) < 1;
+        galAnchorSave({ x: galAnchorAx(u.x, u.w, W), ex: galEdges(u, W, H, rows).ex, kp: port ? k : old.kp, kl: port ? old.kl : k, gy: galGridRow(u.y, k, M), strip: galStripRec(rows) });
         galHole = u;
         galStripPlace();
         if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
@@ -19232,7 +19241,7 @@
             if (corner) {     // 1 or 2 rows: past halfway to the other, it takes it (user)
                 const sy = corner[0] === 'b' ? 1 : -1, want = st.h + sy * dy, h1 = M.h, h2 = M.pitch + M.h;
                 galFly.k = M.n > 1 && want >= (h1 + h2) / 2 ? 2 : 1;
-                const b = galGridBox({ k: galFly.k, gy: { e: 's', i: 0 }, x: { m: 's', o: 0 } }, asp, galGridOpts(M.h, M.pitch, M.n));
+                const b = galGridBox({ kp: galFly.k, kl: galFly.k, gy: { e: 's', i: 0 }, x: { m: 's', o: 0 } }, asp, galGridOpts(M.h, M.pitch, M.n));
                 w = b.w; h = b.h;
                 if (corner[1] === 'l') l = st.l + st.w - w;
                 t = rowY(corner[0] === 't' ? st.t + st.h - h : st.t, galFly.k);
@@ -19608,6 +19617,7 @@
         galStoreT = 0;
         if (!galLook && !galCur && !galWant) { if (galStoreEl) galStoreEl.remove(); return; }
         if (galCur && !galLook) keepTrim();      // the user moved: what is now behind
+        if (!cfg.galleryMemory) { if (galStoreEl) galStoreEl.remove(); galStoreT = setTimeout(galStoreTick, 1000); return; }
         if (!galStoreEl) { galStoreEl = document.createElement('div'); galStoreEl.className = 'hzst'; }
         const el = galStoreEl;
         let ahead = 0;
@@ -21680,7 +21690,7 @@
         const panel = document.createElement('div');
         panel.className = 'panel';
         panelHost.__panel = panel;
-        if (privTint()) panel.style.borderColor = privTint();
+        if (privTint()) panel.style.borderColor = drKeep(privTint());
         sr.appendChild(panel);
 
         // Moving off the panel commits whatever is half-typed. A number otherwise sits in its
@@ -22738,8 +22748,8 @@
         wcBtn.textContent = 'Change…';
         wcBtn.addEventListener('click', widgetColorsEditor);
         row('Widget colours', 'The colours of the ◀ ▶ widget and of a gallery’s widget, set apart for dark and light pages.', wcBtn);
-        check('tourKeyStart', '→ ← start the slideshow',
-            'With no preview open, the → and ← keys start the slideshow at the first or last picture, like ▶ and ◀ on the widget. ' +
+        check('tourKeyStart', 'Arrow keys start the slideshow',
+            'With no preview open, the right and left arrow keys start the slideshow at the first or last picture, like ▶ and ◀ on the widget. ' +
             'A page that uses the arrow keys itself keeps them.');
         check('tourFade', 'Fade the widgets away from the pointer',
             'In fullscreen and in a gallery, the ◀ ▶ widgets fade out as the pointer moves away from them and come back as it nears. ' +
@@ -23215,6 +23225,9 @@
         check('showPostEnd', 'Draw where the slideshow stops',
             'For tracking down slideshow problems: the slideshow leaves out replies, comments and sidebars. This draws a red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
             'What was found is logged to the console (F12): structure and sizes only.');
+        check('galleryMemory', 'Show the memory readout on a gallery',
+            'The RAM, Preloaded and Disk lines on a gallery’s clicked picture (and on a ▦ link while it is hovered): memory the gallery’s pictures hold, ' +
+            'pictures loaded ahead, and what this site stores on disk.');
         num('galleryKeepMB', 'Memory for an open gallery (MB)',
             'How much memory the pictures loaded in an open gallery may use: those 2 pages behind you and everything ahead. Over this, pictures behind go first, then the farthest ahead. Default 1024.',
             64, 16384, 64);
@@ -23333,10 +23346,6 @@
     });
 
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
-        GM_registerMenuCommand('Hover Zoom settings', showPanel);
-        GM_registerMenuCommand('Hover Zoom activity window', actOpen);
-        GM_registerMenuCommand('Export collected data, then clear older records', function () { dataExportAll(false, true); });
-        GM_registerMenuCommand('Export collected data, anonymised, then clear older records', function () { dataExportAll(true, true); });
         refreshSiteMenu();
     }
 

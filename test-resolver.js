@@ -1154,7 +1154,7 @@ eq('  three different items make the rule', dup.change, 'learned');
 
 // ---- the captcha gate reads only the frame's own URL and whether it is the top frame.
 const cStart = src.indexOf('    const CAPTCHA_HERE');
-const cEnd = src.indexOf('    let siteMenuId');
+const cEnd = src.indexOf('    let menuIds');
 if (cStart < 0 || cEnd < 0) { console.error('captcha markers not found'); process.exit(1); }
 const captchaAt = new Function('location', 'isTopFrame', src.slice(cStart, cEnd) + NL + 'return CAPTCHA_HERE;');
 function cap(url, top) { const u = new URL(url); return captchaAt({ hostname: u.hostname, pathname: u.pathname }, top); }
@@ -1426,13 +1426,14 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     const L = [{ x: 0, y: 12, w: 160, h: 120 }, { x: 170, y: 12, w: 160, h: 120 }, { x: 0, y: 150, w: 160, h: 120 }, null];
     eq('snap: row lines are tops, bottoms and the gap middle', S.galRowLines(L), [12, 132, 141, 150, 270]);
     const O = { W: 1400, h: 160, pitch: 172, n: 5, cap: 332, sh: 60, over: true, minW: 196 }, BR = { x: { m: 'e', o: -12 }, y: { m: 'e', o: -12 } };
-    eq('grid box: 2 rows by default, bottom-right, the strip inside', S.galGridBox(BR, 0.75, O), { x: 1184, y: 528, w: 204, h: 332, k: 2 });
-    eq('grid box: 1 row, the strip over the picture, never narrower than its controls', S.galGridBox(Object.assign({ k: 1 }, BR), 0.75, O), { x: 1192, y: 700, w: 196, h: 160, k: 1 });
-    eq('grid box: grown rows past two full-page rows drop it to 1 row', S.galGridBox(Object.assign({ k: 2 }, BR), 0.75, Object.assign({}, O, { h: 300, pitch: 312, n: 3 })).k, 1);
-    eq('grid box: grown rows under the cap keep 2', S.galGridBox(Object.assign({ k: 2 }, BR), 0.75, Object.assign({}, O, { h: 165, pitch: 167 })).k, 2);
-    eq('grid box: an old saved height near one row is 1 row', S.galGridBox(Object.assign({ h: 200 }, BR), 1, O).k, 1);
-    eq('grid box: a remembered row from the top', S.galGridBox({ k: 1, gy: { e: 's', i: 1 }, x: { m: 's', o: 12 } }, 1, O).y, 184);
-    eq('grid box: a one-row window holds 1 row', S.galGridBox({ k: 2, x: { m: 's', o: 12 } }, 1, Object.assign({}, O, { n: 1 })).k, 1);
+    eq('grid box: a portrait picture is 2 rows by default, bottom-right, the strip inside', S.galGridBox(BR, 0.75, O), { x: 1184, y: 528, w: 204, h: 332, k: 2 });
+    eq('grid box: a landscape picture is 1 row by default', S.galGridBox(BR, 1.5, O).k, 1);
+    eq('grid box: each shape keeps its own rows', [S.galGridBox(Object.assign({ kp: 1, kl: 2 }, BR), 0.75, O).k, S.galGridBox(Object.assign({ kp: 1, kl: 2 }, BR), 1.5, O).k], [1, 2]);
+    eq('grid box: 1 row, the strip over the picture, never narrower than its controls', S.galGridBox(Object.assign({ kp: 1 }, BR), 0.75, O), { x: 1192, y: 700, w: 196, h: 160, k: 1 });
+    eq('grid box: grown rows past two full-page rows drop it to 1 row', S.galGridBox(Object.assign({ kp: 2 }, BR), 0.75, Object.assign({}, O, { h: 300, pitch: 312, n: 3 })).k, 1);
+    eq('grid box: grown rows under the cap keep 2', S.galGridBox(Object.assign({ kp: 2 }, BR), 0.75, Object.assign({}, O, { h: 165, pitch: 167 })).k, 2);
+    eq('grid box: a remembered row from the top', S.galGridBox({ kl: 1, gy: { e: 's', i: 1 }, x: { m: 's', o: 12 } }, 1, O).y, 184);
+    eq('grid box: a one-row window holds 1 row', S.galGridBox({ kl: 2, x: { m: 's', o: 12 } }, 1, Object.assign({}, O, { n: 1 })).k, 1);
     eq('grid row: a box at the bottom counts from the bottom', S.galGridRow(528, 2, { n: 5, pitch: 172 }), { e: 'e', i: 0 });
     eq('grid row: the second row counts from the top', S.galGridRow(190, 1, { n: 5, pitch: 172 }), { e: 's', i: 1 });
 }

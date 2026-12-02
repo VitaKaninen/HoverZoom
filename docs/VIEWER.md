@@ -746,7 +746,10 @@ the native menu stays.
 `midSave()`, first thing in the window-capture `mousedown`: a middle press inside `pointInPreview()`
 (hover or placed — geometry, because a hover preview is pointer-transparent and the press lands on
 the thumbnail) calls `saveOriginal(view.url, true)`: `GM_download` with `saveAs: false`, so it lands
-in the download folder (unless the browser always asks). `preventDefault` stops autoscroll;
+in the download folder (unless the browser always asks). Every save sends the page's URL as `Referer`
+(`saveHeaders(page)`, skipped on `referrerSites`): hotlink-protected CDNs answer 403 without it (media.pmatehunter.com,
+v0.512.0 — the preview played, the save failed). A `GM_download` refusal (a dialog save's `not_succeeded` aside: that is
+also Cancel) is retried once through `fetchForSave` + `saveBlob`. `preventDefault` stops autoscroll;
 `stopImmediatePropagation` + `claimClick()` keep the page and OLINT off it. `midSaveClick()` eats the
 `mouseup`/`auxclick`/`click` within `MENU_CLAIM_MS` — without it the link under a hover preview
 opens a tab. Window state is untouched. Buttons inside the window save too (no `isBoxControl()`).
