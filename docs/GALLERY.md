@@ -816,6 +816,10 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   - **`galBestOf` races a `SAVE_FETCH_MS` (120 s) deadline** (v0.344.0): a lookup that never settles (bare `fetch` in
     `fetchDoc`/`linkedMedia` has no timeout) held one worker forever, so `Promise.all` never ended — live on eporner,
     146/147, 0 failed, frozen 3+ min. Now it fails (`3`, retryable). A reload already recovered it (`1` → `0`).
+  - **The save's own deadline is on silence, not the whole file** (v0.514.0): `SAVE_FETCH_MS` re-arms on every byte
+    count that grows (`ctl.prog`, called from `saveProg`), so a large video at a capped ~400 KB/s finishes. Passed with
+    no bytes: aborted (`saveCtlCut`, `stalled` keeps it from counting as a hover cut) and marked `3`. No progress ever
+    reported: marked `3` but left running, as before — a manager that never reports progress cannot be told from a stall.
   - **The job carries the gallery's `title`/`site`** (v0.345.0), and the kept list (`hzGalLists`) its `info`: folder and
     name come from `pageInfos`, which is in memory and filled only by the page that fetched the gallery. Any other
     saving page (bfcache after Back/Forward, another tab) fell back to the host label — live: 134 of 400 files in

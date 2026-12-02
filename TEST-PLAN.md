@@ -551,8 +551,11 @@ Turn Endless back on afterwards.
      pmatehunter.com/sort/videos/, middle-click it. **Expect:** a row bottom-left at once with the file name, a bar
      and "x of y MB · speed · time left"; the network carries one download only (no 2-minute silent wait first);
      ✕ stops it ("Stopped"), a second middle-click then starts it again; left alone it turns green "Saved". Pin
-     the video: the seek bar shows the buffered part in light grey ahead of the blue played part; skip ahead and
-     the new stretch shows as its own grey block.
+     the video: the seek bar is blue where buffered and grey elsewhere (v0.514.0) — played through, all blue; skip
+     ahead and it shows blue, grey, then blue again round the playhead.
+9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
+     **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
+     about 2 minutes later with "no bytes arrived for 120 s".
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.

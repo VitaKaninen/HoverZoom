@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.513.0
+// @version      0.514.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -5309,18 +5309,17 @@
         vseekPaint();
     }
 
-    // The seek bar's track: played in the accent, every buffered stretch light grey, the rest dark (user v0.513.0). Inline !important: Dark Reader leaves it alone.
+    // The seek bar's track: every buffered stretch in the accent, the rest grey (user v0.514.0). Inline !important: Dark Reader leaves it alone.
     function vseekPaint() {
         if (!vseekEl || !vidEl || mediaEl !== vidEl) return;
-        const d = clipSecs(), pos = Number(vseekEl.value) / 10, acc = privTint() || '#89b4fa', buf = 'rgba(205,214,244,.5)', rest = 'rgba(205,214,244,.16)';
+        const d = clipSecs(), acc = privTint() || '#89b4fa', rest = 'rgba(205,214,244,.22)';
         const stops = [];
         let at = 0;
         const seg = function (c, a, b) { if (b <= a) return; if (a > at) stops.push(rest + ' ' + at + '%', rest + ' ' + a + '%'); stops.push(c + ' ' + a + '%', c + ' ' + b + '%'); at = b; };
         const r = [];
         try { const B = vidEl.buffered; if (d) for (let i = 0; i < B.length; i++) r.push([B.start(i) / d * 100, B.end(i) / d * 100]); } catch (e) { /* no ranges */ }
         r.sort(function (a, b) { return a[0] - b[0]; });
-        seg(acc, 0, pos);
-        r.forEach(function (x) { seg(buf, Math.max(x[0], at), Math.min(100, x[1])); });
+        r.forEach(function (x) { seg(acc, Math.max(x[0], at), Math.min(100, x[1])); });
         if (at < 100) stops.push(rest + ' ' + at + '%', rest + ' 100%');
         const g = 'linear-gradient(to right,' + stops.map(function (x) { return x.replace(/ (\d+(?:\.\d+)?)%$/, function (m, n) { return ' ' + (+n).toFixed(2) + '%'; }); }).join(',') + ') center / 100% 4px no-repeat';
         if (vseekEl.__bg === g) return;
@@ -7223,6 +7222,7 @@
     function svTime(sec) { sec = Math.max(0, Math.round(sec)); return sec >= 3600 ? Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0') : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
     // Bytes so far (of total, 0 unknown): the bar, and speed over the last few seconds.
     function saveProg(ctl, loaded, total) {
+        if (ctl && ctl.prog) ctl.prog(loaded);
         const row = ctl && ctl.row;
         if (!row || row.end || !(loaded >= 0)) return;
         const now = performance.now();
@@ -18740,7 +18740,7 @@
                 if (d.gate) { mark(i, '0'); continue; }     // paused while it waited its turn
                 const item = job.items[i], q = lg && lg.req(), ctl = { cut: false, h: [], wake: null }, own = netJob(tok, item, 'save');
                 d.live.add(ctl);
-                let hit = null, why = '', ok = false;
+                let hit = null, why = '', ok = false, stalled = false;
                 try {       // a throw here would end this worker with its picture left in flight, and the queue would never restart
                     try {       // a deadline, or one lookup that never answers holds the gallery at N-1 forever
                         let tm = 0;
@@ -18751,7 +18751,14 @@
                     } catch (e) { hit = null; why = String(e); }
                     if (!hit || !hit.url) why = why || 'no full-size file was found for it';
                     ok = hit && hit.url && !tok.cancelled && !ctl.cut ? await new Promise(function (res) {
-                        const t = setTimeout(function () { why = 'no answer in ' + Math.round(SAVE_FETCH_MS / 1000) + ' s'; res(false); }, SAVE_FETCH_MS);
+                        let t = 0, got = -1;        // a deadline on silence, not on the whole file: a large video at a capped speed takes as long as it takes
+                        const arm = function () { clearTimeout(t); t = setTimeout(function () {
+                            why = (got < 0 ? 'no answer in ' : 'no bytes arrived for ') + Math.round(SAVE_FETCH_MS / 1000) + ' s';
+                            if (got >= 0) { stalled = true; saveCtlCut(ctl); }      // never reported progress: it may still be fine, so left running
+                            res(false);
+                        }, SAVE_FETCH_MS); };
+                        arm();
+                        ctl.prog = function (n) { if (n > got) { got = n; arm(); } };
                         ctl.wake = function () { clearTimeout(t); res(false); };
                         Promise.resolve(saveOriginal(hit.url, true, function () { clearTimeout(t); res(true); }, job.href,
                             function (w) { clearTimeout(t); why = 'the download failed: ' + w; dbg('download all: a picture failed', { url: hit.url, error: w }); res(false); }, ctl))
@@ -18761,7 +18768,7 @@
                 d.live.delete(ctl);
                 if (q) q.done({ status: ok ? 200 : 0 });
                 if (tok.cancelled) return;
-                if (!ok && (ctl.cut || own.cutNow)) { mark(i, '0'); continue; }     // stopped for a hover: back to the front, not a failure
+                if (!ok && !stalled && (ctl.cut || own.cutNow)) { mark(i, '0'); continue; }     // stopped for a hover: back to the front, not a failure
                 if (ok) { galSavedItem(job.href, item); heldDel(hit.url); }
                 mark(i, ok ? '2' : '3', why, hit && hit.url);
             }

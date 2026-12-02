@@ -16,8 +16,12 @@ while debug is on; saves send the page as Referer (pmatehunter CDN 403s without 
 on the seek bar. Answered without code: widget fade is fullscreen/gallery only; Google's "Save" button in LibreWolf is
 Google's own; eporner's 340 KB mp4 is the full-size original (GIF 17.7 MB, thumbnail WebP 1.45 MB). Verified live in
 Chrome: an 82.7 MB pmatehunter save ran one download at the server's ~400 KB/s cap; the user has not confirmed the file
-arrived whole. Open: the ⤓ queue still fails any single file over `SAVE_FETCH_MS` (120 s) — large videos at 400 KB/s;
-parallel ranged chunks to beat the per-download cap were mentioned, not asked for (log first). No question to the user is open.
+arrived whole (user confirmed 2026-12-02). Parallel ranged chunks to beat the per-download cap were mentioned, not asked
+for (log first).
+
+**Handoff (session of 2026-12-02, v0.514.0):** ⤓ queue deadline is on silence, not the whole file (GALLERY.md); seek bar
+blue only where buffered (VIEWER.md). Seek bar checked on the test page with a faked gapped `buffered`; the ⤓ fix is
+**not run live** — TEST-PLAN 9b.5e.
 
 **Handoff (session of 2026-11-27):** the user asked for (1) the shared next-page finder → built v0.460.0/v0.461.0
 (`docs/NEXT-PAGE.md`; FS 0.92.0, OLINT 1.49.0); (2) TEST-PLAN 4.7 → the finder was checked live on eporner and two

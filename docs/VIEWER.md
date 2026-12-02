@@ -1249,9 +1249,9 @@ Play/pause, elapsed time, a scrubber, playback speed and sound, over the picture
 bar. Only over a clip (`.box.hasvid`), only placed (`.box.hot`), and only above `VCTL_MIN_H`
 (`.box.tall`) — below that it would cover the clip instead of sitting on it.
 
-**The scrubber's track** (user v0.513.0, `vseekPaint`, on `timeupdate`/`progress`/drag): an `appearance:none` range whose
-4 px track is an inline `!important` gradient — played in the accent, every `video.buffered` range light grey, the rest
-dark. Inline `!important` because Dark Reader rewrites a stylesheet gradient.
+**The scrubber's track** (user v0.514.0, `vseekPaint`, on `timeupdate`/`progress`/drag): an `appearance:none` range whose
+4 px track is an inline `!important` gradient — every `video.buffered` range in the accent, the rest grey; the played
+part has no colour of its own (user: a skip shows blue, grey, blue). v0.513.0 painted played blue and buffered light grey. Inline `!important` because Dark Reader rewrites a stylesheet gradient.
 
 **It floats, so it reserves nothing.** No `btnGutter()` slot, no `barMinW()`, no `bottomGap()`. This
 is the whole reason it is an overlay and not a second row: a reserved strip would have pushed the
