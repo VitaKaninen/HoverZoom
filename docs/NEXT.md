@@ -49,7 +49,8 @@ convert ticks per format → v0.504.0; (3) wheel zoom step retired, the picked c
 a quiet 30 s end note, Privacy tab, stored-data window, Forget recent, Run-switch dialogs, abandoned downloads dropped,
 request log off by default. Tested on the test page only. Last question to the user: add a small "logging is on"
 badge while an address-holding log (request log, judged-wrong log) is on? — superseded by the privacy redesign, built
-v0.507.0 (PRIVACY.md; TEST-PLAN 9b.5b, not run under Tampermonkey: `GM_getTab` tab memory and the activity note). LibreWolf private windows: privacy mode shows locked on (user checked, 2026-12-01). A stray empty file from a
+v0.507.0–v0.509.0 (PRIVACY.md; TEST-PLAN 9b.5b passed in Chrome incl. tab memory; not run: the activity note,
+the manager menu item itself). LibreWolf private windows: privacy mode shows locked on (user checked, 2026-12-01). A stray empty file from a
 mistaken command, `C:\Users\VitaKaninen\AppData\Local\splice.py`, is outside the project; the user was given a
 command to recycle it.
 

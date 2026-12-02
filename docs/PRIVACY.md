@@ -39,8 +39,13 @@ colour; flips to *Turn off privacy mode*; 3 s `privNote`) for `privacyFor` minut
 *until I turn it off*). Forever is for the user who runs with it always on, like a browser set to clear
 history on close (user 2026-12-01); it is not hidden — the menu label shows it, by intent, the same way an
 incognito window looks different. Not meant to protect a user caught at the machine while it is on.
-`privacyTint` (off by default): preview frame, widget border, settings panel border in `PRIV_TINT`
-(`privTint()`, `privTintAll()`); new ticks are mauve regardless. Other tabs follow via a `PRIV_KEY` listener.
+`privacyTint` (off by default): every blue accent turns mauve (user v0.509.0: "anywhere we use blue"). Our
+stylesheets write blue as `var(--hzacc,#89b4fa)`; `privAccent()` sets `--hzacc` (and `--hzacct` count text,
+`--hzaccg7/4` glows) on the page's `<html>`, which inherits into every shadow root (`all:initial` does not reset
+custom properties). **New blue in a stylesheet must be written `var(--hzacc,#89b4fa)`.** Also: preview frame
+(`applyLook`, normally the grey `borderColor`), widget `--border`/`--accent` (`twTheme`), panel border, gallery
+frames (`galMarkVars` `--hzm`). Left blue: the activity window (its own window). New ticks are mauve regardless.
+Checked live in Chrome (Dark Reader on) v0.509.0: chips, counts, panel, widget, preview frame, corner picture. Other tabs follow via a `PRIV_KEY` listener.
 An `ever` mode has no end note. `privTick()` (top frame, 1 s): from `until`, a note bottom-right of a page
 **in view** (`visibilityState`) counts down 30 s with *Keep it on 30 more minutes* / *Turn it off now*;
 then it turns off. Never a system notification, sound, title change or anything that flashes the

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.508.0
+// @version      0.509.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -550,7 +550,7 @@
             st.textContent = '.pw{font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:8px;' +
                 'padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.4)}' +
                 'button{font:inherit;font-size:12px;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:4px 10px;cursor:pointer}' +
-                'button.p{background:#89b4fa;color:#1e1e2e;border-color:#89b4fa}';
+                'button.p{background:var(--hzacc,#89b4fa);color:#1e1e2e;border-color:var(--hzacc,#89b4fa)}';
             r.appendChild(st);
             const box = document.createElement('div');
             box.className = 'pw';
@@ -884,10 +884,10 @@
             '.pa{font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + PRIV_TINT + ';border-radius:10px;' +
             'padding:14px 16px;width:340px;box-shadow:0 18px 60px rgba(0,0,0,.75);display:flex;flex-direction:column;gap:10px}' +
             '.h{font-weight:600}.n{color:#a6adc8;font-size:12px;line-height:1.4}label{display:flex;gap:8px;align-items:center;cursor:pointer}' +
-            'input{accent-color:#89b4fa;margin:0}select{font:inherit;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:3px 6px}' +
+            'input{accent-color:var(--hzacc,#89b4fa);margin:0}select{font:inherit;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:3px 6px}' +
             '.f{display:flex;gap:8px;justify-content:flex-end}' +
             'button{font:inherit;font-size:12px;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:4px 12px;cursor:pointer}' +
-            'button.p{background:#89b4fa;color:#1e1e2e;border-color:#89b4fa}';
+            'button.p{background:var(--hzacc,#89b4fa);color:#1e1e2e;border-color:var(--hzacc,#89b4fa)}';
         r.appendChild(st);
         const bg = document.createElement('div');
         bg.className = 'bg';
@@ -3959,7 +3959,7 @@
         const bg = dark ? 'rgba(24,24,37,.96)' : 'rgba(255,255,255,.97)';
         const edge = dark ? 'rgba(205,214,244,.45)' : 'rgba(30,30,46,.45)';
         const track = dark ? 'rgba(205,214,244,.30)' : 'rgba(30,30,46,.22)';
-        const arc = dark ? '#89b4fa' : '#1e66f5';
+        const arc = dark ? 'var(--hzacc,#89b4fa)' : 'var(--hzacc,#1e66f5)';
         host.style.setProperty('--spin-bg', bg);
         host.style.setProperty('--spin-edge', edge);
         host.style.setProperty('--spin-track', track);
@@ -4059,7 +4059,7 @@
             '.box.hot .cap .retry.on{display:block}',
             '.box.hot .cap .teach.on{display:block}',
             '.cap .teach svg{display:block;width:12px;height:12px;margin:3px auto;fill:currentColor}',
-            '.cap .teach:hover{background:#89b4fa;border-color:#89b4fa;color:#1e1e2e}',
+            '.cap .teach:hover{background:var(--hzacc,#89b4fa);border-color:var(--hzacc,#89b4fa);color:#1e1e2e}',
             '.cap .retry svg{display:block;width:12px;height:12px;margin:3px auto;fill:currentColor}',
             '.cap .retry:hover{background:#f9e2af;border-color:#f9e2af;color:#1e1e2e}',
             '.cap .vidoff svg{display:block;width:13px;height:13px;margin:2px auto;fill:none;',
@@ -4070,10 +4070,10 @@
             // Reverted from the shared 18px: the glyph is taller than the letters and the
             // extra pixel reads as low rather than centred.
             '.cap .block{line-height:16px}',
-            '.cap .aa.sharp{background:#89b4fa;border-color:#89b4fa;color:#1e1e2e}',
+            '.cap .aa.sharp{background:var(--hzacc,#89b4fa);border-color:var(--hzacc,#89b4fa);color:#1e1e2e}',
             '.cap .block:hover{background:#f38ba8;border-color:#f38ba8;color:#1e1e2e}',
             '.cap .vidoff:hover{background:#f9e2af;border-color:#f9e2af;color:#1e1e2e}',
-            '.cap .aa:hover{background:#89b4fa;border-color:#89b4fa;color:#1e1e2e}',
+            '.cap .aa:hover{background:var(--hzacc,#89b4fa);border-color:var(--hzacc,#89b4fa);color:#1e1e2e}',
 
             // ---- the zoom cluster: slider, then the readout that opens a field
             // Absolutely placed, like the buttons: a flex item's position depends on how wide the
@@ -4084,7 +4084,7 @@
             'display:flex;align-items:center;justify-content:flex-end;gap:' + BAR_ZOOM_GAP + 'px}',
             '.cap .zctl[hidden]{display:none}',
             '.cap .zslider{flex:none;width:' + BAR_SLIDER_W + 'px;height:14px;',
-            'margin:0;padding:0;accent-color:#89b4fa;cursor:pointer}',
+            'margin:0;padding:0;accent-color:var(--hzacc,#89b4fa);cursor:pointer}',
             '.cap .zslider[hidden]{display:none}',
             // Left-aligned in a fixed-width slot: the slot is wide enough for "3,200%", so
             // right-aligning it left a hole between the slider and a short reading like "26%".
@@ -4097,7 +4097,7 @@
             '.box.hot .cap .zval:hover{background:#313244;color:#cdd6f4}',
             '.cap .zin{width:100%;box-sizing:border-box;padding:0 3px;text-align:right;',
             'font:11px/16px system-ui,sans-serif;color:#cdd6f4;background:#313244;',
-            'border:1px solid #89b4fa;border-radius:3px;outline:none}',
+            'border:1px solid var(--hzacc,#89b4fa);border-radius:3px;outline:none}',
             '.cap .zin[hidden]{display:none}',
             // ---- the video strip: floats OVER the picture, so it costs no layout at all —
             // no gutter, no minFrameW(), no reserved height. Shown only over a clip.
@@ -4114,7 +4114,7 @@
             '.vctl .vtime{flex:none;min-width:62px;font-variant-numeric:tabular-nums;',
             'letter-spacing:.02em;color:#bac2de;white-space:nowrap}',
             '.vctl .vseek{flex:1;min-width:0;height:14px;margin:0;padding:0;',
-            'accent-color:#89b4fa;cursor:pointer}',
+            'accent-color:var(--hzacc,#89b4fa);cursor:pointer}',
             '.vctl .vrate{flex:none;padding:0 5px;height:18px;line-height:18px;border-radius:4px;',
             'cursor:pointer;font-variant-numeric:tabular-nums;font-weight:600;color:#bac2de}',
             '.vctl .vrate:hover,.vctl .vrate.open{background:rgba(205,214,244,.18);color:#cdd6f4}',
@@ -4138,7 +4138,7 @@
             '.vvol input{-webkit-appearance:slider-vertical;appearance:slider-vertical;',
             'writing-mode:vertical-lr;direction:rtl;-moz-orient:vertical;',
             'width:16px;height:' + VOL_TRACK + 'px;margin:0;padding:0;',
-            'accent-color:#89b4fa;cursor:pointer}',
+            'accent-color:var(--hzacc,#89b4fa);cursor:pointer}',
 
             // ---- the speed menu, opening upward out of the strip
             '.spop{position:absolute;bottom:100%;margin-bottom:6px;display:none;z-index:5;',
@@ -4149,13 +4149,13 @@
             '.spop .opt{padding:4px 8px;border-radius:4px;cursor:pointer;',
             'font-variant-numeric:tabular-nums;white-space:nowrap}',
             '.spop .opt:hover{background:#313244}',
-            '.spop .opt.on{background:#89b4fa;color:#1e1e2e;font-weight:700}',
+            '.spop .opt.on{background:var(--hzacc,#89b4fa);color:#1e1e2e;font-weight:700}',
             '.spop .sep{height:1px;margin:4px 2px;background:rgba(205,214,244,.16)}',
             '.spop .custom{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 8px}',
             '.spop .custom input{width:46px;box-sizing:border-box;padding:2px 4px;',
             'font:11px system-ui,sans-serif;color:#cdd6f4;background:#313244;',
             'border:1px solid #45475a;border-radius:4px;outline:none}',
-            '.spop .custom input:focus{border-color:#89b4fa}',
+            '.spop .custom input:focus{border-color:var(--hzacc,#89b4fa)}',
             '.spop .custom span{color:#7f849c}',
             '.pop{position:fixed;left:0;top:0;display:none;',
             'z-index:4;width:250px;background:rgba(30,30,46,.98);border:1px solid #45475a;',
@@ -4168,13 +4168,13 @@
             '.pop .acts button{font:11px system-ui,sans-serif;padding:4px 10px;border-radius:5px;',
             'border:1px solid #45475a;background:#313244;color:#cdd6f4;cursor:pointer}',
             '.pop .acts button.go{background:#f38ba8;border-color:#f38ba8;color:#1e1e2e;font-weight:700}',
-            '.pop .acts button.ok{background:#89b4fa;border-color:#89b4fa;color:#1e1e2e;font-weight:700}',
+            '.pop .acts button.ok{background:var(--hzacc,#89b4fa);border-color:var(--hzacc,#89b4fa);color:#1e1e2e;font-weight:700}',
             '.pop.teachpop{width:300px}',
             '.pop .field{padding:8px 10px 0}',
             '.pop .field input{display:block;width:100%;box-sizing:border-box;padding:4px 6px;',
             'font:11px system-ui,sans-serif;color:#cdd6f4;background:#313244;',
             'border:1px solid #45475a;border-radius:4px;outline:none}',
-            '.pop .field input:focus{border-color:#89b4fa}',
+            '.pop .field input:focus{border-color:var(--hzacc,#89b4fa)}',
             '.pop .field[hidden]{display:none}',
             '.pop .msg{padding:6px 10px 0;color:#bac2de}',
             '.pop .msg:empty{display:none}',
@@ -4199,7 +4199,7 @@
             '.seamnote.on{opacity:.9;transition:none}',
             '.bigchip{position:fixed;z-index:3;display:none;width:28px;height:28px;box-sizing:border-box;align-items:center;justify-content:center;' +
                 'border-radius:8px;background:#1e1e2e;border:1px solid #45475a;cursor:pointer;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.6)}',
-            '.bigchip.on{display:flex}.bigchip:hover{background:#313244}.bigchip svg{width:16px;height:16px;fill:#89b4fa}',
+            '.bigchip.on{display:flex}.bigchip:hover{background:#313244}.bigchip svg{width:16px;height:16px;fill:var(--hzacc,#89b4fa)}',
             '.tznote{position:fixed;z-index:3;display:none;pointer-events:none;white-space:nowrap;padding:3px 8px;border-radius:6px;' +
                 'background:#1e1e2e;border:1px solid #45475a;color:#cdd6f4;font:12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.6)}',
             '.tznote.on{display:block}.tznote.found{color:#a6e3a1}',
@@ -11385,7 +11385,12 @@
         });
         el.style.colorScheme = scheme;
     }
-    function twTheme() { if (tw) { twPaint(tw.box, usDock.theme().scheme); const t = privTint(); if (t) tw.box.style.setProperty('--border', t); } }
+    function twTheme() {
+        if (!tw) return;
+        twPaint(tw.box, usDock.theme().scheme);
+        const t = privTint();
+        if (t) ['border', 'accent'].forEach(function (k) { tw.box.style.setProperty('--' + k, t); tw.box.style.setProperty('--darkreader-border--' + k, t); });
+    }
 
     // The reminder colour put on (or taken off) what is drawn now: widget, preview frame, settings panel, ticks.
     function privTintAll() {
@@ -11393,6 +11398,16 @@
         try { applyLook(); } catch (e) { /* no preview */ }
         try { if (panelHost && panelHost.__panel) panelHost.__panel.style.borderColor = privTint() || ''; } catch (e) { /* no panel */ }
         try { galMarkSoon(); } catch (e) { /* no marks */ }
+        try { [galHost, galTopHost, galFlyHost].forEach(galMarkVars); } catch (e) { /* no gallery */ }
+        privAccent();
+    }
+    // Every blue accent in our stylesheets reads var(--hzacc, blue): set on the page root, it reaches every shadow root.
+    function privAccent() {
+        const r = document.documentElement, t = privTint();
+        if (!r) return;
+        [['--hzacc', t], ['--hzacct', t], ['--hzaccg7', t && 'rgba(203,166,247,.7)'], ['--hzaccg4', t && 'rgba(203,166,247,.4)']].forEach(function (v) {
+            if (v[1]) r.style.setProperty(v[0], v[1]); else r.style.removeProperty(v[0]);
+        });
     }
 
     // The widget's stylesheet; the colour editor's sample wears the same one.
@@ -15186,7 +15201,9 @@
 
     // The corner picture's frame and the cell marks: Dark Reader's own rendering of #89b4fa, pinned so it does not convert it again.
     function galMarkVars(el) {
-        [['hzm', '#063685'], ['hzmg', 'rgba(6,54,133,.55)']].forEach(function (v) {
+        if (!el) return;
+        const t = privTint();
+        [['hzm', t || '#063685'], ['hzmg', t ? 'rgba(203,166,247,.55)' : 'rgba(6,54,133,.55)']].forEach(function (v) {
             el.style.setProperty('--' + v[0], v[1]);
             ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + v[0], v[1]); });     // Dark Reader's copy of the sheet reads these
         });
@@ -15221,7 +15238,7 @@
             '.strip.one .r.pg{display:none}.strip .b[hidden]{display:none}' +
             '.strip.out{width:max-content}.strip.out .t{padding:0 6px}' +
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
-            '.strip .b.busy,.strip .b.busy:hover{background:#11111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.8);color:#89b4fa;cursor:progress}' +
+            '.strip .b.busy,.strip .b.busy:hover{background:#11111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.8);color:var(--hzacc,#89b4fa);cursor:progress}' +
             '.strip .b:hover{background:var(--btnHover)}.strip .b.faint{opacity:.35;cursor:default}.strip .b.faint:hover{background:var(--btn)}' +
             '.strip .no,.strip .b.gx{color:#f38ba8}' +
             '.strip .lt{color:#f9e2af}.strip .gr{color:#6c7086;font-weight:400}' +
@@ -15236,7 +15253,7 @@
             '.strip .dl .top{display:flex;align-items:center;gap:6px}.strip .dl .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
             '.strip .dl .x,.strip .dl .fb{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;white-space:nowrap}.strip .dl .x:hover,.strip .dl .fb:hover{background:var(--btnHover)}.strip .dl .fb[hidden]{display:none}' +
             '.strip .dl .bar{display:flex;height:4px;border-radius:2px;overflow:hidden;background:#45475a}.strip .dl .bar[hidden]{display:none}.strip .dl .bar i{flex:none;height:100%}' +
-            '.strip .dl .bar i.pd{background:#89b4fa}.strip .dl .bar i.pf{background:#f38ba8}' +
+            '.strip .dl .bar i.pd{background:var(--hzacc,#89b4fa)}.strip .dl .bar i.pf{background:#f38ba8}' +
             '.strip.out .dl{min-width:200px}' +
             '.strip.own{border:3px solid var(--hzm);box-shadow:0 0 14px 2px var(--hzmg),0 8px 22px rgba(0,0,0,.6)}' +
             '.strip.edit:not(.in){outline:2px dashed #f9e2af;outline-offset:3px}' +
@@ -15274,7 +15291,7 @@
             '.fly.edit .tools,.fly.asking .tools{display:none}' +
             '.fly .tools span{display:flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
-            '.fly .tools span:hover{background:#313244;color:#89b4fa}' +
+            '.fly .tools span:hover{background:#313244;color:var(--hzacc,#89b4fa)}' +
             '.fly .tools span .fsi{display:block;width:14px;height:14px}' +
             '.fly .tools span{pointer-events:auto}' +
             '.fly .tools span:not(.fd){opacity:.6;transition:opacity .15s ease}.fly:hover .tools span:not(.fd){opacity:1}' +     // ✕ ⛶ rest at 60 %, as the preview's ✕ (user)
@@ -15287,30 +15304,30 @@
             '.fly.edit .endl,.fly.asking .endl{display:none}' +
             '.fly .endl>*{display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:12px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
-            '.fly .endl>*:hover{background:#313244;color:#89b4fa}' +
-            '.fly .endl input{margin:0;width:13px;height:13px;accent-color:#89b4fa;cursor:pointer}' +
+            '.fly .endl>*:hover{background:#313244;color:var(--hzacc,#89b4fa)}' +
+            '.fly .endl input{margin:0;width:13px;height:13px;accent-color:var(--hzacc,#89b4fa);cursor:pointer}' +
             '.fly .endl>label.last{opacity:1;pointer-events:auto;color:#f9e2af}.fly .endl>label.last input{accent-color:#f9e2af}' +
             '.fly .endl .l,.hzst .l{display:none}.fly .endl>*:hover .l,.fly:hover .hzst .l,.hzst.fix .l{display:inline}.fly:hover .hzst .s,.hzst.fix .s{display:none}' +
             '.fly .endl:not(.top){gap:4px}.fly .endl:not(.top)>label{height:20px;border-radius:10px}' +
             '.fly .endl>.hzst{position:static;display:block;height:auto;padding:0 7px;border-radius:9px;font-size:11px;line-height:1.15;text-align:left;cursor:default}' +
             '.fly .endl>.hzst:hover{background:rgba(30,30,46,.92);color:#cdd6f4}' +
-            '.menu.info{padding:6px 2px}.menu.info .lb.hp{max-width:440px;padding:3px 10px;color:#cdd6f4;font-size:12px}.menu .lb.hp b{color:#89b4fa;font-weight:600}' +
+            '.menu.info{padding:6px 2px}.menu.info .lb.hp{max-width:440px;padding:3px 10px;color:#cdd6f4;font-size:12px}.menu .lb.hp b{color:var(--hzacc,#89b4fa);font-weight:600}' +
             '.menu[hidden]{display:none}' +
             '.menu{position:fixed;z-index:5;min-width:240px;padding:4px;box-sizing:border-box;background:#1e1e2e;border:1px solid #45475a;border-radius:8px;' +
             'box-shadow:0 8px 28px rgba(0,0,0,.6);color:#cdd6f4;font:13px/1.3 system-ui,sans-serif;pointer-events:auto}' +
             '.menu .it{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:5px;cursor:pointer;white-space:nowrap}' +
-            '.menu .it:hover{background:#313244}.menu .ck{flex:none;width:16px;text-align:center;color:#89b4fa}' +
+            '.menu .it:hover{background:#313244}.menu .ck{flex:none;width:16px;text-align:center;color:var(--hzacc,#89b4fa)}' +
             '.menu .ck.cb,.menu .ck.rd{width:12px;height:12px;margin:0 2px;box-sizing:border-box;border:1.5px solid #6c7086;border-radius:3px;' +
             'color:#1e1e2e;font:bold 10px/9px system-ui,sans-serif}.menu .ck.rd{border-radius:50%}' +
-            '.menu .ck.cb.on{background:#89b4fa;border-color:#89b4fa}.menu .ck.rd.on{border-color:#89b4fa;background:#89b4fa;box-shadow:inset 0 0 0 2px #1e1e2e}' +
-            '.menu .it.act span:last-child{color:#89b4fa}.menu svg{width:13px;height:13px;fill:currentColor;vertical-align:-2px}' +
+            '.menu .ck.cb.on{background:var(--hzacc,#89b4fa);border-color:var(--hzacc,#89b4fa)}.menu .ck.rd.on{border-color:var(--hzacc,#89b4fa);background:var(--hzacc,#89b4fa);box-shadow:inset 0 0 0 2px #1e1e2e}' +
+            '.menu .it.act span:last-child{color:var(--hzacc,#89b4fa)}.menu svg{width:13px;height:13px;fill:currentColor;vertical-align:-2px}' +
             '.menu .x{position:absolute;top:4px;right:4px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;color:#a6adc8}' +
             '.menu .x:hover{background:#313244;color:#f38ba8}' +
             '.menu .sep{height:1px;margin:4px 6px;background:#45475a}' +
             '.menu .lb{padding:6px 10px 2px 28px;color:#6c7086;font-size:11px}.menu .lb.hp{padding-top:2px;max-width:300px}' +
-            '.pend[hidden]{display:none}.pend{position:fixed;box-sizing:border-box;border:3px solid #89b4fa;border-radius:8px;' +
-            'box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 16px 3px rgba(137,180,250,.7);animation:hzpend .8s ease-in-out infinite alternate}' +
-            '@keyframes hzpend{to{border-color:#cdd6f4;box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 4px 1px rgba(137,180,250,.4)}}' +
+            '.pend[hidden]{display:none}.pend{position:fixed;box-sizing:border-box;border:3px solid var(--hzacc,#89b4fa);border-radius:8px;' +
+            'box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 16px 3px var(--hzaccg7,rgba(137,180,250,.7));animation:hzpend .8s ease-in-out infinite alternate}' +
+            '@keyframes hzpend{to{border-color:#cdd6f4;box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 4px 1px var(--hzaccg4,rgba(137,180,250,.4))}}' +
             '.diag{position:fixed;right:16px;bottom:16px;width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px;' +
             'background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:8px;pointer-events:auto;' +
             'font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}' +
@@ -15914,7 +15931,7 @@
         s.picW = N + ' / ' + N + (ch ? ' (' + ch.tot + ')' : '');      // galFullW measures this: the widest the row gets in this gallery
     }
 
-    const GAL_TIP_P = '#89b4fa', GAL_TIP_G = '#a6e3a1';     // P: and G: on the page row, and Page / Gallery in their tips
+    const GAL_TIP_P = 'var(--hzacc,#89b4fa)', GAL_TIP_G = '#a6e3a1';     // P: and G: on the page row, and Page / Gallery in their tips
 
     // ▶ on the last page: "No more pages" in red for GAL_NOMORE_MS, and ✕ beside ▶ until the page changes.
     let galNoMoreUntil = 0, galNoMoreT = 0, galNoMoreSet = null, galNoMoreText = 'No more pages';
@@ -18633,13 +18650,13 @@
             '.x{flex:none;cursor:pointer;color:#f38ba8;font-size:12px;line-height:12px;padding:1px 3px;border-radius:3px;user-select:none}.x:hover{background:#45475a}' +
             '.fb{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;user-select:none;white-space:nowrap}.fb:hover{background:#45475a}.fb[hidden]{display:none}' +
             '.bar{display:flex;height:4px;border-radius:2px;overflow:hidden;background:#45475a}.bar[hidden]{display:none}.bar i{flex:none;height:100%}' +
-            '.bar i.pd{background:#89b4fa}.bar i.pf{background:#f38ba8}' +
+            '.bar i.pd{background:var(--hzacc,#89b4fa)}.bar i.pf{background:#f38ba8}' +
             '.fl{padding:4px 6px;max-height:min(50vh,360px);overflow:auto}.fl[hidden]{display:none}' +
             '.fh,.fg,.fr{display:flex;align-items:center;gap:6px}.fh{font-weight:600;margin-bottom:2px}' +
             '.fh .t,.fg .t,.fr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
             '.fg{color:#a6adc8;margin-top:4px}.fr{padding:2px 0}' +
             '.fr img{width:28px;height:28px;object-fit:cover;border-radius:3px;flex:none;background:#313244}' +
-            '.bt{flex:none;cursor:pointer;color:#89b4fa;padding:1px 4px;border-radius:3px;user-select:none;white-space:nowrap}.bt:hover{background:#45475a}' +
+            '.bt{flex:none;cursor:pointer;color:var(--hzacc,#89b4fa);padding:1px 4px;border-radius:3px;user-select:none;white-space:nowrap}.bt:hover{background:#45475a}' +
             '.bt.off{color:#6c7086;cursor:default}.bt.off:hover{background:none}';
         root.appendChild(css);
         dlStripEl = document.createElement('div');
@@ -18856,6 +18873,7 @@
         const c = document.createElementNS(NS, 'circle');
         c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '10.5');
         c.setAttribute('fill', '#89b4fa');
+        c.style.fill = 'var(--hzacc,#89b4fa)';
         svg.appendChild(c);
         const a = document.createElementNS(NS, 'path');
         a.setAttribute('d', 'M12 6.5v8M8.2 11l3.8 3.8 3.8-3.8M7.5 17.5h9');
@@ -19948,10 +19966,10 @@
         'background:rgba(30,30,46,.92);border:1px solid #45475a;box-shadow:0 2px 8px rgba(0,0,0,.5)}' +
         '.p>*{display:block;flex:none;cursor:pointer}svg{display:block}' +
         '[data-hz-door]{order:1;display:flex;align-items:center;justify-content:center;width:20px;height:20px}' +
-        '[data-hz-door].off{display:none}[data-hz-door] svg{width:13px;height:13px;fill:#89b4fa}[data-hz-door].wait svg{fill:#a6adc8}' +
+        '[data-hz-door].off{display:none}[data-hz-door] svg{width:13px;height:13px;fill:var(--hzacc,#89b4fa)}[data-hz-door].wait svg{fill:#a6adc8}' +
         '[data-hz-door].open svg{width:15px;height:15px;fill:#f9e2af}' +
         '[data-hz-door].n{width:auto;min-width:20px;gap:3px;padding:0 2px;box-sizing:border-box}' +
-        '[data-hz-door] b{font:600 11px/1 system-ui,sans-serif;color:#cdd6f4;font-variant-numeric:tabular-nums}' +
+        '[data-hz-door] b{font:600 11px/1 system-ui,sans-serif;color:var(--hzacct,#cdd6f4);font-variant-numeric:tabular-nums}' +
         '[data-hz-seen]{order:2;width:20px;height:20px}[data-hz-seen="2"]{width:28px}[data-hz-saved]{order:3;width:18px;height:18px}';
 
     // Every mark of one kind on the page, inside the pills.
@@ -21412,7 +21430,7 @@
     // -------------------------------------------------------------- settings UI
 
     const C = { base: '#1e1e2e', surface: '#313244', surface2: '#45475a', text: '#cdd6f4',
-        sub: '#a6adc8', blue: '#89b4fa', green: '#a6e3a1', red: '#f38ba8', yellow: '#f9e2af' };
+        sub: '#a6adc8', blue: 'var(--hzacc,#89b4fa)', green: '#a6e3a1', red: '#f38ba8', yellow: '#f9e2af' };
 
     let panelHost = null;
     let panelFlush = null;      // commits an open "edit as text" box, whatever closes the panel
@@ -21519,7 +21537,7 @@
             '.row label{flex:1;cursor:pointer}',
             '[hidden]{display:none!important}',     // .entries and .addrow are flex: [hidden] lost to them
             '.hint{display:block;font-size:11px;color:' + C.sub + ';margin-top:1px}',
-            '.row label svg{width:13px;height:13px;fill:#89b4fa;vertical-align:-2px}',
+            '.row label svg{width:13px;height:13px;fill:var(--hzacc,#89b4fa);vertical-align:-2px}',
             '.row label .lt,h3>span{cursor:default}',
             'h3{display:flex;align-items:center;gap:10px}',
             'h3>select{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}',
@@ -23256,6 +23274,7 @@
     if (isTopFrame && typeof GM_addValueChangeListener === 'function') {
         try { GM_addValueChangeListener(PRIV_KEY, function (n, o, v, remote) { if (!remote) return; privState(true); privacyOn(); refreshSiteMenu(); privTintAll(); }); } catch (e) { /* not every manager */ }
     }
+    setTimeout(privAccent, 0);
     tabHeldLoad(function () { Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); });
 
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
