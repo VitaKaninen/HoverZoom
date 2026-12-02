@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.512.0
+// @version      0.513.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4146,8 +4146,12 @@
             ...vbtnCss(),
             '.vctl .vtime{flex:none;min-width:62px;font-variant-numeric:tabular-nums;',
             'letter-spacing:.02em;color:#bac2de;white-space:nowrap}',
-            '.vctl .vseek{flex:1;min-width:0;height:14px;margin:0;padding:0;',
-            'accent-color:var(--hzacc,#89b4fa);cursor:pointer}',
+            '.vctl .vseek{flex:1;min-width:0;height:14px;margin:0;padding:0;-webkit-appearance:none;appearance:none;',
+            'background:transparent;cursor:pointer;border-radius:2px}',
+            '.vctl .vseek::-webkit-slider-runnable-track{height:14px;background:transparent}',
+            '.vctl .vseek::-moz-range-track{height:14px;background:transparent}',
+            '.vctl .vseek::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:1px;border-radius:50%;background:var(--hzacc,#89b4fa);border:0}',
+            '.vctl .vseek::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--hzacc,#89b4fa);border:0}',
             '.vctl .vrate{flex:none;padding:0 5px;height:18px;line-height:18px;border-radius:4px;',
             'cursor:pointer;font-variant-numeric:tabular-nums;font-weight:600;color:#bac2de}',
             '.vctl .vrate:hover,.vctl .vrate.open{background:rgba(205,214,244,.18);color:#cdd6f4}',
@@ -5248,6 +5252,7 @@
         vctlEl.appendChild(ratePopEl);
 
         vidEl.addEventListener('timeupdate', syncVideoTime);
+        vidEl.addEventListener('progress', vseekPaint);
         vidEl.addEventListener('durationchange', syncVideoTime);
         vidEl.addEventListener('play', syncVideoCtl);
         vidEl.addEventListener('pause', syncVideoCtl);
@@ -5301,6 +5306,26 @@
         const t = isFinite(vidEl.currentTime) ? vidEl.currentTime : 0;
         vtimeEl.textContent = fmtTime(t) + ' / ' + fmtTime(d);
         if (!seekDrag) vseekEl.value = String(d ? Math.round((t / d) * 1000) : 0);
+        vseekPaint();
+    }
+
+    // The seek bar's track: played in the accent, every buffered stretch light grey, the rest dark (user v0.513.0). Inline !important: Dark Reader leaves it alone.
+    function vseekPaint() {
+        if (!vseekEl || !vidEl || mediaEl !== vidEl) return;
+        const d = clipSecs(), pos = Number(vseekEl.value) / 10, acc = privTint() || '#89b4fa', buf = 'rgba(205,214,244,.5)', rest = 'rgba(205,214,244,.16)';
+        const stops = [];
+        let at = 0;
+        const seg = function (c, a, b) { if (b <= a) return; if (a > at) stops.push(rest + ' ' + at + '%', rest + ' ' + a + '%'); stops.push(c + ' ' + a + '%', c + ' ' + b + '%'); at = b; };
+        const r = [];
+        try { const B = vidEl.buffered; if (d) for (let i = 0; i < B.length; i++) r.push([B.start(i) / d * 100, B.end(i) / d * 100]); } catch (e) { /* no ranges */ }
+        r.sort(function (a, b) { return a[0] - b[0]; });
+        seg(acc, 0, pos);
+        r.forEach(function (x) { seg(buf, Math.max(x[0], at), Math.min(100, x[1])); });
+        if (at < 100) stops.push(rest + ' ' + at + '%', rest + ' 100%');
+        const g = 'linear-gradient(to right,' + stops.map(function (x) { return x.replace(/ (\d+(?:\.\d+)?)%$/, function (m, n) { return ' ' + (+n).toFixed(2) + '%'; }); }).join(',') + ') center / 100% 4px no-repeat';
+        if (vseekEl.__bg === g) return;
+        vseekEl.__bg = g;
+        paintOver(vseekEl, 'background', g);
     }
 
     function syncVideoCtl() {
@@ -6983,6 +7008,9 @@
 
     // ---- converting on save: the file's own bytes decide its format, never its name
     const SAVE_FETCH_MS = 120000;
+    const SAVE_STALL_MS = 30000;      // a save's own fetch gives up after this long with no bytes arriving
+    const SAVE_HEAD = 65536;          // bytes read to learn a file's format before converting
+    const SAVE_VIDEO_RE = /\.(?:mp4|m4v|webm|mov|mkv|ogv)(?:[?#]|$)/i;
     const CONVERT_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
     const CONVERT_FROM = [['avif', 'AVIF'], ['webp', 'WebP'], ['png', 'PNG'], ['jpg', 'JPEG'], ['gif', 'GIF'], ['jxl', 'JXL']];
@@ -6995,17 +7023,31 @@
     // The Referer a save sends: the page the file came from, as the page's own <img>/<video> does (hotlink-protected CDNs answer 403 without it).
     function saveHeaders(page) { return noReferrerHere() || !/^https?:/.test(page || '') ? {} : { Referer: page }; }
 
-    function fetchForSave(url, ctl, page) {
+    // The file by the manager with the page's Referer; null on failure or a SAVE_STALL_MS stall. head: only its first bytes ({buf, type, whole}); a video or a server ignoring Range stops early.
+    function fetchForSave(url, ctl, page, head) {
         return new Promise(function (res) {
-            let settled = false;
-            const fin = function (v) { if (!settled) { settled = true; res(v); } };
-            setTimeout(function () { fin(null); }, SAVE_FETCH_MS);
+            let settled = false, t = 0, h = null;
+            const fin = function (v) { if (!settled) { settled = true; clearTimeout(t); res(v); } };
+            const stop = function (v) { try { if (h) h.abort(); } catch (e) { /* settled */ } fin(v); };
+            const arm = function () { clearTimeout(t); t = setTimeout(function () { stop(null); }, SAVE_STALL_MS); };
+            const hd = saveHeaders(page), type = function (r) { const m = /^content-type:\s*([^;\r\n]+)/im.exec((r && r.responseHeaders) || ''); return m ? m[1].trim().toLowerCase() : ''; };
+            if (head) hd.Range = 'bytes=0-' + (head - 1);
+            arm();
             try {
-                saveCtlKeep(ctl, GM_xmlhttpRequest({
-                    method: 'GET', url: url, responseType: 'arraybuffer', timeout: SAVE_FETCH_MS, headers: saveHeaders(page),
-                    onload: function (r) { fin(r.status && (r.status < 200 || r.status >= 300) ? null : r.response || null); },
+                h = saveCtlKeep(ctl, GM_xmlhttpRequest({
+                    method: 'GET', url: url, responseType: 'arraybuffer', headers: hd,
+                    onreadystatechange: function (r) { if (head && r.readyState >= 2 && /^video\//.test(type(r))) stop({ buf: null, type: type(r) }); },
+                    onprogress: function (p) {
+                        arm();
+                        if (head) { if (p.loaded > head * 4) stop({ buf: null, type: '' }); return; }
+                        saveProg(ctl, p.loaded, p.lengthComputable === false ? 0 : p.total);
+                    },
+                    onload: function (r) {
+                        const ok = !(r.status && (r.status < 200 || r.status >= 300));
+                        fin(head ? { buf: ok ? r.response || null : null, type: type(r), whole: r.status === 200 } : ok ? r.response || null : null);
+                    },
                     onerror: function () { fin(null); },
-                    ontimeout: function () { fin(null); },
+                    onabort: function () { fin(null); },
                 }));
             } catch (e) { fin(null); }
         });
@@ -7064,7 +7106,7 @@
         try {
             saveCtlKeep(ctl, GM_download({ url: obj, name: saveFolderFor(page) + name, saveAs: !quiet,
                 onload: function () { setTimeout(function () { URL.revokeObjectURL(obj); }, 60000); if (done) done(); },
-                onerror: function (r) { if (ctl && ctl.cut) return; dbg('manager refused the converted file', { error: r && r.error }); if (!(r && r.error === 'not_succeeded')) viaLink(); else if (fail) fail(r.error); } }));
+                onerror: function (r) { if (ctl && ctl.cut) return; dbg('manager refused the converted file', { error: r && r.error }); if (!(r && r.error === 'not_succeeded')) viaLink(); else if (fail) fail(r.error); else saveRowEnd(ctl, 'failed', r.error); } }));
         } catch (e) { viaLink(); }
     }
 
@@ -7075,17 +7117,35 @@
         if (!held && quiet && !/^(data|blob):/.test(url)) { const b = await heldGet(url); if (b) { held = { blob: b }; dbg('saving kept bytes from disk', url); } }
         const asServed = function () { if (held) saveHeld(held.blob, url, quiet, done, page, fail, ctl); else saveAsServed(url, quiet, done, page, fail, ctl); };
         if (cfg.saveConvert === 'off' || (!held && typeof GM_xmlhttpRequest !== 'function') || /^(data|blob):/.test(url)) { asServed(); return; }
-        if (!fail) toast('Saving…', 60000);
-        const buf = held ? await held.blob.arrayBuffer().catch(function () { return null; }) : await fetchForSave(url, ctl, page);
+        if (!held && SAVE_VIDEO_RE.test(url)) { asServed(); return; }     // never converted: one download, no fetch first
+        const row = !!(ctl && ctl.row);
+        if (!fail && !row) toast('Saving…', 60000);
+        let buf = null;
+        if (held) buf = await held.blob.arrayBuffer().catch(function () { return null; });
+        else {
+            saveStage(ctl, 'Checking the file…');
+            const hd = await fetchForSave(url, ctl, page, SAVE_HEAD);
+            if (ctl && ctl.cut) return;
+            const f0 = hd && hd.buf ? sniffFormat(new Uint8Array(hd.buf, 0, Math.min(4096, hd.buf.byteLength))) : null;
+            if (!hd || !hd.buf || /^video\//.test(hd.type) || !f0 || (f0.fmt !== 'gif' && !convertWanted(f0))) { if (!fail && !row) hideTip(); asServed(); return; }
+            if (hd.whole) buf = hd.buf;
+            else { saveStage(ctl, 'Fetching to convert…'); buf = await fetchForSave(url, ctl, page); }
+        }
         if (ctl && ctl.cut) return;
         const fmt = buf ? sniffFormat(new Uint8Array(buf, 0, Math.min(4096, buf.byteLength))) : null;
         if (fmt && fmt.fmt === 'gif') fmt.animated = gifFrames(new Uint8Array(buf)) !== 1;
-        if (!convertWanted(fmt)) { if (!fail) hideTip(); asServed(); return; }
-        if (!fail) toast('Converting ' + fmt.fmt.toUpperCase() + ' to ' + cfg.saveConvert.toUpperCase() + '…', 60000);
+        if (!convertWanted(fmt)) {
+            if (!fail && !row) hideTip();
+            if (buf && !held) saveBlob(new Blob([buf]), saveName(url, page), quiet, done, url, page, fail, ctl);     // already here: never fetched twice
+            else asServed();
+            return;
+        }
+        saveStage(ctl, 'Converting…');
+        if (!fail && !row) toast('Converting ' + fmt.fmt.toUpperCase() + ' to ' + cfg.saveConvert.toUpperCase() + '…', 60000);
         const out = await convertBytes(buf, fmt);
         if (ctl && ctl.cut) return;
-        if (!out) { if (!fail) toast('Could not convert this ' + fmt.fmt.toUpperCase() + '; saved as it is', 3000); saveAsServed(url, quiet, done, page, fail, ctl); return; }
-        if (!fail) hideTip();
+        if (!out) { if (!fail && !row) toast('Could not convert this ' + fmt.fmt.toUpperCase() + '; saved as it is', 3000); saveAsServed(url, quiet, done, page, fail, ctl); return; }
+        if (!fail && !row) hideTip();
         saveBlob(out, saveName(url, page, cfg.saveConvert), quiet, done, url, page, fail, ctl);
     }
 
@@ -7106,30 +7166,114 @@
         } catch (e) { back(String(e)); }
     }
 
+    // ---- save rows (user v0.513.0): a middle-click save's stage, bar, size, speed and time left, with ✕ to stop it; bottom-left
+    let svHost = null, svList = null;
+    const SV_KEEP_MS = 4000, SV_FAIL_MS = 12000;
+    function svBuild() {
+        if (svHost && svHost.isConnected) return;
+        svHost = document.createElement('div');
+        svHost.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:12px;bottom:12px';
+        const root = hzShadow(svHost), css = document.createElement('style');
+        css.textContent = ':host{all:initial}' +
+            '.l{display:flex;flex-direction:column;gap:6px;font:12px/16px system-ui,sans-serif;color:#cdd6f4}' +
+            '.r{width:300px;box-sizing:border-box;padding:7px 9px;border-radius:8px;background:#1e1e2e;border:1px solid #45475a;box-shadow:0 4px 14px rgba(0,0,0,.45)}' +
+            '.r .top{display:flex;align-items:center;gap:6px}.r .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            '.r .x{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px}.r .x:hover{background:#45475a}' +
+            '.r .bar{height:4px;margin:5px 0 3px;border-radius:2px;background:#45475a;overflow:hidden}' +
+            '.r .bar i{display:block;height:100%;width:0;background:var(--hzacc,#89b4fa);transition:width .3s}' +
+            '.r .bar.wait i{width:30%;animation:hzsv 1.2s ease-in-out infinite alternate}@keyframes hzsv{from{margin-left:0}to{margin-left:70%}}' +
+            '.r .t{color:#a6adc8;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            '.r.ok .bar i{background:#a6e3a1;width:100%}.r.ok .t{color:#a6e3a1}.r.bad .t{color:#f38ba8}.r.bad .bar i{background:#f38ba8;width:100%}';
+        svList = document.createElement('div');
+        svList.className = 'l';
+        root.appendChild(css);
+        root.appendChild(svList);
+        document.documentElement.appendChild(svHost);
+    }
+    // A row for a save: ctl.row; ✕ stops it (onStop runs after).
+    function saveRowStart(ctl, name, onStop) {
+        svBuild();
+        const el = document.createElement('div'), top = document.createElement('div'), n = document.createElement('span'), x = document.createElement('span');
+        const bar = document.createElement('div'), fill = document.createElement('i'), t = document.createElement('div');
+        el.className = 'r'; top.className = 'top'; n.className = 'n'; x.className = 'x'; bar.className = 'bar wait'; t.className = 't';
+        n.textContent = name; x.textContent = '✕'; t.textContent = 'Starting…';
+        setTip(x, 'Stop this download');
+        bar.appendChild(fill); top.appendChild(n); top.appendChild(x);
+        el.appendChild(top); el.appendChild(bar); el.appendChild(t);
+        svList.appendChild(el);
+        const row = ctl.row = { el: el, bar: bar, fill: fill, t: t, s: [], end: false };
+        x.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (row.end) { el.remove(); return; }
+            saveCtlCut(ctl);
+            saveRowEnd(ctl, 'stopped');
+            if (onStop) onStop();
+        });
+        ['mousedown', 'mouseup', 'auxclick', 'dblclick'].forEach(function (k) { el.addEventListener(k, function (e) { e.stopPropagation(); }); });
+        return row;
+    }
+    function saveStage(ctl, text) {
+        const row = ctl && ctl.row;
+        if (!row || row.end) return;
+        row.bar.classList.add('wait');
+        row.t.textContent = text;
+        row.s.length = 0;
+    }
+    function svMB(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + ' MB'; }
+    function svTime(sec) { sec = Math.max(0, Math.round(sec)); return sec >= 3600 ? Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0') : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+    // Bytes so far (of total, 0 unknown): the bar, and speed over the last few seconds.
+    function saveProg(ctl, loaded, total) {
+        const row = ctl && ctl.row;
+        if (!row || row.end || !(loaded >= 0)) return;
+        const now = performance.now();
+        row.s.push([now, loaded]);
+        while (row.s.length > 2 && now - row.s[0][0] > 4000) row.s.shift();
+        const a = row.s[0], sp = now - a[0] > 400 ? (loaded - a[1]) / ((now - a[0]) / 1000) : 0;
+        if (row.paintAt && now - row.paintAt < 250 && !(total && loaded >= total)) return;
+        row.paintAt = now;
+        const tot = total > 0 ? total : 0;
+        row.bar.classList.toggle('wait', !tot);
+        if (tot) row.fill.style.width = Math.min(100, loaded / tot * 100).toFixed(1) + '%';
+        row.t.textContent = (tot ? svMB(loaded) + ' of ' + svMB(tot) : svMB(loaded)) + (sp > 0 ? ' · ' + (sp >= 1048576 ? (sp / 1048576).toFixed(1) + ' MB/s' : Math.round(sp / 1024) + ' KB/s') + (tot ? ' · ' + svTime((tot - loaded) / sp) + ' left' : '') : '');
+    }
+    // A save's end: 'saved', 'stopped' or 'failed' (why); the row goes after a moment.
+    function saveRowEnd(ctl, how, why) {
+        const row = ctl && ctl.row;
+        if (!row || row.end) return;
+        row.end = true;
+        row.bar.classList.remove('wait');
+        row.el.classList.add(how === 'saved' ? 'ok' : 'bad');
+        row.t.textContent = how === 'saved' ? 'Saved' : how === 'stopped' ? 'Stopped' : 'Failed' + (why ? ': ' + why : '');
+        setTimeout(function () { row.el.remove(); if (svList && !svList.firstChild && svHost) svHost.remove(); }, how === 'failed' ? SV_FAIL_MS : how === 'stopped' ? 1500 : SV_KEEP_MS);
+    }
+
     // The file fetched by the manager with the page's Referer; refused (a cancelled dialog aside), fetched by us and saved from memory once.
     function saveAsServed(url, quiet, done, page, fail, ctl, again) {
         if (typeof GM_download !== 'function') { if (fail) fail('no GM_download'); else openOriginal(url); return; }
         if (ctl && ctl.cut) return;
         try {
+            saveStage(ctl, 'Starting…');
             saveCtlKeep(ctl, GM_download({ url: url, name: saveFolderFor(page) + saveName(url, page), saveAs: !quiet, headers: saveHeaders(page),
+                onprogress: function (p) { if (p) saveProg(ctl, p.loaded, p.total); },
                 onload: function () { if (done) done(); },
                 onerror: function (r) {
                     if (ctl && ctl.cut) return;
                     const why = r && r.error;
                     dbg('saving the original failed', { url: url, error: why, details: r && r.details });
                     if (!again && (quiet || why !== 'not_succeeded') && typeof GM_xmlhttpRequest === 'function') {
+                        saveStage(ctl, 'Refused; fetching it again…');
                         fetchForSave(url, ctl, page).then(function (buf) {
                             if (ctl && ctl.cut) return;
                             if (buf) { dbg('saving the original from our own fetch', url); saveBlob(new Blob([buf]), saveName(url, page), quiet, done, url, page, fail, ctl); }
                             else if (fail) fail(why || 'failed');
-                            else if (why && why !== 'not_succeeded') openOriginal(url);
+                            else { saveRowEnd(ctl, 'failed', why); if (why && why !== 'not_succeeded') openOriginal(url); }
                         });
                         return;
                     }
                     if (fail) fail(why || 'failed');
-                    else if (why && why !== 'not_succeeded') openOriginal(url);   // refused outright: save it from the tab
+                    else { saveRowEnd(ctl, 'failed', why); if (why && why !== 'not_succeeded') openOriginal(url); }   // refused outright: save it from the tab
                 } }));
-        } catch (e) { dbg('saving the original threw', String(e)); if (fail) fail(String(e)); else openOriginal(url); }
+        } catch (e) { dbg('saving the original threw', String(e)); if (fail) fail(String(e)); else { saveRowEnd(ctl, 'failed', String(e)); openOriginal(url); } }
     }
 
     function openOriginal(url) {
@@ -9495,12 +9639,14 @@
     function midSaveUrl(url) {
         if (midSavedHref !== location.href) { midSaved.clear(); midSavedHref = location.href; }
         const at = midSaved.get(url);
-        if (at && Date.now() - at < MID_RETRY_MS) { toast('Already saved', 2000); return; }
+        if (at && Date.now() - at < MID_RETRY_MS) { toast(at === Infinity ? 'Already saved' : 'Already saving: the download list is bottom-left', 2000); return; }
         midSaved.set(url, Date.now());
         const gImg = galOwns(active) ? active : null, gHref = gImg && galCur ? galCur.href : null;
         if (gImg && galCur) { const k = galCur.pics.findIndex(function (p) { return p.img === gImg; }); if (k >= 0) predNote('save', { g: predGal(gHref), i: k + 1, p: galPageOf(galCur, k) + 1, on: (galCur.page || 0) + 1 }); }
         dbg('middle press: saving', url);
-        saveOriginal(url, true, function () { dbg('middle press: saved', url); midSaved.set(url, Infinity); syncSavedMark(); if (gImg) galSaved(gImg, gHref); }, savePage(active));
+        const ctl = { cut: false, h: [], wake: null }, page = savePage(active);
+        saveRowStart(ctl, saveName(url, page), function () { midSaved.delete(url); });
+        saveOriginal(url, true, function () { dbg('middle press: saved', url); saveRowEnd(ctl, 'saved'); midSaved.set(url, Infinity); syncSavedMark(); if (gImg) galSaved(gImg, gHref); }, page, undefined, ctl);
     }
     // A middle press on the picture being previewed: saves what it shows, or (still loading) what it will show. See E79.
     function midSaveEarly(e) {

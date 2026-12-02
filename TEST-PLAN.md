@@ -547,6 +547,12 @@ Turn Endless back on afterwards.
      its Diagnostics tick shows unticked. Activity window ends with a centred note on what it keeps.
      v0.512.0, Dark Reader on: with the reminder colour on, reload: accents are true mauve (not dark purple);
      turn privacy off: every accent back to blue at once.
+9b.5d **A middle-click save shows its progress** (v0.513.0). Convert on save set to PNG. Hover a video on
+     pmatehunter.com/sort/videos/, middle-click it. **Expect:** a row bottom-left at once with the file name, a bar
+     and "x of y MB · speed · time left"; the network carries one download only (no 2-minute silent wait first);
+     ✕ stops it ("Stopped"), a second middle-click then starts it again; left alone it turns green "Saved". Pin
+     the video: the seek bar shows the buffered part in light grey ahead of the blue played part; skip ahead and
+     the new stretch shows as its own grey block.
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.

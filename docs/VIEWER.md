@@ -782,13 +782,23 @@ LibreWolf.
 - **Converting on save** (user, v0.257.0; `saveConvert` off/png/jpg/webp; `saveConvertTypes`, the
   real formats it applies to, ticked per format from `CONVERT_FROM`, default AVIF only, user v0.504.0;
   JPEG quality `JPEG_QUALITY` 92). A GIF converts only when `gifFrames()` reads exactly one frame from
-  the whole file (`sniffFormat` alone calls every GIF animated); a GIF it cannot read to its end never converts. `saveOriginal` fetches
-  the bytes (`GM_xhr` arraybuffer, 120 s), `sniffFormat()` decides by the bytes (CDNs serve AVIF under
+  the whole file (`sniffFormat` alone calls every GIF animated); a GIF it cannot read to its end never converts. **A save fetches the file once** (user v0.513.0: with
+  convert on, a video was fetched whole to sniff it, thrown away and downloaded again — a 2-minute silent wait):
+  a URL ending in a video extension goes straight to `saveAsServed`; anything else reads its first `SAVE_HEAD` (64 KB,
+  `Range`) and stops early on a `video/*` type or a server ignoring Range; only a format to convert fetches the whole
+  file, and bytes already fetched but not converted are saved from memory (`saveBlob`), never fetched again.
+  `fetchForSave` gives up after `SAVE_STALL_MS` (30 s) with no bytes, not a fixed total. `sniffFormat()` decides by the bytes (CDNs serve AVIF under
   `.jpg` names), animated files never convert, then `createImageBitmap` → canvas → `toBlob`; JPEG gets
   a white backdrop. Hand-off: `GM_download` of a blob URL, else an `<a download>` click (that one ignores
   `saveAs`). Any failure saves as served (`saveAsServed`, the old path). HEIC is sniffed but browsers
   cannot decode it, so it falls through. Conversion verified in Chromium; the blob hand-off to the
   manager is not verified.
+- **Save rows** (user v0.513.0, `saveRowStart`/`saveStage`/`saveProg`/`saveRowEnd`): every middle-click save gets a row
+  bottom-left — name, bar, "x of y MB · speed · time left" (speed over the last 4 s), ✕ stops it (`saveCtlCut` aborts the
+  `GM_download`/`GM_xhr` handle and frees `midSaved` for a retry). Saved: green 4 s; failed: red 12 s. The ⤓ queue's
+  saves have no `ctl.row` and are untouched. Tampermonkey's default download mode fetches the file itself and hands the
+  browser a finished blob, so the browser's own list shows nothing until it is done: the row is the only live view.
+  Measured on pmatehunter in Chrome: ~400 KB/s per download, the server's own cap.
 - **Renaming on save** (user, v0.258.0; `saveRename` meaningless/always/off, `saveNameTemplate`, default
   `[site] - [page_title] - [orig_name]` since v0.259.0 — `migrate()` swaps the old default
   `[site] - ([page_title]) - [date]_[time]-###`, which is stored because the panel saves the whole cfg).
@@ -1238,6 +1248,10 @@ window, faded; back on, shown.
 Play/pause, elapsed time, a scrubber, playback speed and sound, over the picture rather than in the
 bar. Only over a clip (`.box.hasvid`), only placed (`.box.hot`), and only above `VCTL_MIN_H`
 (`.box.tall`) — below that it would cover the clip instead of sitting on it.
+
+**The scrubber's track** (user v0.513.0, `vseekPaint`, on `timeupdate`/`progress`/drag): an `appearance:none` range whose
+4 px track is an inline `!important` gradient — played in the accent, every `video.buffered` range light grey, the rest
+dark. Inline `!important` because Dark Reader rewrites a stylesheet gradient.
 
 **It floats, so it reserves nothing.** No `btnGutter()` slot, no `barMinW()`, no `bottomGap()`. This
 is the whole reason it is an overlay and not a second row: a reserved strip would have pushed the
