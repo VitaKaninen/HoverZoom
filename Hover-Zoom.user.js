@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.509.0
+// @version      0.510.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -687,7 +687,7 @@
             out = Object.assign({}, cfg);
             CFG_LEARN.forEach(function (x) { out[x] = disk[x] !== undefined ? disk[x] : DEFAULTS[x]; });
         }
-        undoNote(KEY);
+        if (recording('learn')) undoNote(KEY);
         GM_setValue(KEY, JSON.stringify(out));
     }
 
@@ -11389,7 +11389,10 @@
         if (!tw) return;
         twPaint(tw.box, usDock.theme().scheme);
         const t = privTint();
-        if (t) ['border', 'accent'].forEach(function (k) { tw.box.style.setProperty('--' + k, t); tw.box.style.setProperty('--darkreader-border--' + k, t); });
+        if (t) ['border', 'accent'].forEach(function (k) {
+            tw.box.style.setProperty('--' + k, t);
+            ['bg', 'text', 'border'].forEach(function (d) { tw.box.style.setProperty('--darkreader-' + d + '--' + k, t); });
+        });
     }
 
     // The reminder colour put on (or taken off) what is drawn now: widget, preview frame, settings panel, ticks.

@@ -54,6 +54,20 @@ ticks are disabled while it is on (logs and privacy mode are mutually exclusive 
 Every log is off while it is on (`logOn(k)`, `actOff()`): nothing collected, not even in memory; their
 Diagnostics ticks show unticked and greyed. No separate badge: the reminder colour replaced it.
 
+## Proving nothing is kept (Chrome, 2026-12-01, v0.509.0–v0.510.0)
+
+Method: `test-pages/stored-snapshot.js` (views every record in the stored-data window, returns name → length:hash);
+snapshot, act, snapshot, diff. Baseline must be taken **with privacy already on** — a page's own writes in the
+seconds before switching (size checks, their first-of-hour Forget copy) otherwise show as false leaks. Control must
+run in a tab **opened after** privacy went off (a tab that held anything keeps nothing until closed). Results: two
+privacy sessions (previews, galleries opened from the list and in a new tab, paging, slideshow, window drag, a
+second site) changed only the privacy timer; the same gallery opening with privacy off changed 6 records. A new tab
+showed none of the private session's ticks. Activity stayed empty. `saveSettings()` no longer writes a Forget copy
+while not recording (it only ever copied old data, but stamped the time).
+Not covered by the gate, tab-only and gone with the tab: the site's own `sessionStorage` (`hzGalLists5`,
+`hzDoorKinds5`, `hzGalCounts5`, `hoverZoomPointer`, `hz_panel`) — the site can read it, and a browser that restores
+sessions keeps it until the tab closes.
+
 ## Forget and the stored-data window
 
 - `undoNote(k)`: before a store's first write in each hour, its old value goes into `UNDO_KEY`

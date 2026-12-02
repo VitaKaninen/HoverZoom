@@ -391,6 +391,8 @@ logs `retrying` ×3 — an artefact of the stub, not of the manager. The pane wo
 
 ## Live sites in Claude in Chrome
 
+- **Privacy-mode checks**: `test-pages/stored-snapshot.js` diffed before/after; see PRIVACY.md "Proving nothing is kept".
+
 - **The Browser pane cannot run the script on an https site**: a `<script src="http://localhost:8899/…">` there
   fails to load (`test-pages/live-harness.js` is the GM stand-in harness that tried). Use Chrome.
 - **pornpics.com is refused by both browsers' safety lists** — do not route around it; ask the user for a
