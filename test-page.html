@@ -529,6 +529,9 @@
   var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
   var GM_listValues = function () { return Object.keys(localStorage); };
   var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  // Per-tab storage: sessionStorage lives exactly as long as the tab, like the manager's.
+  var GM_getTab = function (cb) { var t = {}; try { t = JSON.parse(sessionStorage.getItem('gmTab') || '{}'); } catch (e) {} setTimeout(function () { cb(t); }, 0); };
+  var GM_saveTab = function (t) { sessionStorage.setItem('gmTab', JSON.stringify(t)); };
   var GM_addValueChangeListener = function (key, fn) {
     window.addEventListener('storage', function (e) {
       if (e.key === key) fn(key, e.oldValue, e.newValue, true);

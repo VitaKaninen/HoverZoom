@@ -16,8 +16,13 @@ should not run it (user's words). Download and browsing history are the browser'
   any page that saw privacy mode on (`privTouched`: its memory holds unkept data, so it keeps nothing
   until reloaded; also set when another tab Forgets, via `FORGOT_KEY`). Kinds: `marks` (`STORE_LISTS`,
   off with `galleryTicks`), `learn` (`STORE_LEARN` + `CFG_LEARN`, off with `learnSites`).
-- Not kept = held in `storeHeld` for this page only; `hzGet` reads it first, so the page works as
-  usual and forgets on close. Exceptions that always reach the disk: `STORE_FREE` (settings, the
+- Not kept = held in `storeHeld`; `hzGet` reads it first, so the page works as usual. Once privacy mode
+  has touched the page (`privTouched`), `tabHeldSave()` mirrors `storeHeld` into the manager's per-tab
+  storage (`GM_saveTab`, key `TAB_HELD`), and `tabHeldLoad()` at boot restores it (lists merged) and sets
+  `privTouched` — so held data lives as long as the **tab** (a gallery seen in privacy mode keeps its tick on
+  the list page) and a tab that held anything keeps nothing until closed (else a later write would carry the
+  held items to disk). No `GM_getTab` (other managers) → per page. Forget clears it (`tabHeldClear`).
+  `heldOnly(key, item)`: a list item not in the disk copy — such ticks draw in `PRIV_TINT` (mauve #cba6f7). Exceptions that always reach the disk: `STORE_FREE` (settings, the
   privacy timer, Forget's copies), the download queue (`hzDl*`, `hzHeldDisk:`), a clear (`''`, `[]`,
   `{}`), every `hzDel`, and the user's own single deletions (`diskEdit`: hpRow and doorRow Forget,
   clearing a gallery mark) — without `diskEdit` a Forget pressed in privacy mode would undo itself.
@@ -28,15 +33,21 @@ should not run it (user's words). Download and browsing history are the browser'
 
 ## Privacy mode
 
-`PRIV_KEY` `{until}`. On = `now < until + PRIV_WARN_MS`. Turned on from Settings → Privacy for
-`privacyFor` minutes (30 min – 12 h; no "forever" on purpose: a mode left on tells the next user
-someone hid something). `privTick()` (top frame, 1 s): from `until`, a note bottom-right of a page
+`PRIV_KEY` `{until, ever}`. On = `ever` or `now < until + PRIV_WARN_MS`. Turned on (`privStart`) from
+Settings → Privacy or the manager menu (*Turn on privacy mode…* opens `privAsk()`: duration + ☐ Reminder
+colour; flips to *Turn off privacy mode*; 3 s `privNote`) for `privacyFor` minutes (30 min – 12 h, or 0 =
+*until I turn it off*). Forever is for the user who runs with it always on, like a browser set to clear
+history on close (user 2026-12-01); it is not hidden — the menu label shows it, by intent, the same way an
+incognito window looks different. Not meant to protect a user caught at the machine while it is on.
+`privacyTint` (off by default): preview frame, widget border, settings panel border in `PRIV_TINT`
+(`privTint()`, `privTintAll()`); new ticks are mauve regardless. Other tabs follow via a `PRIV_KEY` listener.
+An `ever` mode has no end note. `privTick()` (top frame, 1 s): from `until`, a note bottom-right of a page
 **in view** (`visibilityState`) counts down 30 s with *Keep it on 30 more minutes* / *Turn it off now*;
 then it turns off. Never a system notification, sound, title change or anything that flashes the
 taskbar or wakes a screen (user). Expired with no page in view = turns off silently. Advanced's log
 ticks are disabled while it is on (logs and privacy mode are mutually exclusive by the gate anyway).
-No manager-menu item, so the menu does not advertise it. Not built (user to decide): an always-on
-corner badge while privacy mode or any log is on.
+Every log is off while it is on (`logOn(k)`, `actOff()`): nothing collected, not even in memory; their
+Diagnostics ticks show unticked and greyed. No separate badge: the reminder colour replaced it.
 
 ## Forget and the stored-data window
 

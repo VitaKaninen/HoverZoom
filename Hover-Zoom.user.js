@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.506.0
+// @version      0.507.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -315,7 +315,8 @@
         ruleHealth: true,           // count each built-in rule's hits and misses per site, and skip one that never works
         logRequests: false,         // keep the shared request log (us-log): refusals and climb-downs only; off by default (user v0.506.0)
         learnSites: true,           // keep what is learned about each site (CFG_LEARN, STORE_LEARN) on disk
-        privacyFor: 60,             // minutes privacy mode stays on once turned on
+        privacyFor: 60,             // minutes privacy mode stays on once turned on; 0 = until turned off
+        privacyTint: false,         // while privacy mode is on, the script's frames and borders in PRIV_TINT
         privacyV1: true,            // migrated: the request log turned off once (user v0.506.0)
         missLog: false,             // keep a log of gallery links judged wrong, found out on arrival (addresses included)
     };
@@ -324,7 +325,9 @@
 
     // ---- the one door to storage. Privacy mode, a site Hover Zoom is off on, or a record kind turned off keeps
     // a write in this page only; every kept write first notes the value it replaces for Forget recent. docs/PRIVACY.md.
-    const PRIV_KEY = 'hoverZoomPrivacy';        // {until}: privacy mode on until then, and PRIV_WARN_MS more while its warning shows
+    const PRIV_KEY = 'hoverZoomPrivacy';        // {until, ever}: privacy mode on until then (PRIV_WARN_MS more while its warning shows), or for good
+    const PRIV_TINT = '#cba6f7';                // Catppuccin mauve: what is kept only for this tab, and the reminder colour
+    const TAB_HELD = 'hzHeld';                  // GM_saveTab key: this tab's unkept writes, gone with the tab
     const FORGOT_KEY = 'hoverZoomForgot';     // the time of the last Forget or delete; a tab that sees it change keeps nothing more
     const UNDO_KEY = 'hoverZoomUndo';           // {key: [{t, v} | {t, last, n} | {t, cfg}]}: a store before its first write in each hour
     const PRIV_WARN_MS = 30000, PRIV_UNDO_MS = 26 * 3600000, PRIV_LATER_MS = 30 * 60000;
@@ -352,15 +355,21 @@
         return privMemo;
     }
     function privacyOn() {
-        const on = privIncognito() || Date.now() < (privState().until || 0) + PRIV_WARN_MS;
+        const p = privState(), on = privIncognito() || !!p.ever || Date.now() < (p.until || 0) + PRIV_WARN_MS;
         if (on) privTouched = true;
         return on;
     }
-    function privSet(until) {
-        try { GM_setValue(PRIV_KEY, JSON.stringify({ until: until })); } catch (e) { /* storage unavailable */ }
+    // Privacy mode on until `until` (ms), for good with `ever`, or off with neither.
+    function privSet(until, ever) {
+        try { GM_setValue(PRIV_KEY, JSON.stringify(ever ? { until: 0, ever: true } : { until: until })); } catch (e) { /* storage unavailable */ }
         privState(true);
-        if (until) privTouched = true;
+        if (until || ever) privTouched = true;
+        try { privTintAll(); refreshSiteMenu(); } catch (e) { /* not built yet */ }
     }
+    // Turn privacy mode on for the chosen minutes (0 = until turned off).
+    function privStart(min) { if (+min) privSet(Date.now() + +min * 60000); else privSet(0, true); }
+    // The reminder colour, when it is wanted and privacy mode is on; else null.
+    function privTint() { try { return cfg.privacyTint && privacyOn() ? PRIV_TINT : null; } catch (e) { return null; } }
 
     // Does this page keep records of this kind on disk?
     function recording(k) {
@@ -383,6 +392,7 @@
     function hzSet(k, v) {
         if (!storeKeeps(k)) {
             storeHeld.set(k, v);
+            tabHeldSave();
             if (v === '' || v === '[]' || v === '{}') GM_setValue(k, v);      // a clear holds nothing: it reaches the disk
             return;
         }
@@ -392,8 +402,59 @@
     }
     function hzDel(k) {
         storeHeld.set(k, STORE_GONE);
-        if (storeKeeps(k)) { storeHeld.delete(k); undoNote(k); }
+        if (storeKeeps(k)) { storeHeld.delete(k); undoNote(k); } else tabHeldSave();
         GM_deleteValue(k);
+    }
+
+    // Is this item of a stored list kept only for this tab (not on the disk)?
+    const diskLists = {};
+    function heldOnly(k, item) {
+        if (!storeHeld.has(k)) return false;
+        let c = diskLists[k];
+        if (!c || Date.now() - c.at > 2000) {
+            let a = [];
+            try { a = JSON.parse(GM_getValue(k, '') || '[]') || []; } catch (e) { a = []; }
+            c = diskLists[k] = { at: Date.now(), set: new Set(Array.isArray(a) ? a : []) };
+        }
+        return !c.set.has(item);
+    }
+
+    // Unkept writes live as long as the tab (GM_saveTab), so a gallery seen in privacy mode keeps its tick on the next page.
+    let tabObj = null, tabSaveT = 0;
+    function tabHeldSave() {
+        if (!privTouched || !tabObj || typeof GM_saveTab !== 'function') return;
+        clearTimeout(tabSaveT);
+        tabSaveT = setTimeout(function () {
+            const o = {};
+            storeHeld.forEach(function (v, k) { o[k] = v === STORE_GONE ? { gone: 1 } : { v: v }; });
+            tabObj[TAB_HELD] = o;
+            try { GM_saveTab(tabObj); } catch (e) { /* manager without tab storage */ }
+        }, 300);
+    }
+    function tabHeldClear() {
+        clearTimeout(tabSaveT);
+        if (!tabObj || typeof GM_saveTab !== 'function') return;
+        delete tabObj[TAB_HELD];
+        try { GM_saveTab(tabObj); } catch (e) { /* manager without tab storage */ }
+    }
+    function tabHeldLoad(done) {
+        if (typeof GM_getTab !== 'function') return;
+        try {
+            GM_getTab(function (t) {
+                tabObj = t || {};
+                const o = tabObj[TAB_HELD];
+                if (!o || !Object.keys(o).length) { if (storeHeld.size) tabHeldSave(); return; }
+                privTouched = true;
+                Object.keys(o).forEach(function (k) {
+                    const v = o[k].gone ? STORE_GONE : o[k].v;
+                    if (!storeHeld.has(k)) { storeHeld.set(k, v); return; }
+                    if (STORE_LISTS.indexOf(k) === -1 || v === STORE_GONE || storeHeld.get(k) === STORE_GONE) return;
+                    try { storeHeld.set(k, JSON.stringify(Array.from(new Set(JSON.parse(v).concat(JSON.parse(storeHeld.get(k))))))); } catch (e) { /* unreadable: the page's copy stands */ }
+                });
+                tabHeldSave();
+                done();
+            });
+        } catch (e) { /* manager without tab storage */ }
     }
 
     // A deletion the user asked for, made on the disk's copy too: while nothing is kept, the page's own copy is not the disk's.
@@ -511,8 +572,8 @@
     }
     function privTick() {
         if (privIncognito()) return;
-        const u = privState(true).until || 0, now = Date.now();
-        if (!u) { privWarnHide(); return; }
+        const p = privState(true), u = p.until || 0, now = Date.now();
+        if (!u || p.ever) { privWarnHide(); return; }
         if (now >= u + PRIV_WARN_MS) { privSet(0); privWarnHide(); if (panelHost) openPanel(); return; }
         if (now >= u && document.visibilityState === 'visible') privWarnShow(u); else privWarnHide();
     }
@@ -764,6 +825,118 @@
     let siteMenuId = null;
     let linesMenuId = null;         // the debug lines' toggle, beside the site one
     let debugMenuId = null;
+    let privMenuId = null;
+
+    function privMenuLabel() {
+        if (privIncognito()) return 'Privacy mode: on (private window)';
+        return privacyOn() ? 'Turn off privacy mode' : 'Turn on privacy mode…';
+    }
+    // The menu's privacy item: on asks how long in a popup on the page; off turns it off.
+    function privMenu() {
+        if (privIncognito()) { privNote('Privacy mode is always on in a private window'); return; }
+        if (privacyOn()) { privSet(0); privNote('Privacy mode: off. This tab still keeps nothing until it is closed.'); if (panelHost) openPanel(); return; }
+        privAsk();
+    }
+    // 3 s note in the corner, in the reminder colour's frame.
+    let privNoteHost = null, privNoteT = 0;
+    function privNote(text) {
+        if (privNoteHost) privNoteHost.remove();
+        privNoteHost = document.createElement('div');
+        privNoteHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
+        const r = hzShadow(privNoteHost), b = document.createElement('div');
+        b.textContent = text;
+        b.style.cssText = 'font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + (privTint() || '#45475a') + ';' +
+            'border-radius:8px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.4);max-width:340px';
+        r.appendChild(b);
+        (document.body || document.documentElement).appendChild(privNoteHost);
+        clearTimeout(privNoteT);
+        privNoteT = setTimeout(function () { if (privNoteHost) { privNoteHost.remove(); privNoteHost = null; } }, 3000);
+    }
+    function privUntilText() {
+        const p = privState(true);
+        if (privIncognito()) return 'on: this is a private window';
+        if (p.ever) return 'on until you turn it off';
+        const at = new Date(p.until || 0);
+        return 'on until ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
+    }
+    const PRIV_FOR = [[30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [360, '6 hours'], [720, '12 hours'], [0, 'until I turn it off']];
+    // A select of how long privacy mode stays on, set to the saved choice.
+    function privForSelect(doc) {
+        const sel = doc.createElement('select');
+        PRIV_FOR.forEach(function (o) {
+            const op = doc.createElement('option');
+            op.value = String(o[0]);
+            op.textContent = o[0] ? 'for ' + o[1] : o[1];
+            if (+cfg.privacyFor === o[0]) op.selected = true;
+            sel.appendChild(op);
+        });
+        return sel;
+    }
+    // The popup the menu item opens: how long, and the reminder colour.
+    let privAskHost = null;
+    function privAsk() {
+        if (privAskHost) privAskHost.remove();
+        privAskHost = document.createElement('div');
+        privAskHost.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
+        const r = hzShadow(privAskHost);
+        const st = document.createElement('style');
+        st.textContent = '.bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}' +
+            '.pa{font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + PRIV_TINT + ';border-radius:10px;' +
+            'padding:14px 16px;width:340px;box-shadow:0 18px 60px rgba(0,0,0,.75);display:flex;flex-direction:column;gap:10px}' +
+            '.h{font-weight:600}.n{color:#a6adc8;font-size:12px;line-height:1.4}label{display:flex;gap:8px;align-items:center;cursor:pointer}' +
+            'input{accent-color:#89b4fa;margin:0}select{font:inherit;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:3px 6px}' +
+            '.f{display:flex;gap:8px;justify-content:flex-end}' +
+            'button{font:inherit;font-size:12px;background:#313244;color:#cdd6f4;border:1px solid #45475a;border-radius:5px;padding:4px 12px;cursor:pointer}' +
+            'button.p{background:#89b4fa;color:#1e1e2e;border-color:#89b4fa}';
+        r.appendChild(st);
+        const bg = document.createElement('div');
+        bg.className = 'bg';
+        const pa = document.createElement('div');
+        pa.className = 'pa';
+        const h = document.createElement('div');
+        h.className = 'h';
+        h.textContent = 'Privacy mode';
+        const n = document.createElement('div');
+        n.className = 'n';
+        n.textContent = 'Hover Zoom keeps nothing new on this computer. What it already knows still works; what is new is kept ' +
+            'for this tab only, in mauve, and is gone when the tab closes.';
+        const sel = privForSelect(document);
+        const tl = document.createElement('label');
+        const tc = document.createElement('input');
+        tc.type = 'checkbox';
+        tc.checked = !!cfg.privacyTint;
+        tl.appendChild(tc);
+        tl.appendChild(document.createTextNode('Reminder colour: frames and borders in mauve while it is on'));
+        const f = document.createElement('div');
+        f.className = 'f';
+        const close = function () { if (privAskHost) { privAskHost.remove(); privAskHost = null; } };
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = 'Cancel';
+        cancel.addEventListener('click', close);
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'p';
+        ok.textContent = 'Turn it on';
+        ok.addEventListener('click', function () {
+            reloadSettings();
+            cfg.privacyFor = +sel.value;
+            cfg.privacyTint = tc.checked;
+            saveSettings();
+            close();
+            privStart(cfg.privacyFor);
+            privNote('Privacy mode: ' + privUntilText() + '.');
+            if (panelHost) openPanel();
+        });
+        bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
+        f.appendChild(cancel);
+        f.appendChild(ok);
+        [h, n, sel, tl, f].forEach(function (x) { pa.appendChild(x); });
+        bg.appendChild(pa);
+        r.appendChild(bg);
+        (document.body || document.documentElement).appendChild(privAskHost);
+        ok.focus();
+    }
 
     function siteMenuLabel() {
         const on = siteEnabled();
@@ -788,8 +961,13 @@
             try { GM_unregisterMenuCommand(debugMenuId); } catch (e) { return; }
             debugMenuId = null;
         }
+        if (privMenuId != null) {
+            try { GM_unregisterMenuCommand(privMenuId); } catch (e) { return; }
+            privMenuId = null;
+        }
         try {
             siteMenuId = GM_registerMenuCommand(siteMenuLabel(), toggleSite);
+            privMenuId = GM_registerMenuCommand(privMenuLabel(), privMenu);
             linesMenuId = GM_registerMenuCommand((cfg.showPostEnd ? '☑' : '☐') + ' Draw where the slideshow stops', toggleLines, { autoClose: false });
             debugMenuId = GM_registerMenuCommand((cfg.debug ? '☑' : '☐') + ' Enable debug mode', toggleDebug);
         } catch (e) { /* nothing to fall back to; the panel still has the list */ }
@@ -873,7 +1051,9 @@
     function actUrl() { return location.href.split('#')[0]; }
 
     // To the window: straight in when this page drew it itself, else over the channel the window listens on.
-    function actOff() { try { return cfg.actLog === false; } catch (e) { return false; } }      // TDZ: act() runs before cfg at boot
+    function actOff() { try { return cfg.actLog === false || privacyOn(); } catch (e) { return false; } }      // TDZ: act() runs before cfg at boot
+    // A log's switch, off while privacy mode is on.
+    function logOn(k) { return !!cfg[k] && !privacyOn(); }
     function actSend(m) {
         if (actOff()) return;
         m.to = 'win';
@@ -1142,6 +1322,16 @@
         btn('Close all', function () { list.querySelectorAll('[data-box]').forEach(function (x) { x.hidden = true; const a = arrowOf(x); if (a) a.textContent = '▸ '; }); });
         btn('Clear', function () { while (list.firstChild) list.firstChild.remove(); groups.clear(); });
         d.body.insertBefore(bar, list);
+        const oldNote = d.getElementById('hz-act-note');
+        if (oldNote) oldNote.remove();
+        const note = d.createElement('div');
+        note.id = 'hz-act-note';
+        note.style.cssText = 'max-width:520px;margin:8px auto 28px;padding:10px 14px;border:1px solid #45475a;border-radius:8px;' +
+            'color:#9399b2;font:12px/1.5 system-ui,sans-serif;text-align:center';
+        note.textContent = 'This window shows what Hover Zoom loads in the background, for tracking down problems. Nothing in it is saved ' +
+            'to disk: the lines live only in this window and in the page that sent them, and are gone when you close this window. ' +
+            'It records only while Activity is ticked in Settings → Diagnostics, and never while privacy mode is on.';
+        d.body.appendChild(note);
         list.addEventListener('click', function (e) {
             const r = e.target.closest && e.target.closest('[data-g],[data-mg]');
             if (!r || !r.nextElementSibling) return;
@@ -5779,11 +5969,12 @@
         host.style.setProperty('--fade', fadeNow() + 'ms');
         host.style.setProperty('--barfade', barFadeMs() + 'ms');
         const bw = borderPx();
-        box.style.border = bw > 0 ? bw + 'px solid ' + cfg.borderColor : 'none';
+        const bc = privTint() || cfg.borderColor;
+        box.style.border = bw > 0 ? bw + 'px solid ' + bc : 'none';
         box.style.borderRadius = CORNER_RADIUS + 'px';
         box.style.boxShadow = shadowCss();
         paintOver(box, 'background-color', '#1e1e2e');
-        if (bw > 0) paintOver(box, 'border-color', cfg.borderColor);
+        if (bw > 0) paintOver(box, 'border-color', bc);
     }
 
     function barFadeMs() {
@@ -7733,7 +7924,7 @@
         }).slice(0, DOOR_SCAN_AREAS);
         if (!grids.length) return;
         doorScanBusy = true;
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const lg = usLog.start('doorscan', { host: host, pace: version().replace(/\?/g, '') + ' one at a time, ' + DOOR_SCAN_GAP_MS + 'ms apart' });
         try {
             for (const g of grids) {
@@ -11194,7 +11385,15 @@
         });
         el.style.colorScheme = scheme;
     }
-    function twTheme() { if (tw) twPaint(tw.box, usDock.theme().scheme); }
+    function twTheme() { if (tw) { twPaint(tw.box, usDock.theme().scheme); const t = privTint(); if (t) tw.box.style.setProperty('--border', t); } }
+
+    // The reminder colour put on (or taken off) what is drawn now: widget, preview frame, settings panel, ticks.
+    function privTintAll() {
+        try { twTheme(); } catch (e) { /* no widget */ }
+        try { applyLook(); } catch (e) { /* no preview */ }
+        try { if (panelHost && panelHost.__panel) panelHost.__panel.style.borderColor = privTint() || ''; } catch (e) { /* no panel */ }
+        try { galMarkSoon(); } catch (e) { /* no marks */ }
+    }
 
     // The widget's stylesheet; the colour editor's sample wears the same one.
     function twCss() {
@@ -14197,7 +14396,7 @@
         else if (fix === 'unkeep gallery') { const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { sessionStorage.setItem(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
         if (!truth) return;
         reloadSettings();
-        if (!cfg.missLog) return;
+        if (!logOn('missLog')) return;
         const log = missRead(MISS_LOG_KEY, {});
         const hosts = log.hosts && typeof log.hosts === 'object' ? log.hosts : {}, rows = Array.isArray(log.rows) ? log.rows : [];
         const hs = hosts[pageHost()] || (hosts[pageHost()] = { ok: 0, miss: 0 });
@@ -17439,7 +17638,7 @@
         const job = actJob('Open gallery: full-size pictures, starting with ' + actPic((imgs[0].__hzItem && imgs[0].__hzItem.thumb) || imgs[0].src) +
             (cfg.galleryLoadAll ? ' (Load all)' : ' (from the picture you previewed)'), imgs.length);
         imgs.forEach(function (img) { galBytesHosts(img.__hzItem); });
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const tagN = {};
         imgs.forEach(function (img) { const t = tagOf(img); tagN[t] = (tagN[t] || 0) + 1; });
         const lg = usLog.start('origs', { host: pageHost(), pace: version().replace(/\?/g, '') + ' ' + AH_PIC_GAP.join('-') + 'ms, ' + GAL_HQ_PAR + ' max, ' + Object.keys(tagN).map(function (t) { return t + ' ' + tagN[t]; }).join(' '), slowed: noRush(pageHost()) });
@@ -17497,7 +17696,7 @@
     // A file's size: Resource Timing when the host allows it, else one small range request (only while the request log is on).
     function galBytes(url) {
         const n = transferBytes(url);
-        if (n || cfg.logRequests === false) return Promise.resolve(n);
+        if (n || !logOn('logRequests')) return Promise.resolve(n);
         return diagnose(url).then(function (d) { return (d && d.total) || 0; }, function () { return 0; });
     }
 
@@ -18306,7 +18505,7 @@
             },
             resume: function () { const g = d.gate; d.gate = null; if (g) g.open(); },
         };
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const lg = usLog.start('saveall', { host: pageHost(), pace: version().replace(/\?/g, '') + ' ' + DLQ_WORKERS + ' at once, ' + DLQ_GAP_MIN + '-' + DLQ_GAP_MAX + 'ms apart' });
         const worker = async function () {
             for (;;) {
@@ -19839,8 +20038,9 @@
         const at = img.closest('picture') || img;
         const ir = galMarkRect(img, at);
         if (ir.width < 48 || ir.height < 24) return null;
+        const temp = heldOnly(kind === '2' ? GAL_VISITED_KEY : GAL_SEEN_KEY, h);
         let m = galMarkFind(at, GAL_MARK);
-        if (m && m.getAttribute(GAL_MARK) !== kind) { m.remove(); m = null; }
+        if (m && (m.getAttribute(GAL_MARK) !== kind || !!m.__hzTemp !== temp)) { m.remove(); m = null; }
         if (!m) {
             m = document.createElement('span');
             m.setAttribute(GAL_MARK, kind);
@@ -19850,7 +20050,7 @@
             svg.setAttribute('width', '100%');
             svg.setAttribute('height', '100%');
             (kind === '2' ? [0, 10] : [0]).forEach(function (dx) {
-                [['#0b2b0b', '6.5'], ['#3ee03e', '3.6']].forEach(function (p) {
+                [[temp ? '#2b0b33' : '#0b2b0b', '6.5'], [temp ? PRIV_TINT : '#3ee03e', '3.6']].forEach(function (p) {
                     const path = document.createElementNS(NS, 'path');
                     path.setAttribute('d', 'M' + (4 + dx) + ' 13.5 ' + (9.5 + dx) + ' 19 ' + (20.5 + dx) + ' 5');
                     path.setAttribute('fill', 'none');
@@ -19862,6 +20062,8 @@
                 });
             });
             m.appendChild(svg);
+            m.__hzTemp = temp;
+            if (temp) m.setAttribute('data-hz-temp', '');
             galMarkClickable(m);
             m.__hzAt = at;
             galPill(at, true).__box.appendChild(m);
@@ -20272,7 +20474,7 @@
                 return;
             }
             if (!galPreLog) {
-                usLog.enable(cfg.logRequests !== false);
+                usLog.enable(logOn('logRequests'));
                 galPreLog = usLog.start('gallery', { host: pageHost(), pace: version().replace(/\?/g, '') + ' counts ' + AH_PAGE_GAP.join('-') + 'ms', slowed: noRush(pageHost()) });
             }
             galCnt++;
@@ -20340,7 +20542,7 @@
         }
         ahRoundsLeft = true;
         if (!galPreLog) {
-            usLog.enable(cfg.logRequests !== false);
+            usLog.enable(logOn('logRequests'));
             galPreLog = usLog.start('gallery', { host: pageHost(), pace: version().replace(/\?/g, '') + ' pictures ' + AH_PIC_GAP.join('-') + 'ms', slowed: noRush(pageHost()) });
         }
         const href = job.door.h, gen = ahGen;
@@ -20515,7 +20717,7 @@
     function ahWarmReport() {
         if (!ahWarm.n) return;
         dbg('loading ahead: originals shown that the browser kept', { kept: ahWarm.kept, of: ahWarm.n });
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const lg = usLog.start('aheadwarm', { host: pageHost(), pace: version().replace(/[?]/g, '') + ' kept under ' + PL_COLD_MS + 'ms' });
         if (lg) {
             for (let i = 0; i < ahWarm.n; i++) lg.req().done({ status: i < ahWarm.kept ? 200 : 0 });
@@ -20525,7 +20727,7 @@
     }
 
     // ---- prediction log: what the user did beside what was loaded ahead, anonymised (docs/PREDICT.md)
-    function predOn() { return !!cfg.predictLog && isTopFrame; }
+    function predOn() { return logOn('predictLog') && isTopFrame; }
     function predStore() {
         let st = null;
         try { st = JSON.parse(hzGet(PRED_KEY, '') || 'null'); } catch (e) { st = null; }
@@ -20942,7 +21144,7 @@
 
     async function nextRun(href) {
         nextBusy = true;
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const lg = usLog.start('nextpg', { host: pageHost(), pace: version().replace(/\?/g, '') + ' lists then 3 rounds, ' + AH_PIC_GAP.join('-') + 'ms', slowed: noRush(pageHost()) });
         const req = lg && lg.req();
         let refused = false, bytes = 0;
@@ -21047,7 +21249,7 @@
     function nextWarmReport() {
         if (!nextWarm || !nextWarm.n) return;
         dbg('next page: originals loaded ahead that the browser kept', { kept: nextWarm.warm, of: nextWarm.n });
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         const lg = usLog.start('nextwarm', { host: pageHost(), pace: version().replace(/[?]/g, '') + ' kept under ' + PL_COLD_MS + 'ms' });
         if (lg) {
             for (let i = 0; i < nextWarm.n; i++) lg.req().done({ status: i < nextWarm.warm ? 200 : 0 });
@@ -21166,7 +21368,7 @@
 
     // A row in the shared request log, honouring the setting as it is now (another tab may have changed it).
     function hzLog(kind, o) {
-        usLog.enable(cfg.logRequests !== false);
+        usLog.enable(logOn('logRequests'));
         usLog.note(kind, o);
     }
 
@@ -21412,6 +21614,8 @@
 
         const panel = document.createElement('div');
         panel.className = 'panel';
+        panelHost.__panel = panel;
+        if (privTint()) panel.style.borderColor = privTint();
         sr.appendChild(panel);
 
         // Moving off the panel commits whatever is half-typed. A number otherwise sits in its
@@ -21582,8 +21786,8 @@
                 if (l.open) mk('Open…', 'The activity window, live', l.open);
                 const on = document.createElement('input');
                 on.type = 'checkbox';
-                on.checked = cfg[l.key] !== false;
                 on.disabled = privacyOn();
+                on.checked = cfg[l.key] !== false && !on.disabled;
                 setTip(on, on.disabled ? 'Paused while privacy mode is on' : 'Keep collecting it');
                 on.addEventListener('change', function () { cfg[l.key] = on.checked; persist(); if (l.onToggle) l.onToggle(on.checked); });
                 function refresh() {
@@ -22864,14 +23068,7 @@
         mount.appendChild(pIntro);
         section('Privacy mode', 'While it is on, Hover Zoom keeps nothing new: no marks, nothing learned about sites, no logs, no window or ' +
             'widget places. What it already knows still works. In a private browser window it is always on.');
-        const pmFor = document.createElement('select');
-        [[30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [360, '6 hours'], [720, '12 hours']].forEach(function (o) {
-            const op = document.createElement('option');
-            op.value = String(o[0]);
-            op.textContent = 'for ' + o[1];
-            if (+cfg.privacyFor === o[0]) op.selected = true;
-            pmFor.appendChild(op);
-        });
+        const pmFor = privForSelect(document);
         setTip(pmFor, 'How long it stays on');
         const pmOn = document.createElement('input');
         pmOn.type = 'checkbox';
@@ -22879,32 +23076,35 @@
         pmBox.className = 'inl';
         pmBox.appendChild(pmFor);
         pmBox.appendChild(pmOn);
-        row('Privacy mode', 'It turns itself off after the time you pick, so it is never left on by mistake. 30 seconds before, a small ' +
+        row('Privacy mode', 'Also in the script manager’s menu. It turns itself off after the time you pick; 30 seconds before, a small ' +
             'note in the corner of a page in view offers to keep it on longer: no sound, no system alert, nothing in the taskbar. ' +
-            'Pages that were open while it was on keep nothing until you reload them.', pmBox);
+            '“Until I turn it off” is for keeping it on all the time. What is new is kept for the tab only (new ticks in mauve), ' +
+            'and a tab that was open while it was on keeps nothing until it is closed.', pmBox);
         const pmStatus = document.createElement('div');
         pmStatus.className = 'tplex';
         mount.appendChild(pmStatus);
         function pmSync() {
-            const inc = privIncognito(), u = privState(true).until || 0, on = inc || Date.now() < u + PRIV_WARN_MS;
+            privState(true);
+            const inc = privIncognito(), on = privacyOn();
             pmOn.checked = on;
             pmOn.disabled = inc;
             pmFor.disabled = inc;
-            const at = new Date(u);
-            pmStatus.textContent = inc ? 'On: this is a private window.'
-                : on ? 'On until ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + '.' : 'Off.';
+            pmStatus.textContent = on ? privUntilText().replace(/^o/, 'O') + '.' : 'Off.';
         }
         pmOn.addEventListener('change', function () {
-            privSet(pmOn.checked ? Date.now() + (+cfg.privacyFor || 60) * 60000 : 0);
+            if (pmOn.checked) privStart(+cfg.privacyFor); else privSet(0);
             openPanel();
         });
         pmFor.addEventListener('change', function () {
             cfg.privacyFor = +pmFor.value;
             persist();
-            if (pmOn.checked && !privIncognito()) privSet(Date.now() + cfg.privacyFor * 60000);
+            if (pmOn.checked && !privIncognito()) privStart(cfg.privacyFor);
             pmSync();
         });
         pmSync();
+        check('privacyTint', 'Reminder colour',
+            'While privacy mode is on, the preview frame, the widget and this panel are drawn with a mauve border, so it is hard to forget. ' +
+            'New ticks are mauve either way.').el.addEventListener('change', privTintAll);
         const PRIV_NOTE = ' Kept only on this computer and never sent anywhere, but anyone who uses this browser can read it, like browsing history.';
         section('Kept while privacy mode is off');
         check('galleryTicks', 'Mark seen and saved results',
@@ -22936,6 +23136,7 @@
                     : 'Forget everything Hover Zoom has kept? Your settings and lists are kept. This page reloads.')) return;
                 forgetSince(o[1] ? Date.now() - o[1] : 0);
                 storeHeld.clear();
+                tabHeldClear();
                 location.reload();
             });
             fg.appendChild(b);
@@ -23052,6 +23253,10 @@
     if (isTopFrame) setTimeout(areaAgeAll, 0);
     if (isTopFrame) setTimeout(missArrive, 0);
     if (isTopFrame) setInterval(privTick, 1000);
+    if (isTopFrame && typeof GM_addValueChangeListener === 'function') {
+        try { GM_addValueChangeListener(PRIV_KEY, function (n, o, v, remote) { if (!remote) return; privState(true); privacyOn(); refreshSiteMenu(); privTintAll(); }); } catch (e) { /* not every manager */ }
+    }
+    tabHeldLoad(function () { Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); });
 
     if (isTopFrame && typeof GM_registerMenuCommand === 'function') {
         GM_registerMenuCommand('Hover Zoom settings', showPanel);

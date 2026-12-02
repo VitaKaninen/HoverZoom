@@ -538,6 +538,11 @@ Turn Endless back on afterwards.
      with the page in view, a note bottom-right counts down 30 s; *Keep it on 30 more minutes* extends it;
      left alone it turns off, with no system notification and nothing in the taskbar. In a private window:
      "On: this is a private window" (Tampermonkey; LibreWolf: shown locked on, user 2026-12-01).
+     v0.507.0: manager menu *Turn on privacy mode…* → popup; pick *until I turn it off*, tick Reminder colour →
+     menu reads *Turn off privacy mode*, preview frame / widget / settings border mauve, no end note ever.
+     Look through a new gallery, go back to the list: its tick is **mauve**, older ticks green; reload: still
+     mauve; close the tab and reopen the list: gone. Activity: clear it, hover a few pictures: no new lines;
+     its Diagnostics tick shows unticked. Activity window ends with a centred note on what it keeps.
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.
