@@ -7,6 +7,19 @@ Keep this file to what is still open; delete an item the moment it is done or an
 
 None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
+**Handoff (session of 2026-12-02/03, v0.518.0–v0.519.0):**
+- *Asked:* after long fullscreen gallery slideshows on eporner (900-picture gallery) pictures flashed stretched, some
+  loaded slowly with no network traffic, and changing pages "blinked" forward and back. *Done, v0.518.0:* at a full
+  gallery cap a fresh hold was revoked on arrival (no `keepItem` yet → Infinity) while its item kept `hit`/`hqTried` —
+  fixed (GALLERY.md "Memory keep", TEST-PLAN memory-full step). Not verified live (cap-full state not reproduced).
+  *Open:* the page-change blink — not diagnosed; the user was asked to retest on v0.518.0 and, if it persists, export
+  straight after and say key/click/wheel. No answer yet.
+- *Asked:* girlstop galleries not full quality while the post page is. *Done, v0.519.0:* `galResolve` tries the
+  cell's own image link first (sound, cause unconfirmed — GALLERY.md galPv note). Measured: the user's Chrome
+  (Tampermonkey, version unseen) and the pane harness both show 5000×3332 AVIF blobs in the gallery — not reproduced.
+  *Asked last, unanswered:* the status-bar size of a girlstop gallery hover in the browser that showed it, plus an
+  export taken right after that hover (the 2026-12-03 02:44 export covers only the post page).
+
 **Handoff (session of 2026-12-01/02, v0.512.0–v0.513.0):** the user asked for, and got: gallery strip ◀ ▶ back at the
 outer edges with one text size (v0.488/489 reversed); Advanced → memory readout toggle (`galleryMemory`); privacy tint
 under Dark Reader fixed (`drKeep` light-dark(), PRIVACY.md); clicked-picture rows per shape `kp`/`kl` (portrait 2,
