@@ -897,7 +897,13 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   must not win first. Made for girlstop (`thumbs/450px_N.jpg` in `<a href=N.avif>`; the host also serves `N.webp`,
   4000 px at 212 KB) on the user's report (2026-12-03) that its galleries were not full quality while the post page
   was — **cause not confirmed**: no rule here guesses `N.webp`, and the pane's run (fetch-stub, no bytes path)
-  showed the avif with and without this change. Open: what the user's LibreWolf run actually showed. `mouseleave` cancels unless placed. None of
+  showed the avif with and without this change. The user's own debug log (2026-12-03) then showed the gallery
+  hover's answer was the thumbnail itself (`size 450x300`), i.e. every bigger candidate failed on the bytes path
+  (`bytesHosts`: GM_xhr → blob) while the post page's plain `Image` probe got the avif. **v0.520.0, candidate fix:**
+  `typedBlob()` retypes a fetched blob from its first bytes (`sniffFormat`) before `measureSrc`, on the theory that
+  the manager returns the AVIF untyped and the browser will not sniff AVIF from a `blob:`. Measurement that settles
+  it: the `gallery preview: only the thumbnail itself {tries}` debug line (added with it) — absent after v0.520.0 =
+  fixed; present = its `tries` name the real failure. Unconfirmed until then. `mouseleave` cancels unless placed. None of
   `refusal()`'s gates run (no layout of that page), like harvested tour entries. `galOwns(el)` = el is
   in the gallery's shadow root; `onMove` skips `playerArrived` for it; `galHide` cancels its preview.
   The document's `onOver` never acts on the page under it: it returns while `galCur || (galOn && galWant)`.

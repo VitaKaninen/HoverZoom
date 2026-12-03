@@ -17,8 +17,9 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 - *Asked:* girlstop galleries not full quality while the post page is. *Done, v0.519.0:* `galResolve` tries the
   cell's own image link first (sound, cause unconfirmed — GALLERY.md galPv note). Measured: the user's Chrome
   (Tampermonkey, version unseen) and the pane harness both show 5000×3332 AVIF blobs in the gallery — not reproduced.
-  *Asked last, unanswered:* the status-bar size of a girlstop gallery hover in the browser that showed it, plus an
-  export taken right after that hover (the 2026-12-03 02:44 export covers only the post page).
+  User's debug log answered it: gallery hover = the thumbnail itself (450x300) → the bytes path failed for the AVIF.
+  v0.520.0: `typedBlob()` (candidate fix) + debug line `gallery preview: only the thumbnail itself {tries}`.
+  *Open:* user to retest a girlstop gallery on v0.520.0 with debug on; if that line appears, its `tries` give the cause.
 
 **Handoff (session of 2026-12-01/02, v0.512.0–v0.513.0):** the user asked for, and got: gallery strip ◀ ▶ back at the
 outer edges with one text size (v0.488/489 reversed); Advanced → memory readout toggle (`galleryMemory`); privacy tint

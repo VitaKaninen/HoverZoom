@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.519.0
+// @version      0.520.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2694,6 +2694,16 @@
         });
     }
 
+    // The blob retyped as what its first bytes say, when the manager handed it back untyped or mistyped (an AVIF then fails to decode).
+    async function typedBlob(blob) {
+        if (!blob) return blob;
+        try {
+            const f = sniffFormat(new Uint8Array(await blob.slice(0, 64).arrayBuffer()));
+            const want = f && { avif: 'image/avif', heic: 'image/heic', webp: 'image/webp', jxl: 'image/jxl', jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif' }[f.fmt];
+            return want && blob.type !== want ? new Blob([blob], { type: want }) : blob;
+        } catch (e) { return blob; }
+    }
+
     function blobToDataUrl(blob) {
         return new Promise(function (res) {
             try {
@@ -2739,7 +2749,7 @@
     // blob: where the policy allows it, data: otherwise — every blocked engine measured takes one.
     async function probeBytes(url, hold) {
         const disk = hold ? await heldGet(url) : null;
-        const blob = disk || await fetchBlob(url);
+        const blob = await typedBlob(disk || await fetchBlob(url));
         if (!blob) return null;
         bytesMime.set(url, blob.type || '');
         if (!blobRefused) {
@@ -18008,6 +18018,7 @@
                 return;
             }
             if (it.hqFail || hit.video) { it.hqFail = false; galCellMarksSoon(); }
+            if (hit.url === it.thumb) dbg('gallery preview: only the thumbnail itself', { thumb: it.thumb, link: it.link, tries: myToken.tries });
             if (hit.url === it.thumb) it.hqTried = true;      // no bigger file: the next hover of it stops nothing (a real original sets it.hit)
             showViewer(hit, pointer);
             ahSaw(img, 1, Math.round(performance.now() - t1));      // a hover counts once its preview shows, not for every cell the pointer crosses
