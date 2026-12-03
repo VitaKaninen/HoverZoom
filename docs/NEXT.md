@@ -12,8 +12,8 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
   loaded slowly with no network traffic, and changing pages "blinked" forward and back. *Done, v0.518.0:* at a full
   gallery cap a fresh hold was revoked on arrival (no `keepItem` yet → Infinity) while its item kept `hit`/`hqTried` —
   fixed (GALLERY.md "Memory keep", TEST-PLAN memory-full step). Not verified live (cap-full state not reproduced).
-  *Open:* the page-change blink — not diagnosed; the user was asked to retest on v0.518.0 and, if it persists, export
-  straight after and say key/click/wheel. No answer yet.
+  Page-change blink: diagnosed from the user's 2026-12-03 03:10 export, fixed v0.521.0 (GALLERY.md "A page turn clears
+  `set.at`"); not reproduced live (needs real fullscreen exit).
 - *Asked:* girlstop galleries not full quality while the post page is. *Done, v0.519.0:* `galResolve` tries the
   cell's own image link first (sound, cause unconfirmed — GALLERY.md galPv note). Measured: the user's Chrome
   (Tampermonkey, version unseen) and the pane harness both show 5000×3332 AVIF blobs in the gallery — not reproduced.

@@ -1132,6 +1132,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   window-capture `mousedown` (bound at boot beside `midSaveClick`, so it runs before every other capture listener),
   and `galInfoAfter` eats that press's mouseup / click / auxclick / dblclick / contextmenu until the next press
   (≤ 5 s; 1.5 s let a slow click through). `enterFull`/`restoreFull` call `galRefit` (a maximise fallback fires no `resize`).
+- **A page turn clears `set.at`** (`galFlip`, v0.521.0). `galRefit` keeps the page holding `set.at` (the slideshow's
+  last picture, `galFollow`); a page button closes the slideshow → `leaveFull()`, and the browser's real exit and its
+  `resize` land after the flip, so the refit put the old page back — the user's "next page blinks, then works on the
+  second press" (eporner p16,16,17; girlstop p2,2). Cleared, a refit keeps the page's first picture.
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
   card, so in fullscreen it stayed hidden until the pointer moved.
