@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.518.0
+// @version      0.519.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -18023,6 +18023,7 @@
         let list = (item.cands || []).concat(upgradeCandidates(item.thumb));
         (item.ss || []).forEach(function (v) { list = list.concat(parseSrcset(v).map(abs)); });
         list = list.filter(function (u, i) { return u && list.indexOf(u) === i && !blocked(u); });
+        if (item.link && looksLikeImage(item.link) && !blocked(item.link)) list = [item.link].concat(list.filter(function (u) { return u !== item.link; }));     // the file the page links: before any guess (first bigger wins)
         const hitOf = function (u, d) { return { url: u, w: d.w, h: d.h, video: !!d.video, duration: d.duration, display: d.display }; };
         if (tok.bg || tok.diag) tok.tries = [];
         if (item.hit) {             // found before: the misses ahead of it are not asked again

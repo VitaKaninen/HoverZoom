@@ -892,7 +892,10 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   Cells always take the pointer while a set is up (`.live`). A cell's `mouseenter` → `galPv`: the ordinary
   `active`/`token`/`timer` hover, after `cfg.hoverDelay`, with `galResolve` = the item's `cands`
   (from the linked page's own context), then its srcsets widest first; first larger than the
-  thumbnail wins, else the thumbnail; then `showViewer`. `mouseleave` cancels unless placed. None of
+  thumbnail wins, else the thumbnail; then `showViewer`. **The cell's own image link (`item.link`) goes first**
+  (v0.519.0): girlstop wraps `thumbs/450px_N.jpg` in `<a href=N.avif>` (5000 px, 397 KB), but a URL rule on the
+  `<source srcset>` webp guesses `N.webp` first — 4000 px at 212 KB, bigger than the thumbnail so it won, and looked
+  low quality (user 2026-12-03; the page's own hover got the avif). `mouseleave` cancels unless placed. None of
   `refusal()`'s gates run (no layout of that page), like harvested tour entries. `galOwns(el)` = el is
   in the gallery's shadow root; `onMove` skips `playerArrived` for it; `galHide` cancels its preview.
   The document's `onOver` never acts on the page under it: it returns while `galCur || (galOn && galWant)`.
