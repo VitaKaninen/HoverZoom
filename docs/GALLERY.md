@@ -19,7 +19,8 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
 
 - **Lists kept per tab** (user, v0.341.0; every list, v0.390.0: "no need to recheck a link"): every list read in
   the tab — to its end or from its HTML alone (`whole` false → `N+`, not marked grown) — goes to sessionStorage
-  `hzGalLists6` (`galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
+  `hzGalLists6` (bump the suffix of every kept-list key whenever the picker changes, or stale lists are served;
+  `galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
   `display`). No age or count limit: when full, the oldest tenth is dropped and the write retried (user: overwrite
   the oldest). `galLoad` and the preload's `galCountLoad` take it (`galKept`) before any fetch. ~18 KB per 40-picture
   gallery on `door-long`, so ~250 galleries fit. A door's kind is kept the same way in `hzDoorKinds6`, **'gallery'
