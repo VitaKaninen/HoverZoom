@@ -1470,3 +1470,28 @@ longer reserves floor. `clearWidget()` (from `clampPosition`) nudges a window th
 sideways or up/down, smallest move that stays on screen, only on axes still auto (`view.autoX/autoY`:
 false once the user placed that axis); with no clean move it slides as far as there is room, or under
 `keepClearWidget` shrinks the frame from the widget's side. Fullscreen ignores the widget too (v0.329.0, user: the widget only floats over the black, and fades there).
+
+## The top layer · `E80`
+
+User, 2026-12-05: the preview goes above every other thing on the page; our widget must still show over it. Trigger:
+Steam's workshop card tooltip is a `popover`, and the top layer beats any z-index.
+
+- **Tree order is still the stacking spec.** `topHost(h)` marks a host (`data-hz-top`); `topRestack()` takes the
+  marked hosts from the preview's host on, in tree order, and hide+shows each as `popover="manual"`, then re-shows
+  any open tip (`data-hz-pop`). Marked hosts before the preview (`galHost`, `galFlyHost` at rest) lose the attribute
+  and stack by z-index as before. A new host that must sit over the preview: `topHost()` it and put it after the
+  preview in the tree; nothing else.
+- **Every marked host needs `all:initial` first in its inline style**, or the UA's `[popover]` box (inset 0, border,
+  padding, Canvas background) draws round it. The privacy notes lacked it until v0.525.0.
+- **When it runs** (`topWatch`, armed by `buildViewer`): a `MutationObserver` on `<html>`'s and `<body>`'s children
+  (a marked host inserted or moved; microtask, so before paint); the page's `beforetoggle` open (restack in a
+  microtask, after the page's `showPopover` returns) with `toggle` as backstop for browser-driven popovers; dialogs
+  fire both since Chrome 132; `fullscreenchange`, since the fullscreen element enters the top layer after us.
+- **The page's own fullscreen is left alone** (`E35`): no restack while `document.fullscreenElement` is set and
+  `screenFull()` is false, so a YouTube fullscreen still covers our widget as it always did.
+- **Not covered:** a popover inside a site's shadow root (its toggle events are not composed); a page stylesheet
+  styling `[popover]::backdrop` (inline style cannot reach it); another script that also re-raises on `toggle`
+  would ping-pong with us.
+- Measured 2026-12-05: Steam RimWorld browse page in Chrome 156, the card tooltip open and wholly under the preview,
+  widget above it; test page with a page popover shown before and after the preview, a `showModal()` dialog, the
+  settings panel over the preview, focus kept in a panel field across a restack.

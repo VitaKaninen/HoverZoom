@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.524.0
+// @version      0.525.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -585,8 +585,8 @@
     function privWarnHide() { if (privWarnHost) { privWarnHost.remove(); privWarnHost = null; } }
     function privWarnShow(u) {
         if (!privWarnHost) {
-            privWarnHost = document.createElement('div');
-            privWarnHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
+            privWarnHost = topHost(document.createElement('div'));
+            privWarnHost.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
             const r = hzShadow(privWarnHost);
             const st = document.createElement('style');
             st.textContent = '.pw{font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:8px;' +
@@ -881,8 +881,8 @@
     let privNoteHost = null, privNoteT = 0;
     function privNote(text) {
         if (privNoteHost) privNoteHost.remove();
-        privNoteHost = document.createElement('div');
-        privNoteHost.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
+        privNoteHost = topHost(document.createElement('div'));
+        privNoteHost.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483647';
         const r = hzShadow(privNoteHost), b = document.createElement('div');
         b.textContent = text;
         b.style.cssText = 'font:13px system-ui,sans-serif;background:#1e1e2e;color:#cdd6f4;border:1px solid ' + (drKeep(privTint()) || '#45475a') + ';' +
@@ -916,8 +916,8 @@
     let privAskHost = null;
     function privAsk() {
         if (privAskHost) privAskHost.remove();
-        privAskHost = document.createElement('div');
-        privAskHost.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
+        privAskHost = topHost(document.createElement('div'));
+        privAskHost.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
         const r = hzShadow(privAskHost);
         const st = document.createElement('style');
         st.textContent = '.bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}' +
@@ -4069,9 +4069,65 @@
         return r;
     }
 
+    // ---- the browser's top layer: the preview over everything the page has, our hosts after it in the tree over the preview
+
+    // Marks a host of ours that joins the top layer once it sits at or after the preview in the tree.
+    function topHost(h) { h.setAttribute('data-hz-top', ''); return h; }
+
+    // Re-show, in tree order, the preview and every marked host after it, then any open tip; hosts before it leave.
+    function topRestack() {
+        if (!host || !host.isConnected || typeof host.showPopover !== 'function') return;
+        if (document.fullscreenElement && !screenFull()) return;        // the page's own fullscreen still covers us (E35)
+        const de = document.documentElement, seq = [];
+        let up = false;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-hz-top]'), function (h) {
+            if (h === host) up = true;
+            if (up && (h.parentNode === document.body || h.parentNode === de)) seq.push(h);
+            else if (h.hasAttribute('popover')) h.removeAttribute('popover');
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('[data-hz-pop]'), function (h) {
+            try { if (h.matches(':popover-open')) seq.push(h); } catch (e) { /* no popover API */ }
+        });
+        seq.forEach(function (h) {
+            try {
+                if (!h.hasAttribute('popover')) h.setAttribute('popover', 'manual');
+                else if (h.matches(':popover-open')) h.hidePopover();
+                h.showPopover();
+            } catch (e) { /* stays at z max, tree order */ }
+        });
+    }
+
+    // Restack when one of ours is put in the tree, when we take the screen, and when the page opens a popover or dialog.
+    let topWatching = false;
+    function topWatch() {
+        if (topWatching || typeof HTMLElement.prototype.showPopover !== 'function') return;
+        topWatching = true;
+        const mo = new MutationObserver(function (recs) {
+            let hit = false;
+            recs.forEach(function (r) {
+                Array.prototype.forEach.call(r.addedNodes, function (n) {
+                    if (n.nodeType !== 1) return;
+                    if (n === document.body) mo.observe(n, { childList: true });
+                    if (n.hasAttribute('data-hz-top')) hit = true;
+                });
+            });
+            if (hit) topRestack();
+        });
+        mo.observe(document.documentElement, { childList: true });
+        if (document.body) mo.observe(document.body, { childList: true });
+        const foreign = function (e) {
+            const t = e.target;
+            if (e.newState !== 'open' || !t || t.nodeType !== 1 || t.hasAttribute('data-hz-top') || t.hasAttribute('data-hz-pop')) return;
+            if (e.type === 'beforetoggle') queueMicrotask(topRestack); else topRestack();
+        };
+        window.addEventListener('beforetoggle', foreign, true);
+        window.addEventListener('toggle', foreign, true);
+        document.addEventListener('fullscreenchange', topRestack);
+    }
+
     function buildViewer() {
         if (host) return;
-        host = document.createElement('div');
+        host = topHost(document.createElement('div'));
         host.id = 'hover-zoom-host';
         host.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
         root = hzShadow(host);
@@ -4470,7 +4526,7 @@
         savedMarkEl = galSavedIcon('svmark');
         root.appendChild(savedMarkEl);
 
-        // Max z-index everywhere, so DOM order decides: stay under the panel and every docked widget.
+        // Tree order is our stacking order (topRestack keeps it in the top layer): under the panel and our widget.
         const parent = document.body || document.documentElement;
         const under = Array.prototype.find.call(parent.children, function (c) {
             return c === panelHost || c.hasAttribute('data-us-dock');
@@ -4478,6 +4534,8 @@
         parent.insertBefore(host, under || null);
         // The tour widget floats over the preview, so it has to come after it.
         if (tw && tw.host.parentNode === parent) parent.appendChild(tw.host);
+        topWatch();
+        topRestack();
     }
 
     // ----------------------------------------------------------------- geometry
@@ -4594,6 +4652,7 @@
         if (tipEl) return tipEl;
         tipEl = document.createElement('div');
         tipEl.setAttribute('popover', 'manual');
+        tipEl.setAttribute('data-hz-pop', '');
         const t = document.createElement('div');
         t.style.cssText = 'max-width:320px;padding:3px 6px;border-radius:4px;background:#1e1e2e;color:#cdd6f4;' +
             'border:1px solid #45475a;font:11px/1.45 system-ui,sans-serif;white-space:pre-wrap;' +
@@ -11440,7 +11499,7 @@
 
     function buildTourWidget() {
         if (tw || !isTopFrame || !document.body) return;
-        const host = document.createElement('div');
+        const host = topHost(document.createElement('div'));
         host.id = 'hover-zoom-tour';
         // `all:initial` would out-rank [hidden], so visibility is `display`, set by twRefresh().
         host.style.cssText = 'all:initial;position:fixed;right:0;bottom:0;z-index:2147483647;' +
@@ -15567,7 +15626,7 @@
 
     function galLayer() {
         if (galRoot) return galRoot;
-        galHost = document.createElement('div');
+        galHost = topHost(document.createElement('div'));
         galHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
         galRoot = hzShadow(galHost);
         const st = document.createElement('style');
@@ -15690,11 +15749,11 @@
             'color:#cdd6f4;font:11px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;pointer-events:none}' +
             '.hzst.fix{position:fixed;right:auto;bottom:auto}.fly .hzst{pointer-events:auto}';
         galRoot.appendChild(st);
-        galTopHost = document.createElement('div');
+        galTopHost = topHost(document.createElement('div'));
         galTopHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
         galTop = hzShadow(galTopHost);
         galTop.appendChild(st.cloneNode(true));
-        galFlyHost = document.createElement('div');
+        galFlyHost = topHost(document.createElement('div'));
         galFlyHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
         galFlyRootEl = hzShadow(galFlyHost);
         galFlyRootEl.appendChild(st.cloneNode(true));
@@ -18506,6 +18565,7 @@
         if (flashEl) flashEl.remove();
         const h = flashEl = document.createElement('div');
         h.setAttribute('popover', 'manual');
+        h.setAttribute('data-hz-pop', '');
         const t = document.createElement('div');
         t.style.cssText = 'max-width:280px;padding:3px 6px;border-radius:4px;background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;' +
             'font:11px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:opacity .4s';
@@ -19038,7 +19098,7 @@
 
     function dlWinBuild() {
         if (dlWin) { if (!dlHost.isConnected) document.documentElement.appendChild(dlHost); return; }
-        dlHost = document.createElement('div');
+        dlHost = topHost(document.createElement('div'));
         dlHost.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:0;top:0;display:none';
         const root = hzShadow(dlHost), css = document.createElement('style');
         css.textContent = DL_CSS;
@@ -19304,7 +19364,7 @@
     function dlNote(text) {
         if (!isTopFrame || dlWinOpen) return;
         if (!dlNoteEl) {
-            dlNoteEl = document.createElement('div');
+            dlNoteEl = topHost(document.createElement('div'));
             dlNoteEl.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:0;top:0';
             const root = hzShadow(dlNoteEl), css = document.createElement('style'), box = document.createElement('div'), t = document.createElement('span'), o = document.createElement('span'), x = document.createElement('span');
             css.textContent = ':host{all:initial}.w{display:flex;align-items:center;gap:8px;max-width:360px;box-sizing:border-box;padding:7px 9px;background:#1e1e2e;color:#cdd6f4;' +
@@ -22028,7 +22088,7 @@
         closePanel();
         reloadSettings();
         // Never modal: the host covers the viewport, so without this it eats every hover on the page.
-        panelHost = document.createElement('div');
+        panelHost = topHost(document.createElement('div'));
         panelHost.style.cssText =
             'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
         const sr = hzShadow(panelHost);

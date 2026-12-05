@@ -8,12 +8,6 @@ the sections below (open items only) instead of keeping them as history.
 
 None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
-## Asked last, unanswered (2026-12-05, v0.524.0)
-
-- Move the preview into the browser's top layer so site popovers (Steam's workshop card tooltip, any `popover`
-  element) cannot cover it? The preview host is z-index only, deliberately under the panel/docked widgets
-  (`buildViewer` end), so the panel and widget would have to join the top layer too.
-
 ## Open bugs
 
 - Commons: each hover probes two non-pictures 4× each — the `File:` page link (`looksLikeImage` passes
@@ -42,6 +36,9 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)
 
+- v0.525.0 top layer (VIEWER.md `E80`): our own fullscreen (preview and gallery) restacking over `<html>` — the pane
+  would not pin from synthetic clicks; a page's own fullscreen (YouTube) still covering the widget; the gallery's
+  layers, Downloads and the privacy notes over the preview; LibreWolf (popover API since Firefox 125).
 - v0.518.0 memory-cap fix (GALLERY.md "Memory keep"; cap-full state not reproduced); v0.521.0 page-turn blink
   (GALLERY.md "A page turn clears `set.at`"; needs a real fullscreen exit).
 - v0.514.0 ⤓ silence deadline — 9b.5e; v0.515.0 Downloads window — 9b.5f.
