@@ -71,7 +71,7 @@ gallery read 68 → the related slider outnumbered it and became `domSig`; v0.49
 shape too (`fileSigs`); (3) leave browser tabs open → global CLAUDE.md line; (4) 1-row clicked picture: RAM readout,
 Endless and ⛶ sat under the strip → v0.493.0/v0.494.0 `--hzsh` lift; (5) video cards showed 46+/53 and lost the chip
 on hover, "can it preview the video?" → v0.495.0 video pages (`pageMainVideo`, `videoPageOf`, kind `'video'`, no chip,
-poster previews; the `.mp4` plays only under videoMode `'all'`). Kept-list keys are now `hzGalLists5` etc. — rename
+poster previews; the `.mp4` plays only under videoMode `'all'`). Kept-list keys are now `hzGalLists6` etc. — rename
 again whenever the picker changes. Not checked: the `.mp4` actually playing under 'all'; a top-placed strip
 (`.overt`). Last offered: make the video play under "Looping clips only" too (one line) — not answered.
 

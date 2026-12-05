@@ -19,10 +19,10 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
 
 - **Lists kept per tab** (user, v0.341.0; every list, v0.390.0: "no need to recheck a link"): every list read in
   the tab — to its end or from its HTML alone (`whole` false → `N+`, not marked grown) — goes to sessionStorage
-  `hzGalLists5` (`galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
+  `hzGalLists6` (`galKeep`, written 1 s later by `galKeptWrite` and on `pagehide`; each item's `hit` minus
   `display`). No age or count limit: when full, the oldest tenth is dropped and the write retried (user: overwrite
   the oldest). `galLoad` and the preload's `galCountLoad` take it (`galKept`) before any fetch. ~18 KB per 40-picture
-  gallery on `door-long`, so ~250 galleries fit. A door's kind is kept the same way in `hzDoorKinds5`, **'gallery'
+  gallery on `door-long`, so ~250 galleries fit. A door's kind is kept the same way in `hzDoorKinds6`, **'gallery'
   only** (v0.405.0). Measured: after a reload of `door-long` (150 kept), 0 gallery pages fetched.
 - **A kept verdict must be able to come undone** (user 2026-11-26, v0.405.0: "wrongly learning things … no way to try
   again with a new hover"). A 'results' read is never kept for the tab, and a per-door 'results'/unknown is re-read
@@ -34,6 +34,15 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   a hover's `galKindFetch`. `doorReason` is null for it whatever its area says (`doorIsVideo`), so it has no chip and
   its hover previews (RESOLVER.md). `galKindOf` never lets one decide an area (null; it asks a second door). Before:
   pmatehunter's video cards showed 46+ (the related slider), then 53, and lost the chip on hover.
+- **Icon-sized files are never a gallery's pictures** (v0.522.0, `galIconSize`: a side under `SMALL_BELOW` 48).
+  Steam mod pages (`/sharedfiles/filedetails/`): the biggest group was 6 unlinked share icons (14×14, no declared
+  size) → `doorKindVerdict` 'gallery' on every mod, and the frame read added the 138×23 rating stars — chips said 10.
+  HTML read: `galGroupSized` probes the picked group's first `GAL_ICON_PROBE` 3 files; mostly icons → that group is
+  skipped and the pick runs again (≤ `GAL_ICON_ROUNDS`); verdict per host|chain in `galGroupIcon` so 100 doors of one
+  site probe once; icon URLs in `galIcons`, skipped by every `galGroup`. Frame read: `list()` drops a loaded `<img>`
+  whose natural size is icon-sized. Nothing measured (probe refused) = as before. Not solved: Steam mod pages still
+  read as small galleries of their 4–5 screenshots plus the header logo (the frame keeps every shape before the
+  commonest one's last card); a minimum picture count would also drop real 5-picture galleries (eporner).
 - **The HTML read skips site furniture** (`galSiteFurniture`: `nav`/`header`/`footer`/banner roles outside
   `main`/`article`). eporner's header menu holds 8 category tiles in one group; a 5-picture gallery lost to them
   (`galChoose`: its 20 related-gallery cards are `sib`, so the biggest non-sib group won), the tiles linked to
@@ -49,7 +58,7 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   checked and the gallery read as 'results'.
 - **The chip shows the count** (user, v0.342.0; open chip too, v0.343.0): `galCountText` — `N` when read to its
   end, `N+` from the HTML only, nothing when unknown; `galKnownN(href)` reads memory, then the kept list, then
-  sessionStorage `hzGalCounts5` {href: [n, at]}, 3000, whole galleries only, written by `galKeep`. `galChipsCount(href)`
+  sessionStorage `hzGalCounts6` {href: [n, at]}, 3000, whole galleries only, written by `galKeep`. `galChipsCount(href)`
   restyles after `galLoad`, `galMore` and `galGrow`'s end.
 - **Cheap count (L13 split, v0.453.0)**: every fetched gallery page (`galCountRead`, from `galLoad` and `galCountLoad`,
   no extra request) yields candidates (`galCountCands`): short labels (≤ 60 chars, title included) stating a number of
@@ -605,7 +614,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   `DOOR_BIGGER` × bigger here (same URL, `sameStem` or `sameFileId`) → `leaf`; else `galKindFetch(href, document)` on the
   live page (no `galLoad` fallback: the page is already rendered; may fetch 2 cells' pages for the leaf test).
 - **Fix** (`arrivalFix`, pure, tested): none→door = `doorLearn('door')` (a sample; 3 make a rule, as hovers); a door →
-  leaf = `doorLearn('leaf')` (`areaDrop`, at once); gallery↔results = the tab's `hzDoorKinds5` entry set/removed (per tab only).
+  leaf = `doorLearn('leaf')` (`areaDrop`, at once); gallery↔results = the tab's `hzDoorKinds6` entry set/removed (per tab only).
 - **Log** (`missLog`, default **off**: it holds page addresses — a slice of browsing history, unlike us-log; the user asked
   for it): GM `hoverZoomMissLog` `{hosts: {h: {ok, miss}}, rows}` (300 rows), Settings → Diagnostics: Copy / Show / Clear.
   An unknown verdict (`truth` null) counts neither way.

@@ -805,6 +805,13 @@ anyone makes, and doing it through the panel means opening it and scrolling to t
   that nothing had happened.
 - **`reloadSettings()` first**, for the same reason `blockCurrent()` does it: this writes the
   whole `cfg` object back, and it is written from outside the panel.
+- **The site turning off stops everything at once, no reload** (user v0.522.0): `siteStateSync()`, called from
+  `toggleSite()`, `persist()` and the remote `GM_addValueChangeListener`, compares `siteEnabled()` with `siteWasOn`.
+  Off: closes any gallery / gallery preview (`galHide('site')`), resolves every waiting `ahPics`/`ahPages` slot,
+  stops the hidden frame, halts loading ahead (`galPreStop`, `siteHalted` so turning back on clears only its own
+  halt), removes every `[data-hz-marks]` pill, ends the slideshow and preview, `plReset()`. On: `galMarkSoon()` +
+  `doorScanSoon()`. `galMarksHere()` includes `siteEnabled()` — before, pills were drawn on an off site (Steam,
+  2026-12-05). The Downloads queue is left running (things the user asked to save).
 
 **The panel's button row was `position: sticky` here; v0.40.0 made it a flex row below the
 scroller instead** — see the top of this file. The panel is ~3000 px of scroll against a ~700 px

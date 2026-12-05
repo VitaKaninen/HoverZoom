@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.521.0
+// @version      0.522.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -469,7 +469,7 @@
 
     // The site's sessionStorage, or the manager's tab storage once privacy mode touched this page (the site cannot read that).
     const TAB_SESS = 'hzSess';                  // GM_saveTab key: the tab-only entries kept out of the site's sessionStorage
-    const SS_KEYS = ['hzGalLists5', 'hzDoorKinds5', 'hzGalCounts5', 'hoverZoomPointer', 'hz-panel', 'hzNoFrame', 'hzNextPage', 'hoverZoomTabSpot'];
+    const SS_KEYS = ['hzGalLists6', 'hzDoorKinds6', 'hzGalCounts6', 'hoverZoomPointer', 'hz-panel', 'hzNoFrame', 'hzNextPage', 'hoverZoomTabSpot'];
     const sessHeld = new Map();         // key -> value, null = removed
     let ssSwept = false;
     function ssGet(k) {
@@ -771,6 +771,7 @@
                 probeCache.clear();
                 plReset();
                 refreshSiteMenu();                  // the mode or the list may have changed
+                siteStateSync();
                 if (panelHost) openPanel();         // re-render an open panel onto fresh values
                 twRefresh();
             });
@@ -1037,7 +1038,7 @@
         saveSettings();
         refreshSiteMenu();
         refreshPanel();
-        if (!siteEnabled()) { if (placed) unplace(); else cancel(); }
+        siteStateSync();
         twRefresh();                        // the widget goes or comes back now, not at the next load
         dbg('site toggled', { host: host, list: cfg.siteList, enabledHere: siteEnabled() });
         toast('Hover Zoom ' + (siteEnabled() ? 'enabled' : 'disabled') + ' for ' + host, 3000);
@@ -14196,16 +14197,19 @@
     const GAL_FADE_MS = 200;
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
-    const GAL_KEPT_KEY = 'hzGalLists5';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
+    const GAL_KEPT_KEY = 'hzGalLists6';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
     const GAL_KEPT_MS = Infinity;
-    const GAL_KINDS_KEY = 'hzDoorKinds5';  // sessionStorage: {href: 'gallery' | 'video'}, a link read once as either is not read again in this tab
-    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2', 'hzGalLists3', 'hzDoorKinds3', 'hzGalCounts3', 'hzGalLists4', 'hzDoorKinds4', 'hzGalCounts4'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
+    const GAL_KINDS_KEY = 'hzDoorKinds6';  // sessionStorage: {href: 'gallery' | 'video'}, a link read once as either is not read again in this tab
+    const GAL_OLD_KEYS = ['hzGalLists', 'hzDoorKinds', 'hzGalCounts', 'hzGalLists2', 'hzDoorKinds2', 'hzGalCounts2', 'hzGalLists3', 'hzDoorKinds3', 'hzGalCounts3', 'hzGalLists4', 'hzDoorKinds4', 'hzGalCounts4', 'hzGalLists5', 'hzDoorKinds5', 'hzGalCounts5'];     // written by an older picker; renamed when the picker changes, so old wrong lists go
     const GAL_TRIES = 4;                // bigger sizes tried per thumbnail
     const GAL_LAZY = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-echo', 'data-defer-src', 'data-url'];
     const GAL_MAX = Infinity;           // every picture the page has
     const GAL_NAME = 'hz-gallery-probe';    // the hidden frame's window.name prefix
     const GAL_FRAME_MS = 10000;         // longest wait for the hidden frame's page to load
     const GAL_HTML_ENOUGH = 6;          // the plain HTML is trusted at once from this many pictures (a logo group is 1-3)
+    const GAL_ICON_PROBE = 3, GAL_ICON_ROUNDS = 4;      // files measured per picked group; groups of icons passed over at most
+    const galIcons = new Set();         // thumbnail URLs measured icon-sized (galIconSize): never a gallery's picture
+    const galGroupIcon = new Map();     // host|chain -> true when that group's files are icons, false when pictures; this tab
     const GAL_REPORT_MS = 4500;         // longest wait for its report once loaded (the frame's own cap + slack)
     const GAL_AHEAD_ON = 5;             // pages of thumbnails kept ahead once the user steps forward in a gallery
     const GAL_HQ_PAR = 6;               // originals in flight at most (their starts are paced by ahPics)
@@ -14293,14 +14297,14 @@
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
     const GAL_DIAG_MS = 10000;          // an open that shows nothing this long after the press gets the diagnostics popup
-    const GAL_USER_HIDE = ['press', 'esc', 'middle', 'ctrl', 'resize', 'scroll', 'chip', 'hole', 'menu', 'look'];
+    const GAL_USER_HIDE = ['press', 'esc', 'middle', 'ctrl', 'resize', 'scroll', 'chip', 'hole', 'menu', 'look', 'site'];
     const galTraces = new Map();        // href -> [[ms, what]], sanitised, the last 60 links
     let galPend = null, galInputAt = 0, galInputEv = null, galPageY = null; // the open waiting for its gallery; the user's last wheel/key/press, its event; the page's scroll while a gallery is open
 
     // Seen / visited / saved marks: sites with learned doors.
     function galMarksHere() {
         const e = (cfg.doorAreas || {})[pageHost()];
-        return !!(e && e.rules && e.rules.length);
+        return !!(e && e.rules && e.rules.length) && siteEnabled();
     }
 
     const ICON_GALLERY = 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z';
@@ -14344,8 +14348,8 @@
     }
 
     // The gallery: the largest group of pictures on the page that share one ancestor chain.
-    function galPick(doc, href) {
-        const g = galGroup(doc, href);
+    async function galPick(doc, href) {
+        const g = await galGroupSized(doc, href);
         if (videoPageOf(doc, href, g.map(function (x) { return x.el; }))) { galVideoPage(href); return []; }
         return g.slice(0, GAL_MAX).map(function (x) { return galItem(x.el, x.thumb, href); });
     }
@@ -14395,12 +14399,12 @@
         return !!f && !f.closest('main,article,[role=main]');
     }
 
-    function galGroup(doc, href, quiet) {
+    function galGroup(doc, href, quiet, skip) {
         const groups = new Map();
         doc.querySelectorAll('img').forEach(function (n) {
             n.__hzBase = href;
             const thumb = galThumbOf(n);
-            if (!thumb) return;
+            if (!thumb || galIcons.has(thumb) || (skip && skip.has(thumb))) return;
             const w = parseInt(n.getAttribute('width') || '0', 10) || 0;
             const h = parseInt(n.getAttribute('height') || '0', 10) || 0;
             if ((w || h) && w < MIN_DISPLAYED && h < MIN_DISPLAYED) return;
@@ -14423,6 +14427,39 @@
             chain: best.length ? domChain(best[0].el) : '' });
         return best;
     }
+
+    // galGroup with icon-sized files left out: the chosen group's first GAL_ICON_PROBE files are measured (once per host and shape); mostly icons → it leaves and the choice runs again.
+    async function galGroupSized(doc, href, quiet) {
+        const skip = new Set();
+        let host = '';
+        try { host = new URL(href).host; } catch (e) { /* keep '' */ }
+        for (let round = 0; round < GAL_ICON_ROUNDS; round++) {
+            const g = galGroup(doc, href, quiet, skip);
+            if (!g.length) return g;
+            const key = host + '|' + domChain(g[0].el);
+            let icons = galGroupIcon.get(key);
+            if (icons === undefined) {
+                const head = g.slice(0, GAL_ICON_PROBE);
+                const dims = await Promise.all(head.map(function (x) { return Promise.resolve(probe(x.thumb, false)).catch(function () { return null; }); }));
+                let n = 0, known = 0;
+                dims.forEach(function (d, j) {
+                    if (!d || !d.w || !d.h) return;
+                    known++;
+                    if (galIconSize(d.w, d.h)) { n++; galIcons.add(head[j].thumb); }
+                });
+                if (!known) return g;
+                icons = n * 2 > known;
+                galGroupIcon.set(key, icons);
+                if (icons) dbg('gallery read: a group of icon-sized files left out', { href: href, pictures: g.length, measured: known, icons: n });
+            }
+            if (!icons) return g;
+            g.forEach(function (x) { skip.add(x.thumb); });
+        }
+        return galGroup(doc, href, quiet, skip);
+    }
+
+    // A file this small on a side is an icon, a badge or a rating strip, never a gallery's picture.
+    function galIconSize(w, h) { return Math.min(w, h) < SMALL_BELOW; }
 
     const galKinds = new Map();     // door chain -> Promise<'gallery'|'results'|null>, this page only
     const galKindDone = new Map();  // door chain -> its settled kind
@@ -14498,7 +14535,7 @@
     async function galKindFetch(href, live) {
         const doc = live || await fetchDoc(href);
         if (!doc) return null;
-        const pics = galGroup(doc, href), pages = [];
+        const pics = await galGroupSized(doc, href), pages = [];
         if (videoPageOf(doc, href, pics.map(function (x) { return x.el; }))) { galVideoPage(href); return 'video'; }
         const k = { pics: pics.length, linked: 0, images: 0, checked: 0, leaves: 0 };
         const went = new Set();
@@ -15099,7 +15136,7 @@
         }, true);
         const list = function () {
             try {
-                return widgetEntries().filter(function (e) { return e.el && e.el.tagName === 'IMG'; })
+                return widgetEntries().filter(function (e) { return e.el && e.el.tagName === 'IMG' && !(e.el.complete && e.el.naturalWidth && galIconSize(e.el.naturalWidth, e.el.naturalHeight)); })
                     .map(function (e) { const x = galItem(e.el, shownUrl(e.el) || e.url, location.href); x.sig = galCardSig(e.el); x.el = e.el; return x; })
                     .filter(function (x) { return x.thumb && !/^(data|blob):/.test(x.thumb); }).slice(0, GAL_MAX);
             } catch (err) { dbg('gallery frame could not list the page', String(err)); return []; }
@@ -15283,13 +15320,13 @@
             refused = res;
             if (res.status === 429 || res.status === 503) { logBusy(href, res); galPreHalt('limited'); }
             dbg('gallery page refused', { href: href, status: res.status });
-        }).then(function (doc) {
+        }).then(async function (doc) {
             const busy = !!refused && (refused.status === 429 || refused.status === 503);
             galTrace(href, 'html: ' + (refused ? 'status ' + refused.status : doc ? 'ok' : 'failed or not html'));
             if (req) req.done(refused ? { status: refused.status, limited: busy, signal: 'hard',
                 retryAfter: busy ? usLog.retryAfterOf(refused.headers) : null } : { status: doc ? 200 : 0 });
             if (doc) keepDocInfo(href, doc);
-            const got = doc ? galPick(doc, href) : null;
+            const got = doc ? await galPick(doc, href) : null;
             if (doc) { galTrace(href, 'html: ' + (got ? got.length : 0) + ' pictures'); galCountRead(href, doc, got); }
             return got;
         });
@@ -17687,7 +17724,7 @@
         if (set.pages[set.page].join('-') !== before || set.pv) galPageWork(set, L);     // new cells may be on the pages whose originals load
     }
 
-    const GAL_COUNTS_KEY = 'hzGalCounts5';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
+    const GAL_COUNTS_KEY = 'hzGalCounts6';   // sessionStorage: {href: [count, at]}, galleries read to their end; far more than the kept lists
     const GAL_COUNTS_MAX = 3000;
     let galCountsMemo = null;
     function galCountsAll() {
@@ -20788,11 +20825,11 @@
             return fetchDoc(href, function (res) {
                 refused = res;
                 if (res.status === 429 || res.status === 503) { logBusy(href, res); galPreHalt('limited'); }
-            }).then(function (doc) {
+            }).then(async function (doc) {
                 const busy = !!refused && (refused.status === 429 || refused.status === 503);
                 if (req) req.done(refused ? { status: refused.status, limited: busy, signal: 'hard', retryAfter: busy ? usLog.retryAfterOf(refused.headers) : null } : { status: doc ? 200 : 0 });
                 if (doc) keepDocInfo(href, doc);
-                const got = doc ? galPick(doc, href) : null;
+                const got = doc ? await galPick(doc, href) : null;
                 if (doc) galCountRead(href, doc, got);
                 ahT('page', { tag: tag || 'count', h: href, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: doc ? 1 : 0, st: refused ? refused.status : undefined, n: got ? got.length : 0 }, job);
                 if (job && doc) { if (got && got.length >= GAL_HTML_ENOUGH) job.gal = (job.gal || 0) + 1; else job.few = (job.few || 0) + 1; }
@@ -21429,6 +21466,36 @@
         if (galPreLog) { galPreLog.end(why); galPreLog = null; }
     }
 
+    // The site list changed: turned off here, everything stops and every mark goes at once; turned back on, they come back.
+    let siteWasOn = null, siteHalted = false;
+    setTimeout(function () { if (siteWasOn === null) siteWasOn = siteEnabled(); }, 0);
+    function siteStateSync() {
+        const on = siteEnabled();
+        if (on === siteWasOn) return;
+        siteWasOn = on;
+        if (on) {
+            if (siteHalted) { siteHalted = false; galPreStop = false; }
+            if (isTopFrame) { galMarkSoon(); doorScanSoon(); }
+            return;
+        }
+        if (isTopFrame) {
+            if (galLook || galCur || galWant || galPend) galHide('site');
+            clearTimeout(galHoverTimer);
+            clearTimeout(galMarkTimer);
+            galChipHot = null;
+            if (!galPreStop) { galPreStop = siteHalted = true; }
+            if (galPreLog) { galPreLog.end('site off'); galPreLog = null; }
+            [ahPics, ahPages].forEach(function (g) { g.wait.splice(0).forEach(function (w) { w.resolve(null); }); });
+            ahGen++;
+            if (galFrameStop) galFrameStop();
+            document.querySelectorAll('[' + GAL_PILL + ']').forEach(function (p) { p.remove(); });
+        }
+        if (tour) tourEnd();
+        if (placed) unplace();
+        cancel();
+        plReset();
+    }
+
     // ---- the next page of galleries: near the bottom of a page the user is going through, its first galleries load ahead
 
     const NEXT_SHARE = 0.2;             // the debug line's "going through them": opened at least this share of the unseen galleries scrolled past
@@ -21551,7 +21618,7 @@
     async function nextSingles(doc, href, store, tok) {
         const h = vpH(), y0 = window.scrollY || 0;
         const n = h > 0 ? idlePics(idleFloor()).filter(function (p) { const r = p.getBoundingClientRect(); return r.width && r.top + y0 < h * 2; }).length : 0;
-        const items = n ? galPick(doc, href).slice(0, n) : [];
+        const items = n ? (await galPick(doc, href)).slice(0, n) : [];
         if (!items.length) return 0;
         const tp = actMs[actMs.length - 1];
         if (!tp || tp.mid !== 'M5') actMoment('M5');
@@ -22078,6 +22145,7 @@
             saveSettings();
             probeCache.clear();
             refreshSiteMenu();
+            siteStateSync();
             applyLook();                    // a preview that is already up follows along
             if (view && box && box.classList.contains('on')) { reflow(); layout(); showBar(); }
             twRefresh();
