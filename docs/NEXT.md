@@ -17,13 +17,17 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
   a gallery's". Verified on `door-long` (off at first, on after 8 big galleries ~8 s; user-off = 0 reads).
   User declined a minimum picture count (small galleries must still preview). Per-page patterns / manage list: not
   built (recommended waiting).
-- Steam test run live in Chrome 2026-12-05 (v0.523.0 → v0.524.0): profile workshop page and the RimWorld top-rated
-  browse page — no ▦, no gallery read counted. But every card previewed NOTHING (a wrong door rule); fixed v0.524.0
-  (GATES.md P17 "A linked page whose pictures `looksLikeImage` rejects"); the stored rule dropped itself on a 10 %
-  recheck; 24 cards then previewed their 636–1274 px originals.
-- *Found, not built (user's call):* on the browse page Steam's card tooltip is a `popover` (top layer) and draws over
-  our preview. The preview host is z-index only, deliberately under the panel/docked widgets (`buildViewer` end);
-  covering a page popover means putting the preview (and then the panel and widget) in the top layer.
+- The Steam retest below closed this session's open item.
+
+**Handoff (second session of 2026-12-05, v0.524.0):**
+- *Asked:* "Read docs/NEXT.md and continue" → ran the Steam retest live in Chrome myself; mid-turn the user added the
+  RimWorld top-rated browse page (`steamcommunity.com/workshop/browse/?appid=294100&browsesort=toprated&…&num_per_page=50`).
+- *Done:* both pages: no ▦, no gallery read counted (v0.523.0 gating works). Found every workshop card previewed
+  NOTHING (a wrong door rule); fixed v0.524.0 (GATES.md P17 "A linked page whose pictures `looksLikeImage` rejects");
+  the stored rule dropped itself on a 10 % recheck; the cards then previewed 636–1274 px originals.
+- *Asked last, unanswered:* move the preview into the browser's top layer so site popovers (Steam's card tooltip,
+  a `popover` element) cannot cover it? The preview host is z-index only, deliberately under the panel/docked widgets
+  (`buildViewer` end), so this means the panel and widget join the top layer too.
 
 **Handoff (session of 2026-12-02/03, v0.518.0–v0.519.0):**
 - *Asked:* after long fullscreen gallery slideshows on eporner (900-picture gallery) pictures flashed stretched, some
