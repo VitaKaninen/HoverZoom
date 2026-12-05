@@ -17,10 +17,13 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
   a gallery's". Verified on `door-long` (off at first, on after 8 big galleries ~8 s; user-off = 0 reads).
   User declined a minimum picture count (small galleries must still preview). Per-page patterns / manage list: not
   built (recommended waiting).
-- *Open, asked last, unanswered:* user to update Hover Zoom to v0.523.0 in Chrome's Tampermonkey; then re-run the
-  Steam hover test (`steamcommunity.com/profiles/76561198164083348/myworkshopfiles?numperpage=30`, hover each of the
-  12 cards, debug on via `hover-zoom:debug`): expect no ▦, no gallery preview, console `galleries on this site:` never
-  reaching 8. v0.522.0 showed the Steam logo / avatar frames as galleries. Steam also returned a 429 to count reads.
+- Steam test run live in Chrome 2026-12-05 (v0.523.0 → v0.524.0): profile workshop page and the RimWorld top-rated
+  browse page — no ▦, no gallery read counted. But every card previewed NOTHING (a wrong door rule); fixed v0.524.0
+  (GATES.md P17 "A linked page whose pictures `looksLikeImage` rejects"); the stored rule dropped itself on a 10 %
+  recheck; 24 cards then previewed their 636–1274 px originals.
+- *Found, not built (user's call):* on the browse page Steam's card tooltip is a `popover` (top layer) and draws over
+  our preview. The preview host is z-index only, deliberately under the panel/docked widgets (`buildViewer` end);
+  covering a page popover means putting the preview (and then the panel and widget) in the top layer.
 
 **Handoff (session of 2026-12-02/03, v0.518.0–v0.519.0):**
 - *Asked:* after long fullscreen gallery slideshows on eporner (900-picture gallery) pictures flashed stretched, some
