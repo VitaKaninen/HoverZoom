@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.523.0
+// @version      0.524.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -1789,6 +1789,7 @@
             if (MEDIA_RE.test(u.pathname)) return true;
             // extension-less CDN paths that still declare a format in the query
             if (/[?&](format|fm|output)=(avif|jpe?g|png|webp)/i.test(u.search)) return true;
+            if (/[?&](imw|imh|impolicy)=/i.test(u.search)) return true;      // Akamai Image Manager (Steam ugc)
             return false;
         } catch (e) {
             return false;
@@ -1801,7 +1802,8 @@
     function urlStem(url) {
         try {
             const p = new URL(url, location.href).pathname;
-            const file = p.slice(p.lastIndexOf('/') + 1);
+            let file = p.slice(p.lastIndexOf('/') + 1);
+            if (!file) { const dir = p.split('/').filter(Boolean).pop() || ''; if (dir.length >= 8 && /\d/.test(dir)) return dir; }     // Steam: /ugc/<n>/<HASH>/?imw=200
             const dot = file.lastIndexOf('.');
             return dot > 0 ? file.slice(0, dot) : file;
         } catch (e) { return ''; }
@@ -1918,7 +1920,8 @@
 
     const SIZE_PARAMS = ['w', 'h', 'width', 'height', 'size', 's', 'fit', 'resize', 'crop',
         'quality', 'q', 'strip', 'thumb', 'thumbnail', 'scale', 'max', 'maxwidth',
-        'maxheight', 'downsize', 'compress', 'dpr'];
+        'maxheight', 'downsize', 'compress', 'dpr',
+        'imw', 'imh', 'ima', 'impolicy', 'imcolor', 'letterbox'];      // Steam ugc
 
     // live.staticflickr.com/<farm>/<id>_<secret>[_<size>].jpg -- swap the size letter.
     function flickrSize(u, want) {
@@ -3779,10 +3782,12 @@
             // og:image is the share card on some sites, and that is the thumbnail itself.
             // A matching filename proves identity, so it outranks the shape test here too — the
             // thumbnail is often a square crop of a portrait original. See v0.58.0 and v0.90.0.
-            if (page.declared && page.declared.url !== shown && (!pair || page.declared.url === pair))
-                tries.push({ url: page.declared.url,
-                    named: !!page.same || !!page.declared.mainVideo || !!(shown && sameStem(page.declared.url, shown)),
-                    from: 'the page the thumbnail links to (og: media)' });
+            if (page.declared && page.declared.url !== shown && (!pair || page.declared.url === pair)) {
+                const ogNamed = !!page.same || !!page.declared.mainVideo || !!(shown && sameStem(page.declared.url, shown));
+                tries.push({ url: page.declared.url, named: ogNamed, from: 'the page the thumbnail links to (og: media)' });
+                const ogUp = !page.declared.mainVideo && upgradeCandidates(page.declared.url)[0];      // og is a share-sized copy on some sites (Steam: 512 px)
+                if (ogUp && ogUp !== shown) tries.push({ url: ogUp, named: ogNamed, from: 'the page the thumbnail links to (og: media, its original by URL rule)' });
+            }
             bodyMatches(page.body, shown).forEach(function (m) {
                 tries.push({ url: m.url, named: m.named, from: look ? 'the site\'s own viewer' : 'the page the thumbnail links to (its own markup)' });
             });

@@ -441,6 +441,13 @@ eq('a long hex id is not mistaken for an encoded url',
 has('extensionless CDN id path drops w/h',
     upgradeCandidates('https://th.bing.com/th/id/OIP.XwOEWPBVs8clfI8jAokcPwHaLH?w=89&h=89&c=1&pid=InlineBlock'),
     'https://th.bing.com/th/id/OIP.XwOEWPBVs8clfI8jAokcPwHaLH?c=1&pid=InlineBlock');
+eq('an Akamai Image Manager query marks an extensionless path as a picture (Steam og:image)',
+    looksLikeImage('https://images.steamusercontent.com/ugc/125/8C0700E32A71C647E1167872FD6F03C0A27AAE19/?imw=512&imh=288&ima=fit&impolicy=Letterbox'), true);
+eq('the same path with no query is not judged a picture by its URL alone',
+    looksLikeImage('https://images.steamusercontent.com/ugc/125/8C0700E32A71C647E1167872FD6F03C0A27AAE19/'), false);
+has('Steam ugc drops its Image Manager size query (the bare URL is the original)',
+    upgradeCandidates('https://images.steamusercontent.com/ugc/12545077009581382836/8C0700E32A71C647E1167872FD6F03C0A27AAE19/?imw=200&imh=200&ima=fit&impolicy=Letterbox&imcolor=%23000&letterbox=false'),
+    'https://images.steamusercontent.com/ugc/12545077009581382836/8C0700E32A71C647E1167872FD6F03C0A27AAE19/');
 // The guards. Each of these would be an unrelated picture, not a bigger one.
 eq('a script endpoint keeps its query, whatever it looks like',
     upgradeCandidates('https://forum.example/rotate.php?loc=header&w=200')
@@ -739,6 +746,13 @@ eq('a site logo never matches the thumbnail it sits beside',
 eq('unrelated names do not match', sameStem('/a/dog.jpg', '/a/cat.jpg'), false);
 
 eq('a bare directory url has no stem to match', sameStem('/a/', '/a/cat.jpg'), false);
+eq('a word directory is no stem: two /thumb/ folders are not one picture', sameStem('/x/thumb/', '/y/thumb/'), false);
+eq('Steam ugc: the hash folder is the stem, whatever size the query asks for',
+    sameStem('https://images.steamusercontent.com/ugc/125/8C0700E32A71C647E1167872FD6F03C0A27AAE19/?imw=200&imh=200',
+        'https://images.steamusercontent.com/ugc/125/8C0700E32A71C647E1167872FD6F03C0A27AAE19/?imw=512'), true);
+eq('Steam ugc: two hashes are two pictures',
+    sameStem('https://images.steamusercontent.com/ugc/125/8C0700E32A71C647E1167872FD6F03C0A27AAE19/',
+        'https://images.steamusercontent.com/ugc/125/571E700BA6E463B8312B2759D53380BD1E4855E0/'), false);
 
 eq('a MediaWiki size head names the same picture',
     sameStem('https://thumb.wikimedia.org/w/c/thumb/3/3e/Raccoon_%2835264%29.jpg/250px-Raccoon_%2835264%29.jpg?utm_source=x',

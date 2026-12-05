@@ -1003,6 +1003,11 @@ strip cell → door. On that photo page the strip's own thumbnails link to sibli
 `gridShownHere` (≥ half of the linked grid's pictures are on this page too) keeps them leaves. og is dropped as a grid
 cell only when the page's body (outside the grid) does not show that exact URL — else lazy covers (`src` = `1.png`,
 no stem to match the body) had no candidate and learned a false `linkAreas` rule.
+**A linked page whose pictures `looksLikeImage` rejects is a door by default** (no `trusted`, nothing failed). Steam
+workshop (v0.524.0): `images.steamusercontent.com/ugc/<n>/<HASH>/?imw=…&impolicy=…` has no extension and an empty
+last segment, so og:image (512 px) was dropped and every card learned door — no preview at all. Fixed by: Akamai
+Image Manager query (`imw`/`imh`/`impolicy`) counts as a picture; `urlStem` takes an id-like last folder (≥ 8 chars, a
+digit) when the file name is empty; og is also tried through the URL rules (the bare ugc URL is the original).
 **Fixture trap:** `photo-200x150.jpg` is upgraded to a 1600 px `photo.jpg` by a URL rule — a leaf;
 door fixtures use `mural.jpg`.
 
