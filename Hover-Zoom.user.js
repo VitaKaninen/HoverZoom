@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.522.0
+// @version      0.523.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -303,6 +303,7 @@
         badgeAreas: {},             // results-page host -> {rules, samples, idleDays}: where a door's card carries its gallery's picture count
         pagerAreas: {},             // gallery host -> {rules, samples, idleDays}: where its gallery pages put a pager whose last page gives the count
         doorScanned: {},            // host -> {chain|path: {day, v}}: scanned grids that formed no door rule
+        galleryHosts: {},           // host -> {user: bool} the menu's choice, {on: day} learned, or {sure: [hash]} on the way
         taughtRules: {},            // image host -> [{re, to, ex, one?, made}]: where the original lives, shown by the user
         areasAgedOn: 0,             // the day areaAgeAll() last ran
         siteAudio: {},              // host -> {muted, volume}; absent means muted, which is the
@@ -336,7 +337,7 @@
     const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'ruleHealth',
         'hoverZoomPos', 'hoverZoomDock', 'hoverZoomGalleryAnchor', 'hoverZoomSaveCounts'];
     const CFG_LEARN = ['avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'badgeAreas', 'pagerAreas',
-        'doorScanned', 'videoDelays', 'siteAudio'];
+        'doorScanned', 'galleryHosts', 'videoDelays', 'siteAudio'];
     const STORE_GONE = {};
     const storeHeld = new Map();        // this page's writes that never reached the disk
     const undoNoted = {};               // key -> the hour this page last noted it
@@ -995,6 +996,7 @@
             add('Hover Zoom settings', showPanel);
             add(dlMenuLabel || 'Downloads', function () { dlWinShow(); });
             add(siteMenuLabel(), toggleSite);
+            if (siteEnabled() && galDoorsHere()) add((galSiteOn() ? '☑' : '☐') + ' Galleries on this site', toggleGalSite);
             add(privMenuLabel(), privMenu);
             add((cfg.debug ? '☑' : '☐') + ' Enable debug mode', toggleDebug);
             if (cfg.debug) {
@@ -1014,6 +1016,18 @@
         refreshSiteMenu();
         refreshPanel();
         toast('Debug mode: ' + (cfg.debug ? 'on' : 'off'), 3000);
+    }
+
+    // The menu's galleries switch for this site: overrides what was learned, and is remembered.
+    function toggleGalSite() {
+        reloadSettings();
+        const host = pageHost(), on = !galSiteOn(), all = Object.assign({}, cfg.galleryHosts);
+        all[host] = Object.assign({}, all[host], { user: on });
+        cfg.galleryHosts = all;
+        saveSettings();
+        refreshSiteMenu();
+        if (on) galMarkSoon(); else galSiteStop('site');
+        toast('Galleries on this site: ' + (on ? 'on' : 'off'), 3000);
     }
 
     // The menu's copy of the panel's Diagnostics checkbox.
@@ -14153,7 +14167,7 @@
     // Queue the pictures the current level covers, nearest the screen first.
     function pgFill() {
         if (!cfg.hoverPreload || tour || !pgLevel || !siteEnabled() || CAPTCHA_HERE) return;
-        const rounds = cfg.hoverPreload && ahRoundsLeft && galMarksHere();      // M1: L2 waits for the gallery rounds
+        const rounds = cfg.hoverPreload && ahRoundsLeft && galMarksHere() && galSiteOn();      // M1: L2 waits for the gallery rounds
         const level = plDepth() ? 1 : rounds ? Math.min(pgLevel, 2) : pgLevel;         // saving data: only what is on screen
         const h = vpH();
         if (!(h > 0)) return;
@@ -14207,9 +14221,10 @@
     const GAL_NAME = 'hz-gallery-probe';    // the hidden frame's window.name prefix
     const GAL_FRAME_MS = 10000;         // longest wait for the hidden frame's page to load
     const GAL_HTML_ENOUGH = 6;          // the plain HTML is trusted at once from this many pictures (a logo group is 1-3)
-    const GAL_ICON_PROBE = 3, GAL_ICON_ROUNDS = 4;      // files measured per picked group; groups of icons passed over at most
-    const galIcons = new Set();         // thumbnail URLs measured icon-sized (galIconSize): never a gallery's picture
-    const galGroupIcon = new Map();     // host|chain -> true when that group's files are icons, false when pictures; this tab
+    const GAL_ICON_PROBE = 3, GAL_ICON_ROUNDS = 8;      // pictures measured per picked group; groups of small pictures passed over at most
+    const GAL_BIG_PX = 600;             // a gallery's pictures are at least this on their long side (galBigSize)
+    const galSmall = new Set();         // thumbnail URLs measured icon-sized (galIconSize): never a gallery's picture
+    const galGroupSmall = new Map();    // host|chain -> Promise<true small | false big | null unmeasured>; this tab
     const GAL_REPORT_MS = 4500;         // longest wait for its report once loaded (the frame's own cap + slack)
     const GAL_AHEAD_ON = 5;             // pages of thumbnails kept ahead once the user steps forward in a gallery
     const GAL_HQ_PAR = 6;               // originals in flight at most (their starts are paced by ahPics)
@@ -14302,9 +14317,90 @@
     let galPend = null, galInputAt = 0, galInputEv = null, galPageY = null; // the open waiting for its gallery; the user's last wheel/key/press, its event; the page's scroll while a gallery is open
 
     // Seen / visited / saved marks: sites with learned doors.
-    function galMarksHere() {
+    function galMarksHere() { return galDoorsHere() && siteEnabled(); }
+    function galDoorsHere() {
         const e = (cfg.doorAreas || {})[pageHost()];
-        return !!(e && e.rules && e.rules.length) && siteEnabled();
+        return !!(e && e.rules && e.rules.length);
+    }
+
+    // ---- galleries per site: on once GAL_SURE_DOORS galleries of GAL_SURE_PICS+ pictures were read there, or as the menu set it. See GALLERY.md "Galleries per site".
+    const GAL_SURE_PICS = 8, GAL_SURE_DOORS = 8, GAL_SURE_TRY = 3;     // GAL_SURE_TRY: frame reads of too-few-in-HTML doors while unsure, unless one proves a gallery
+    const galSureTried = new Set(), galSureBusy = new Set();
+    let galSureHit = false, galSureChecks = 0;
+    function galHostState() { return (cfg.galleryHosts || {})[pageHost()] || null; }
+    function galSiteOn() {
+        const s = galHostState();
+        if (!s) return false;
+        return s.user !== undefined ? !!s.user : !!s.on;
+    }
+    function galHash(s) {
+        let h = 5381;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+        return (h >>> 0).toString(36);
+    }
+
+    // A gallery read with enough pictures, its original big (galBigSize), counts toward its site; the GAL_SURE_DOORS-th turns galleries on there.
+    function galSureNote(href) {
+        if (!isTopFrame || galSiteOn() || galSureBusy.has(href) || galSureChecks >= GAL_SURE_DOORS * 2) return;
+        const list = galLists.get(href), s0 = galHostState(), k = galHash(href.split('#')[0]);
+        if (!list || list.length < GAL_SURE_PICS || (s0 && (s0.user !== undefined || s0.on || (s0.sure || []).indexOf(k) >= 0))) return;
+        galSureBusy.add(href);
+        galSureChecks++;
+        galSureBig(list).then(function (big) {
+            dbg('galleries on this site: a gallery of ' + list.length + ' read; its pictures are ' + (big ? 'big' : 'small, not counted'), { href: href, size: big });
+            if (big) galSureCount(href, k);
+        });
+    }
+
+    // The gallery's first picture, else its middle one, resolved to its original: big or not; '' when neither could be found.
+    async function galSureBig(list) {
+        for (const it of [list[0], list[Math.floor(list.length / 2)]]) {
+            if (!it || !it.thumb) continue;
+            const hit = await galResolve({ __hzItem: it, naturalWidth: 0, naturalHeight: 0, src: it.thumb, currentSrc: it.thumb }, { cancelled: false, fresh: false }).catch(function () { return null; });
+            if (hit && hit.w && hit.h) return galBigSize(hit.w, hit.h) ? hit.w + 'x' + hit.h : false;
+        }
+        return '';
+    }
+
+    function galSureCount(href, k) {
+        galSureHit = true;
+        reloadSettings();
+        const host = pageHost(), all = Object.assign({}, cfg.galleryHosts), s = all[host] || {};
+        if (s.user !== undefined || s.on) return;
+        const sure = (s.sure || []).slice();
+        if (sure.indexOf(k) >= 0) return;
+        sure.push(k);
+        all[host] = sure.length >= GAL_SURE_DOORS ? { on: areaDay() } : { sure: sure };
+        cfg.galleryHosts = all;
+        saveSettings();
+        dbg('galleries on this site: ' + sure.length + ' of ' + GAL_SURE_DOORS + ' big galleries read', { href: href });
+        if (!all[host].on) return;
+        refreshSiteMenu();
+        toast('Galleries turned on for this site (the userscript menu turns them off)', 3000);
+        galMarkSoon();
+    }
+
+    // Unsure of the site: a door whose page held too few pictures in its HTML is read once in the frame (script-built pages).
+    function galSureNext() {
+        if (galSiteOn() || galGrowing || galFrameStop || galCnt) return false;
+        const s = galHostState();
+        if (s && s.user === false) return false;
+        if (galSureTried.size >= (galSureHit ? GAL_SURE_DOORS + GAL_SURE_TRY : GAL_SURE_TRY)) return false;
+        const d = galDoorList().find(function (x) { return galCountTried.has(x.h) && !galLists.has(x.h) && !galCache.has(x.h) && !galSureTried.has(x.h); });
+        if (!d) return false;
+        galSureTried.add(d.h);
+        dbg('galleries on this site: unsure, reading one gallery in a hidden copy', { href: d.h });
+        Promise.resolve(galLoad(d.h, galPreLog)).catch(function () { return null; }).then(function () { galSureNote(d.h); setTimeout(galPreNext, 0); });
+        return true;
+    }
+
+    // Galleries turned off here: whatever is open closes, the rounds stop, every mark goes.
+    function galSiteStop(why) {
+        if (galLook || galCur || galWant || galPend) galHide(why);
+        clearTimeout(galHoverTimer);
+        galChipHot = null;
+        ahDrop('main');
+        document.querySelectorAll('[' + GAL_PILL + ']').forEach(function (p) { p.remove(); });
     }
 
     const ICON_GALLERY = 'M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z';
@@ -14404,7 +14500,7 @@
         doc.querySelectorAll('img').forEach(function (n) {
             n.__hzBase = href;
             const thumb = galThumbOf(n);
-            if (!thumb || galIcons.has(thumb) || (skip && skip.has(thumb))) return;
+            if (!thumb || galSmall.has(thumb) || (skip && skip.has(thumb))) return;
             const w = parseInt(n.getAttribute('width') || '0', 10) || 0;
             const h = parseInt(n.getAttribute('height') || '0', 10) || 0;
             if ((w || h) && w < MIN_DISPLAYED && h < MIN_DISPLAYED) return;
@@ -14428,7 +14524,7 @@
         return best;
     }
 
-    // galGroup with icon-sized files left out: the chosen group's first GAL_ICON_PROBE files are measured (once per host and shape); mostly icons → it leaves and the choice runs again.
+    // galGroup with small pictures left out: a group's first GAL_ICON_PROBE pictures are measured (once per host and shape, galGroupSmall); mostly small → it leaves and the choice runs again.
     async function galGroupSized(doc, href, quiet) {
         const skip = new Set();
         let host = '';
@@ -14437,29 +14533,40 @@
             const g = galGroup(doc, href, quiet, skip);
             if (!g.length) return g;
             const key = host + '|' + domChain(g[0].el);
-            let icons = galGroupIcon.get(key);
-            if (icons === undefined) {
-                const head = g.slice(0, GAL_ICON_PROBE);
-                const dims = await Promise.all(head.map(function (x) { return Promise.resolve(probe(x.thumb, false)).catch(function () { return null; }); }));
-                let n = 0, known = 0;
-                dims.forEach(function (d, j) {
-                    if (!d || !d.w || !d.h) return;
-                    known++;
-                    if (galIconSize(d.w, d.h)) { n++; galIcons.add(head[j].thumb); }
-                });
-                if (!known) return g;
-                icons = n * 2 > known;
-                galGroupIcon.set(key, icons);
-                if (icons) dbg('gallery read: a group of icon-sized files left out', { href: href, pictures: g.length, measured: known, icons: n });
-            }
-            if (!icons) return g;
+            if (!galGroupSmall.has(key)) galGroupSmall.set(key, galGroupMeasure(g, href));
+            const small = await galGroupSmall.get(key);
+            if (small === null) { galGroupSmall.delete(key); return g; }     // nothing measured: as before, asked again next read
+            if (!small) return g;
             g.forEach(function (x) { skip.add(x.thumb); });
         }
-        return galGroup(doc, href, quiet, skip);
+        return [];
+    }
+
+    // true when most of a group's first pictures are small (galBigSize: the thumbnail, else the original it opens to); null when none could be measured.
+    async function galGroupMeasure(g, href) {
+        const head = g.slice(0, GAL_ICON_PROBE);
+        const sizes = await Promise.all(head.map(async function (x) {
+            const d = await Promise.resolve(probe(x.thumb, false)).catch(function () { return null; });
+            if (!d || !d.w || !d.h) return null;
+            if (galIconSize(d.w, d.h)) { galSmall.add(x.thumb); return d; }
+            if (galBigSize(d.w, d.h)) return d;
+            const item = galItem(x.el, x.thumb, href);
+            const hit = await galResolve({ __hzItem: item, naturalWidth: d.w, naturalHeight: d.h, src: x.thumb, currentSrc: x.thumb }, { cancelled: false, fresh: false }).catch(function () { return null; });
+            return hit && hit.w && hit.h && !hit.video ? hit : d;
+        }));
+        let n = 0, known = 0;
+        sizes.forEach(function (d) { if (!d) return; known++; if (!galBigSize(d.w, d.h)) n++; });
+        if (!known) return null;
+        const small = n * 2 > known;
+        dbg('gallery read: a group measured ' + (small ? 'small, left out' : 'big'), { href: href, pictures: g.length, measured: known, small: n,
+            sizes: sizes.map(function (d) { return d ? d.w + 'x' + d.h : null; }) });
+        return small;
     }
 
     // A file this small on a side is an icon, a badge or a rating strip, never a gallery's picture.
     function galIconSize(w, h) { return Math.min(w, h) < SMALL_BELOW; }
+    // A gallery's picture (user 2026-12-05: galleries are for big photos): GAL_BIG_PX on its long side, a third of that on its short side (a logo or banner is not one).
+    function galBigSize(w, h) { return Math.max(w, h) >= GAL_BIG_PX && Math.min(w, h) >= GAL_BIG_PX / 3; }
 
     const galKinds = new Map();     // door chain -> Promise<'gallery'|'results'|null>, this page only
     const galKindDone = new Map();  // door chain -> its settled kind
@@ -15304,6 +15411,7 @@
         if (kept) {
             galTrace(href, 'load: kept from an earlier visit in this tab (' + kept.length + ' pictures)');
             galLists.set(href, kept);
+            galSureNote(href);
             galChipsCount(href);
             const pk = Promise.resolve(kept);
             galCache.set(href, pk);
@@ -15352,6 +15460,7 @@
                 if (galLists.size > GAL_CACHE) galLists.delete(galLists.keys().next().value);
                 if (galNoFrame(href) && !weak && !galGrown.has(href)) { galGrown.add(href); galGrowWhy.set(href, 'html'); galKeep(href, true); galCountTruth(href, v.length); }    // no frame here: the HTML is all
                 galStatedTake(href);
+                galSureNote(href);
                 galChipsCount(href);
             }
             return v;
@@ -17859,6 +17968,7 @@
         galTrace(href, 'reading on: +' + add.length + ' (' + base.length + ' known)');
         if (galCur && galCur.href === href) { galFeed(galCur); galPageNote(galCur); }
         galChipsCount(href);
+        galSureNote(href);
         dlqExtend(href, add);
         galDlShow();
     }
@@ -19680,7 +19790,7 @@
         setTip(xb, 'Close this menu');
         xb.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) { galMenuHide(); hideTip(); } });
         m.appendChild(xb);
-        if (galCur || galMarksHere()) {
+        if (galCur || (galMarksHere() && galSiteOn())) {
             label('Galleries');
             if (galCur) {       // the Endless box's three states
                 const on = !!cfg.galleryEndless;
@@ -19863,6 +19973,7 @@
     function galDoorHover(el, x, y) {
         if (!isTopFrame) return;
         if (x !== undefined) { galPt.x = x; galPt.y = y; galPtOut = false; }    // mouseover lands before the mousemove that would set it
+        if (!galSiteOn()) return;
         const href = galLinkOf(el);
         if (!href || galChipHot === el) return;
         if (galLook && galLook.el !== el) galHide('look');     // mouseover lands before the move that would close it
@@ -20508,6 +20619,7 @@
 
     function galMarkAll() {
         if (!isTopFrame || !galMarksHere()) return;
+        if (!galSiteOn()) { galKindsAsk(); return; }
         const seen = galList(GAL_SEEN_KEY), went = galList(GAL_VISITED_KEY), from = galList(GAL_SAVEDFROM_KEY);
         galChipsAll();
         if (!seen.size && !went.size && !from.size) { galMarkLog({ stored: 'none' }); return; }
@@ -20581,6 +20693,18 @@
             const chip = galChipEl(img, h);
             if (!chip) return;
             galMarkPlace(img);
+        });
+    }
+
+    // Galleries not on here yet: each door area's kind is still read (the counts that decide need it); nothing is drawn.
+    function galKindsAsk() {
+        document.querySelectorAll('[' + GAL_PILL + ']').forEach(function (p) { p.remove(); });
+        const hs = galHostState();
+        if (hs && hs.user === false) return;
+        doorImgs(document).forEach(function (img) {
+            const h = galLinkOf(img);
+            if (!h || !doorReason(img) || galKindDone.has(domChain(img))) return;
+            galKindOf(img, h).then(galMarkSoon);
         });
     }
 
@@ -20834,7 +20958,7 @@
                 ahT('page', { tag: tag || 'count', h: href, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: doc ? 1 : 0, st: refused ? refused.status : undefined, n: got ? got.length : 0 }, job);
                 if (job && doc) { if (got && got.length >= GAL_HTML_ENOUGH) job.gal = (job.gal || 0) + 1; else job.few = (job.few || 0) + 1; }
                 dbg('gallery count from its page', { href: href, pictures: got ? got.length : null, why: refused ? 'status ' + refused.status : !doc ? 'no page' : got && got.length < GAL_HTML_ENOUGH ? 'too few, the frame decides' : null, shared: pageTextHits });
-                if (got && got.length >= GAL_HTML_ENOUGH && !galLists.has(href)) { galLists.set(href, got); galFromHtml.add(href); galChipsCount(href); galWholeTake(href); galStatedTake(href); galKeep(href, false); }
+                if (got && got.length >= GAL_HTML_ENOUGH && !galLists.has(href)) { galLists.set(href, got); galFromHtml.add(href); galChipsCount(href); galWholeTake(href); galStatedTake(href); galKeep(href, false); galSureNote(href); }
             });
         });
     }
@@ -20915,11 +21039,14 @@
     // Main page, one job at a time (M1): a door's next step (its next AH_THUMBS_STEP thumbnails, or its next original); after a preview, the next door's whole first page; then L2, then L7 or at the bottom L8.
     function galPreNext() {
         if (!isTopFrame || !cfg.hoverPreload || galPreStop || document.visibilityState === 'hidden' || !siteEnabled() || CAPTCHA_HERE) return;
+        const hs = galHostState();
+        if (hs && hs.user === false) return;        // the user turned galleries off here: no gallery reads at all
         galCountNext();
         if (galPre || galFrameStop || galGrowing || galWant || galCur) return;
-        const job = ahMainPick();
+        const on = galSiteOn(), job = on ? ahMainPick() : null;
         if (!job) {
             if (ahBehind) return;      // scrolling: the rest waits for it to stop
+            if (!on) { if (!galSureNext()) ahIdleGrow(); return; }      // unsure of the site: lists only, to decide; no thumbnails or originals
             if (ahRoundsLeft) { ahRoundsLeft = false; if (ahDoorsN) pgWant(3); }     // M1 line 7: the rest of the page's singles
             if (galCnt) return;
             if (galPreLog) { galPreLog.end('done'); galPreLog = null; }
@@ -21545,7 +21672,7 @@
 
     // At the bottom (M5), this page's M1 lines 1-7 done: the next page's lines 2-6 load ahead (L8). No share-opened rule (user 2026-11-27).
     function nextCheck() {
-        if (!isTopFrame || nextDone || nextBusy || !cfg.hoverPreload || galPreStop || !galMarksHere() || !siteEnabled() || CAPTCHA_HERE) return;
+        if (!isTopFrame || nextDone || nextBusy || !cfg.hoverPreload || galPreStop || !galMarksHere() || !galSiteOn() || CAPTCHA_HERE) return;
         if (!ahAtBottom() || !nextIdle() || ahRoundsLeft || galCnt || plQueue.some(function (j) { return j.page; })) return;
         const href = nextPageIn(document, location.href);
         nextDone = true;
@@ -21708,7 +21835,7 @@
         window.addEventListener('wheel', function (e) { galTap = false; galInputAt = performance.now(); galInputEv = e; }, { capture: true, passive: true });
         window.addEventListener('touchstart', function () { galInputAt = performance.now(); galInputEv = null; }, { capture: true, passive: true });
         setTimeout(function () {
-            if (galMarksHere()) galListAdd(GAL_VISITED_KEY, location.href.split('#')[0]);
+            if (galMarksHere() && galSiteOn()) galListAdd(GAL_VISITED_KEY, location.href.split('#')[0]);
         }, 0);
         document.addEventListener('mousemove', galMove, { capture: true, passive: true });
         document.addEventListener('mousedown', function (e) {
@@ -21719,7 +21846,7 @@
             if (galMenuEl && !galMenuEl.hidden && e.composedPath().indexOf(galMenuEl) < 0) galMenuHide();
             if (e.composedPath().some(function (n) { return n.nodeType === 1 && n.hasAttribute(GAL_PILL); })) return;   // our marks act on their own
             const plain = e.button === 1 && cfg.galleryMiddle && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
-            if (plain && !CAPTCHA_HERE && siteEnabled()) {
+            if (plain && !CAPTCHA_HERE && siteEnabled() && galSiteOn()) {
                 if (e.target === galHost && galCur) { e.preventDefault(); return; }
                 const door = doorAt(e.target, e.clientX, e.clientY), href = door && galLinkOf(door);
                 if (href && !galResultsAt(door, href)) {     // a door to a gallery, anywhere: peek at its pictures. See P17.
@@ -21838,7 +21965,7 @@
     let panelOpened = null;     // Undo's snapshot — see openPanel(); MUST outlive a re-render
 
     // What the user entered per site, not knobs: `Reset to defaults` leaves these alone.
-    const RESET_KEEPS = ['siteList', 'blockList', 'referrerSites', 'siteAudio', 'videoDelays', 'avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'pagerAreas', 'badgeAreas', 'doorScanned', 'areasAgedOn', 'taughtRules'];
+    const RESET_KEEPS = ['siteList', 'blockList', 'referrerSites', 'siteAudio', 'videoDelays', 'avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'pagerAreas', 'badgeAreas', 'doorScanned', 'galleryHosts', 'areasAgedOn', 'taughtRules'];
 
     // Open/closed, the open tab, scroll and position for this TAB — sessionStorage is per tab and
     // per origin, so it follows a same-site link or a refresh and dies with the tab.

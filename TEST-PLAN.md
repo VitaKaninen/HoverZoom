@@ -98,6 +98,13 @@ Test pages:
 
 ## 2. Counts and the ▦ chip
 
+2.0 **Galleries per site.** On a site never used before (or after deleting `galleryHosts` from the stored settings),
+    open a results page of big-photo galleries.
+    - **Expect:** no ▦ at first; within seconds a 3 s popup "Galleries turned on for this site" and the chips appear.
+      The userscript menu shows "☑ Galleries on this site"; clicking it removes every chip at once, closes an open
+      gallery, and says "Galleries on this site: off"; a reload keeps it off. Steam workshop pages never turn on.
+    - **Fail:** chips on Steam mods; a site of big galleries that never turns on (debug: `galleries on this site:`).
+
 2.1 **Counts first, for every gallery.** On a fresh tab, without moving the mouse, watch the chips.
     - **Expect:** numbers appear on the chips, starting with the galleries nearest the middle of the
       screen and spreading outward, at the 1.3 pace. Counts keep coming during fast scrolls.

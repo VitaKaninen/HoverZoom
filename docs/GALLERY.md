@@ -34,15 +34,26 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   a hover's `galKindFetch`. `doorReason` is null for it whatever its area says (`doorIsVideo`), so it has no chip and
   its hover previews (RESOLVER.md). `galKindOf` never lets one decide an area (null; it asks a second door). Before:
   pmatehunter's video cards showed 46+ (the related slider), then 53, and lost the chip on hover.
-- **Icon-sized files are never a gallery's pictures** (v0.522.0, `galIconSize`: a side under `SMALL_BELOW` 48).
-  Steam mod pages (`/sharedfiles/filedetails/`): the biggest group was 6 unlinked share icons (14×14, no declared
-  size) → `doorKindVerdict` 'gallery' on every mod, and the frame read added the 138×23 rating stars — chips said 10.
-  HTML read: `galGroupSized` probes the picked group's first `GAL_ICON_PROBE` 3 files; mostly icons → that group is
-  skipped and the pick runs again (≤ `GAL_ICON_ROUNDS`); verdict per host|chain in `galGroupIcon` so 100 doors of one
-  site probe once; icon URLs in `galIcons`, skipped by every `galGroup`. Frame read: `list()` drops a loaded `<img>`
-  whose natural size is icon-sized. Nothing measured (probe refused) = as before. Not solved: Steam mod pages still
-  read as small galleries of their 4–5 screenshots plus the header logo (the frame keeps every shape before the
-  commonest one's last card); a minimum picture count would also drop real 5-picture galleries (eporner).
+- **Galleries per site** (v0.523.0, user 2026-12-05: "a lot less annoying to turn it on than to have it where it is
+  not wanted"). `galSiteOn()`: `cfg.galleryHosts[host]` — `{user: bool}` (menu "☑/☐ Galleries on this site",
+  `toggleGalSite`, shown where door rules exist) wins over `{on: day}` (learned) / `{sure: [galHash]}` (on the way).
+  Learned on when `GAL_SURE_DOORS` 8 galleries of `GAL_SURE_PICS` 8+ pictures were read there with a big original
+  (`galSureNote` from every `galLists` set + `galMore`; `galSureBig` resolves the first, else middle, picture), across
+  visits; 3 s popup. Not on: no chips/ticks (`galMarkAll` → `galKindsAsk`, which still settles area kinds so counts
+  run), no gallery preview (`galDoorHover`), no middle press, no rounds/L2 cap/L8 (`galPreNext` → `galSureNext`: ≤
+  `GAL_SURE_TRY` 3 frame reads of too-few-in-HTML doors, more once one proved big, then `ahIdleGrow`), no visited
+  record. User off: no gallery reads at all. A small gallery on an on site still previews (user: keep them). Steam:
+  mod pages read 3–6 junk pictures, never 8 → never on. Not built: per-page patterns / a manage list (user floated it;
+  wait until a site needs it). Cost: on a new gallery site chips appear seconds late on the first visit.
+- **Small pictures are never a gallery's** (v0.522.0–v0.523.0; user: galleries are for big photos, 600 px+, unless many
+  similar ones share the good ones' pattern). `galGroupSized`: the picked group's first `GAL_ICON_PROBE` 3 pictures are
+  measured — thumbnail probe, icon-sized (`galIconSize`, side < 48) = small at once, `galBigSize` (long ≥ `GAL_BIG_PX`
+  600, short ≥ 200: a 744×171 logo is not) = big at once, else `galResolve` to the original. Mostly small → group
+  skipped, pick again (≤ `GAL_ICON_ROUNDS` 8, then none). Verdict cached per host|chain as a promise
+  (`galGroupSmall`), so a site layout is measured once per tab; icon URLs in `galSmall`, skipped by every `galGroup`.
+  Frame read: `list()` drops a loaded icon-sized `<img>` only. Steam mod pages, measured: share icons 14×14, share
+  buttons 64×64, rating stars 138×23, commenters' avatars and avatar frames, award badges — each the biggest group in
+  turn before this. Not done: the frame read keeps a big logo shape (only the confidence gate keeps Steam off).
 - **The HTML read skips site furniture** (`galSiteFurniture`: `nav`/`header`/`footer`/banner roles outside
   `main`/`article`). eporner's header menu holds 8 category tiles in one group; a 5-picture gallery lost to them
   (`galChoose`: its 20 related-gallery cards are `sib`, so the biggest non-sib group won), the tiles linked to

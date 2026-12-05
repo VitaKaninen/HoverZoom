@@ -240,7 +240,8 @@ once — two frames disagreeing about whether the site was listed.
 - `galleryMemory` (Advanced, default on, user v0.512.0): the RAM / Preloaded / Disk readout (`galStoreTick`); off hides it,
   the tick keeps running for `keepTrim`.
 - **The menu, in order** (`refreshSiteMenu` unregisters every id in `menuIds` and re-adds all): Hover Zoom settings;
-  Enable/Disable for this site; privacy mode; ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast).
+  Enable/Disable for this site; ☑/☐ Galleries on this site (only where door rules exist; GALLERY.md "Galleries per
+  site"); privacy mode; ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast).
   **Only while debug mode is on** (user v0.512.0): Hover Zoom activity window; Export collected data, then clear older
   records (and its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`); ☑ Draw where the slideshow stops
   (`autoClose: false`). The panel keeps all of them regardless. Once the file is saved, each log's `keep` cuts it to
