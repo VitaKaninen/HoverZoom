@@ -7,6 +7,21 @@ Keep this file to what is still open; delete an item the moment it is done or an
 
 None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 
+**Handoff (session of 2026-12-05, v0.522.0–v0.523.0):**
+- *Asked:* turning a site off (disabled list, or removed from an only-these list) must stop gallery things at once, no
+  reload. *Done, v0.522.0:* `siteStateSync()` (SETTINGS.md "The site turning off…"); verified on `door-long` (150
+  chips gone in 0.1 s, back on re-enable, an open gallery closes). Downloads queue left running (said so; no answer).
+- *Asked:* Steam workshop mods got gallery chips ("10" wrong); make galleries stricter without breaking others; user
+  then proposed per-site confidence (8 galleries × 8 pictures, menu flip, remembered) and added "galleries are for
+  600 px+ photos; small images excluded". *Done, v0.523.0:* GALLERY.md "Galleries per site" + "Small pictures are never
+  a gallery's". Verified on `door-long` (off at first, on after 8 big galleries ~8 s; user-off = 0 reads).
+  User declined a minimum picture count (small galleries must still preview). Per-page patterns / manage list: not
+  built (recommended waiting).
+- *Open, asked last, unanswered:* user to update Hover Zoom to v0.523.0 in Chrome's Tampermonkey; then re-run the
+  Steam hover test (`steamcommunity.com/profiles/76561198164083348/myworkshopfiles?numperpage=30`, hover each of the
+  12 cards, debug on via `hover-zoom:debug`): expect no ▦, no gallery preview, console `galleries on this site:` never
+  reaching 8. v0.522.0 showed the Steam logo / avatar frames as galleries. Steam also returned a 429 to count reads.
+
 **Handoff (session of 2026-12-02/03, v0.518.0–v0.519.0):**
 - *Asked:* after long fullscreen gallery slideshows on eporner (900-picture gallery) pictures flashed stretched, some
   loaded slowly with no network traffic, and changing pages "blinked" forward and back. *Done, v0.518.0:* at a full
