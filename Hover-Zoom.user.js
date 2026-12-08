@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.527.0
+// @version      0.528.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -275,6 +275,12 @@
         widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
         tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
         playDelay: 5,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
+        picFade: 'fade',            // a step's change of picture: 'fade' (cross-fade) | 'dip' (through the background) | 'off'
+        picFadeSec: 0.5,
+        fsIdleSec: 2,               // fullscreen: the widgets fade once the pointer rests this long; 0 = never
+        barRestFade: true,          // the status bar fades once the pointer rests off it
+        barRestSec: 0.5,
+        barFadeSec: 0.25,
 
         // placed mode
         displayScale: 1,            // the OS display scaling, divided back out of the readout
@@ -681,6 +687,7 @@
         if (o.barMode === undefined && (o.barFade !== undefined || o.showStatusBar !== undefined)) {
             o.barMode = o.showStatusBar === false ? 'off' : (o.barFade === false ? 'always' : 'hover');
         }
+        if (o.barRestFade === undefined && o.barMode === 'always') o.barRestFade = false;     // 'always' never faded before the switch came back (v0.528.0)
         delete o.tourFade; delete o.tourFadeOff1;     // the fade setting is gone (user v0.515.0)
         // Shipped block entries this list has never been offered go on top, once.
         if (Array.isArray(o.blockList)) {
@@ -3964,7 +3971,8 @@
 
     let host = null, root = null, box = null, imgEl = null, vidEl = null, mediaEl = null, coverEl = null;
     let dimEl = null;
-    let xEl = null, cornerXEl = null;
+    let xEl = null, cornerXEl = null, cornerFsEl = null;
+    const CFS_IN = 'M7.5 10.5v-3h3M13.5 7.5h3v3M16.5 13.5v3h-3M10.5 16.5h-3v-3', CFS_OUT = 'M10.5 7.5v3h-3M16.5 10.5h-3v-3M13.5 16.5v-3h3M7.5 13.5h3v3';
     let capEl = null, capNameEl = null, capHintEl = null, capMetaEl = null, blockEl = null;
     let zctlEl = null, zsliderEl = null, zoomWrapEl = null, zvalEl = null, zinEl = null;
     let vidOffEl = null;        // "stop showing clips", only while the frame IS one
@@ -4241,6 +4249,7 @@
             '.cx svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;',
             'stroke-width:1.6;stroke-linecap:round}',
             '.cx:hover{color:#f38ba8;opacity:1}',
+            '.cx.cfs{right:' + (CX_INSET + CX_SIZE + 4) + 'px}.cx.cfs:hover{color:#89b4fa}',
             // Stays at 60 % when the bar fades, as the gallery picture's ✕ ⛶ (user); with the bar off it shows only while the pointer is on the window.
             '.box.placed.hot .cx{display:flex}',
             '.box.nobar:not(:hover) .cx{display:none}',
@@ -4503,7 +4512,7 @@
         fsEl.appendChild(mkIcon(ICON_FULL));
         setTip(fsEl, 'Fullscreen');
         fsEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        fsEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleFull(); }, true);
+        fsEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playKeepAt = Date.now(); toggleFull(); }, true);
 
         xEl = document.createElement('span');
         xEl.className = 'btn xb';
@@ -4519,6 +4528,13 @@
         cornerXEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
         cornerXEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeByButton(); }, true);
         box.appendChild(cornerXEl);
+        cornerFsEl = document.createElement('span');
+        cornerFsEl.className = 'cx cfs';
+        cornerFsEl.appendChild(mkIcon(['M12 1.8a10.2 10.2 0 1 1 0 20.4a10.2 10.2 0 1 1 0-20.4z', CFS_IN]));
+        setTip(cornerFsEl, 'Fullscreen');
+        cornerFsEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+        cornerFsEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playKeepAt = Date.now(); toggleFull(); }, true);
+        box.appendChild(cornerFsEl);
 
         buildZoomControl();
         buildVideoControls();
@@ -4653,7 +4669,7 @@
     // The status bar answers 'always' | 'hover' | 'off' for itself.
     function barShown() { return cfg.barMode !== 'off' && !fullActive(); }     // none in fullscreen (user)
     function barPinOnly() { return cfg.barMode === 'hover'; }
-    function barFades() { return cfg.barMode === 'hover'; }
+    function barFades() { return cfg.barMode !== 'off' && !!cfg.barRestFade; }
 
     // Height the bar claims BELOW the picture instead of over it. Only 'always' docks: a bar that
     // fades cannot own layout, or the picture would resize itself every time the bar came and went.
@@ -5719,13 +5735,16 @@
         return btnGutter() + (w ? w + BAR_GAP : 0);
     }
 
-    // How far the bar's buttons and zoom cluster move left so none sits under the gallery's corner picture or its page strip.
+    // How far the bar's buttons and zoom cluster move left so none sits under the page widget, the gallery's corner picture or its page strip.
     function barFlyShift() {
-        if (!placed || !galCur) return 0;
+        if (!placed) return 0;
         const rs = [], m = GAL_HD / 2 + 4, c = capEl.getBoundingClientRect();
-        if (galFly && galFly.el && galFly.el.isConnected) rs.push(galFlyRect());
-        const sb = galStripBox();
+        if (galCur && galFly && galFly.el && galFly.el.isConnected) rs.push(galFlyRect());
+        const sb = galCur ? galStripBox() : null;
         if (sb) rs.push({ x: sb.left, y: sb.top, w: sb.width, h: sb.height });
+        const tb = tw && tw.box && tw.host.isConnected && !fsAsleep ? tw.box.getBoundingClientRect() : null;
+        if (tb && tb.width > 0) rs.push({ x: tb.left, y: tb.top, w: tb.width, h: tb.height });
+        if (!rs.length) return 0;
         const span = btnGutter() + zctlW() - grabInset();
         let right = c.right - grabInset();
         for (let pass = 0; pass < 2; pass++) {
@@ -5803,7 +5822,7 @@
     }
 
     function barIdleMs() {
-        return 500;
+        return Math.max(0, Math.round((+cfg.barRestSec || 0) * 1000));
     }
 
     // The DELAY only. At 0 the answer is given on the spot rather than a frame later, which is
@@ -6204,7 +6223,7 @@
     }
 
     function barFadeMs() {
-        return 250;
+        return Math.max(0, Math.round((+cfg.barFadeSec || 0) * 1000));
     }
 
     // The page's title tooltips on el and its near ancestors, held back while our window or note shows; put back after.
@@ -6734,6 +6753,7 @@
         if (galScreen || !(galCur || galWant)) return;
         galScreen = true;
         lockScroll();
+        setTimeout(fsWake, 0);
         const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
         if (!document.fullscreenElement && req && document.fullscreenEnabled) {
             try { const p = req.call(de); fullApi = true; if (p && p.catch) p.catch(function () { fullApi = false; }); } catch (e) { fullApi = false; }     // inside the press, or the browser refuses it
@@ -6751,6 +6771,7 @@
     }
     function galScreenDone() {
         galScreen = false;
+        setTimeout(fsWake, 0);
         if (!fullPrev) { fullApi = false; unlockScroll(); }
         if (galCur || galWant) galRefit();
         galFullSync();
@@ -6808,6 +6829,9 @@
         applyLook();                // border off BEFORE fitFull() measures with it. See E43.
         setIcon(fsEl, ICON_EXIT);
         setTip(fsEl, galScreen ? 'Back to the gallery, still fullscreen (Esc: leave fullscreen)' : 'Leave fullscreen');
+        cornerFsEl.lastChild.lastChild.setAttribute('d', CFS_OUT);
+        setTip(cornerFsEl, 'Leave fullscreen');
+        setTimeout(fsWake, 0);
         if (!placed) place();           // fullscreen is a placed state, whatever it started as
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -6866,7 +6890,7 @@
     // the window rather than only the image.
     function restoreFull() {
         if (!fullPrev) return;
-        playStop('left fullscreen');
+        if (Date.now() - playKeepAt > 3000) playStop('left fullscreen');     // the ⛶ buttons toggle it without stopping (user v0.528.0)
         const p = fullPrev;
         fullPrev = null;
         fullReq = null;
@@ -6877,6 +6901,9 @@
         applyLook();                // fullPrev is already null, so the border comes back first
         setIcon(fsEl, ICON_FULL);
         setTip(fsEl, 'Fullscreen');
+        cornerFsEl.lastChild.lastChild.setAttribute('d', CFS_IN);
+        setTip(cornerFsEl, 'Fullscreen');
+        setTimeout(fsWake, 0);
         if (galCur || galWant) galRefit();
         galFullSync();
         if (!view) return;
@@ -6920,7 +6947,7 @@
 
     function isBoxControl(t) {
         return blockEl.contains(t) || vidOffEl.contains(t) || aaEl.contains(t) ||
-            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) ||
+            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) || cornerFsEl.contains(t) ||
             retryEl.contains(t) || blockPopEl.contains(t) || teachEl.contains(t) || teachPopEl.contains(t) ||
             bytesPopEl.contains(t) || zctlEl.contains(t) || vctlEl.contains(t);
     }
@@ -7691,7 +7718,7 @@
             return;
         }
         if (e.detail <= 1) tapPaused = false;
-        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
+        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target)) && !(cornerFsEl && cornerFsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
         if (isBoxControl(e.target)) return;
         closePops();                // a press anywhere else puts an open menu away
         if (e.button !== 0 && e.button !== 2) return;
@@ -9436,7 +9463,7 @@
     function onOver(e) {
         if (e.isTrusted) { twNear(e.clientX, e.clientY); if (placed) thruSync(e.clientX, e.clientY); }
         if (placed || priming || hotQuiet) return;
-        if (galLook && galLook.el !== e.target) galHide('look');     // the gallery preview is not a gallery: the page hovers on
+        if (galLook && galLook.el !== e.target && !(e.target.hasAttribute && e.target.hasAttribute(GAL_PILL))) galHide('look');     // the gallery preview is not a gallery: the page hovers on
         if (galCur || (galOn && galWant)) return;      // an open gallery: its cells preview on their own
         if (drag || twBusy() || dlqFinding || typingOurs()) return;
         if (ours(e.target)) return;         // on our own overlay
@@ -11507,6 +11534,7 @@
     let playBtns = [];          // the ▶ ❚❚ buttons: the widget's and the gallery strip's
     let playTapPaused = false;  // click 1 of a double-click paused: click 2 resumes
     let playAskHost = null, playAskEl = null;
+    let playKeepAt = 0;         // a ⛶ press: the fullscreen change it makes leaves the slideshow running
 
     function playDelayMs() { return Math.max(500, (+cfg.playDelay || 5) * 1000); }
 
@@ -11525,6 +11553,7 @@
         }
         play = { on: true, learn: null, steps: 0 };
         dbg('slideshow: started', { delay: playDelayMs() / 1000 + ' s' });
+        if (tour.gal && !fullActive()) enterFull();     // a gallery's slideshow is watched fullscreen (user v0.528.0)
         playArm();
         playSplash(true);
     }
@@ -11600,7 +11629,14 @@
         const was = play.steps;
         play.due = false;
         tourNav(1, false, true);
-        if (play && play.on && play.steps === was && !wallBusy) playArm();     // held at a seam, or a step too soon after the user's: wait again
+        playAfter(was);
+    }
+
+    // No step happened (held at a seam, or the page is asked for more): wait again once the ask is over.
+    function playAfter(was) {
+        if (!play || !play.on || play.steps !== was) return;
+        if (wallBusy) { clearTimeout(play.waitT); play.waitT = setTimeout(function () { playAfter(was); }, 300); return; }
+        playArm();
     }
 
     // Due but waiting: the ring spins; a backstop tries again when the longest wait runs out.
@@ -11744,12 +11780,17 @@
             '.box{position:fixed;display:flex;align-items:center;gap:6px;padding:8px 10px;background:#1e1e2e;border:1px solid #45475a;' +
             'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.6);font:13px/16px system-ui,sans-serif;color:#cdd6f4;white-space:nowrap}' +
             'input{width:4.5em;padding:2px 4px;font:inherit;color:#cdd6f4;background:#313244;border:1px solid #89b4fa;border-radius:4px;outline:none;text-align:center}' +
-            '.x{cursor:pointer;padding:0 4px;color:#a6adc8;font-size:14px}.x:hover{color:#f38ba8}';
+            '.x{cursor:pointer;padding:0 4px;color:#a6adc8;font-size:14px}.x:hover{color:#f38ba8}.box[hidden]{display:none}';
         sr.appendChild(st);
         const veil = document.createElement('div');
         veil.className = 'veil';
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (ty) {
-            veil.addEventListener(ty, function (e) { e.preventDefault(); e.stopPropagation(); if (ty === 'mousedown' || ty === 'contextmenu') playAskClose(); }, { passive: false });
+            veil.addEventListener(ty, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (ty === 'mousedown') box.hidden = true;      // the veil stays until the release: removed now, the click lands on the page
+                if (ty === 'mouseup') setTimeout(playAskClose, 60);
+            }, { passive: false });
         });
         const box = document.createElement('div');
         box.className = 'box';
@@ -11777,7 +11818,8 @@
             e.stopPropagation();
             if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); keep(); playAskClose(); }
         });
-        x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); playAskClose(); });
+        x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playAskClose(); });
         box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
         box.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
         [a, inp, b, x].forEach(function (n) { box.appendChild(n); });
@@ -11800,6 +11842,61 @@
         playAskHost = playAskEl = null;
         hideTip();
     }
+
+    // ---- a step's change of picture: the old one fades out over the new (picFade, picFadeSec). VIEWER.md "Picture transition".
+    let xfadeEl = null;
+    function xfadeOut() {
+        if (xfadeEl) { xfadeEl.remove(); xfadeEl = null; }
+        const ms = Math.round((+cfg.picFadeSec || 0) * 1000), dip = cfg.picFade === 'dip';
+        if (cfg.picFade === 'off' || ms < 30 || !placed || !view || !root || !box || mediaEl !== imgEl || !imgEl.getAttribute('src') || imgEl.hidden) return;
+        const r = imgEl.getBoundingClientRect(), b = box.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0 && b.width > 0)) return;
+        const w = document.createElement('div'), c = imgEl.cloneNode(false);
+        w.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483647;left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px;' +
+            'border-radius:' + getComputedStyle(box).borderRadius + ';opacity:1;transition:opacity ' + (dip ? ms / 2 : ms) + 'ms ease';
+        c.removeAttribute('id');
+        c.removeAttribute('class');
+        c.style.cssText = 'position:absolute;display:block;margin:0;max-width:none;max-height:none;transform:none;left:' + (r.left - b.left) + 'px;top:' + (r.top - b.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+        w.appendChild(c);
+        root.appendChild(w);
+        xfadeEl = w;
+        void w.getBoundingClientRect();
+        w.style.opacity = '0';
+        if (dip) imgEl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: ms, easing: 'ease' });
+        setTimeout(function () { w.remove(); if (xfadeEl === w) xfadeEl = null; }, ms + 50);
+    }
+
+    // ---- fullscreen: the page widget, the gallery's corner picture and its strip fade out once the pointer rests (fsIdleSec); over one of them, they stay.
+    const FS_FADE_MS = 400;
+    let fsIdleT = 0, fsAsleep = false;
+    const fsPt = { x: -1, y: -1 };
+    function fsIdleEls() { return [tw && tw.host, galFlyHost, galSt && galSt.el].filter(function (e) { return e && e.isConnected; }); }
+    function fsOver() {
+        const rs = [];
+        if (tw && tw.box) rs.push(tw.box.getBoundingClientRect());
+        if (galFly && galFly.el && galFly.el.isConnected) { const f = galFlyRect(); rs.push({ left: f.x, top: f.y, right: f.x + f.w, bottom: f.y + f.h }); }
+        if (galSt && galSt.el && !galSt.el.hidden) rs.push(galSt.el.getBoundingClientRect());
+        return rs.some(function (r) { return r.right > r.left && holds(r, fsPt.x, fsPt.y); });
+    }
+    function fsWake(e) {
+        if (e && e.clientX !== undefined) { if (e.clientX === fsPt.x && e.clientY === fsPt.y) return; fsPt.x = e.clientX; fsPt.y = e.clientY; }
+        clearTimeout(fsIdleT);
+        fsIdleT = 0;
+        if (fsAsleep) {
+            fsAsleep = false;
+            fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + FS_FADE_MS / 2 + 'ms'; el.style.opacity = ''; });
+            if (galFly) galFlyZ();
+        }
+        if (screenFull() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
+    }
+    function fsSleep() {
+        fsIdleT = 0;
+        if (!screenFull() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
+        fsAsleep = true;
+        fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + FS_FADE_MS + 'ms'; el.style.opacity = '0'; });
+        if (galFly) galFlyZ();
+    }
+    if (isTopFrame) document.addEventListener('mousemove', fsWake, { capture: true, passive: true });
 
     // ---- the widget: ◀ n / N ▶ in its own fixed box, placed by the shared dock. See TOUR.md.
 
@@ -11910,8 +12007,8 @@
         row.className = 'tr';
         row.appendChild(prev);
         row.appendChild(count);
-        row.appendChild(next);
         row.appendChild(playB);
+        row.appendChild(next);
         row.appendChild(wheel);
         const dlb = document.createElement('span'), dlRingEl = dlRing();
         dlb.className = 'vbtn dlb';
@@ -13229,6 +13326,7 @@
         if (tour.gal) ahSaw(list[to].el, dir);
         // Refill BEFORE the wall, so the page loads more while there are still pictures to look at.
         if (list.length - 1 - to < TOUR_AHEAD) tourGrow(dir, false);
+        if (!repeat && !tour.fast) xfadeOut();
         tourShow();
         playStepped();
     }
@@ -14677,7 +14775,6 @@
     const GAL_HQ_Q = 12;                // originals a run keeps waiting or in flight: more than the gate starts, so a lower line never slips in between
     const AH_PIC_GAP = [50, 200], AH_PAGE_GAP = [300, 800];     // ms between starts, random in the range (pages: Forum Stumbler's gap)
     const AH_THUMBS_STEP = 10;          // main page: thumbnails per gallery per round; each round also loads that round's one original
-    const AH_LOOK_MS = 500;             // a door hovered this long shows its gallery preview
     const AH_STILL_MS = 250, AH_HOVER_WAIT_MS = 1000;   // a scroll counts as stopped after this, then this long for a hover
     const AH_SLIDE = 10, AH_SLIDE_CATCH = 20;     // M13: originals kept ahead of a gallery browse; once it caught up with them
     const AH_NEAR = 3;                  // a hover in a gallery: the originals this many either side first (PRELOAD.md L22)
@@ -15975,7 +16072,7 @@
         galStripHidesPreview();
         if (!galFlyHost || !galFlyHost.isConnected) return;
         const f = galFly, m = GAL_HD / 2;
-        let up = !!galEdit;
+        let up = !!galEdit || (screenFull() && placed && !fsAsleep);     // fullscreen: over the preview until the widgets fade (user v0.528.0)
         if (!up && f) {
             const r = galFlyRect();     // where it lands, not where its flight is now (a switch measured it at the card: hidden till the pointer moved)
             up = galPt.x >= r.x - m && galPt.x <= r.x + r.w + m && galPt.y >= r.y - m && galPt.y <= r.y + r.h + m;
@@ -16820,7 +16917,7 @@
         row('pg', 'pgP', 'pgT', 'pgN', galRowStep);
         row('pn', 'picP', 'picT', 'picN', galStep);
         s.play = playBtnMake('b');
-        el.lastChild.appendChild(s.play);
+        s.picN.parentNode.insertBefore(s.play, s.picN);
         s.picT.addEventListener('click', function () { twAsk('pic', s.picT); });
         s.pgT.addEventListener('click', function (e) {     // endless: a click on P: or G: presses it; on the pressed one, types a number
             if (!(s.nums && s.nums.gal)) { twAsk('page', s.pgT); return; }
@@ -20093,11 +20190,17 @@
         e.stopPropagation();
         if (e.button !== 0 || !galFly) return;
         if (galFly.el.classList.contains('asking')) galJoin(false);
-        const t0 = e.composedPath()[0], corner = t0 && t0.__hzCorner;
-        let on = false;
-        const u0 = galUnitRect(), sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
+        const t0 = e.composedPath()[0], u0 = galUnitRect();
+        let corner = t0 && t0.__hzCorner, on = false;
+        if (!corner) {      // a corner by where it is, whatever took the press (the invisible corners can end up under it)
+            const x = e.clientX, y = e.clientY, k = GAL_HD, L = x <= u0.x + k, Rt = x >= u0.x + u0.w - k, T = y <= u0.y + k, B = y >= u0.y + u0.h - k;
+            if ((L || Rt) && (T || B)) corner = (T ? 't' : 'b') + (L ? 'l' : 'r');
+        }
+        const sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
         const asp = galFly.asp || st.w / Math.max(1, st.h - sh), W = vpW(), H = vpH(), rows = galAnchorRows(H);
         const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
+        dbg('gallery: corner picture pressed', { corner: corner || 'none: a drag moves it, a click closes the gallery', hit: t0 ? t0.tagName + (t0.className && t0.className.baseVal === undefined ? '.' + t0.className : '') : '?',
+            rows: M.n, rowH: Math.round(M.h), pitch: Math.round(M.pitch), k: galFly.k, asp: +asp.toFixed(3), cached: !!galGridM, box: Math.round(u0.w) + '×' + Math.round(u0.h), screen: W + '×' + H });
         const rowY = function (t, k) { return GAL_GAP + Math.max(0, Math.min(M.n - k, M.pitch ? Math.round((t - GAL_GAP) / M.pitch) : 0)) * M.pitch; };
         let dock = null;
         const move = function (ev) {
@@ -20439,11 +20542,28 @@
             if (galChipEl(el, href)) galMarkPlace(el);
             if (galCur || galWant) return;
             ahAnchor = href;
-            clearTimeout(galHoverTimer);
-            galHoverTimer = setTimeout(function () {
-                if (galChipHot === el) galLookOpen(el, href);
-            }, AH_LOOK_MS);
+            galPillLook();
         });
+    }
+
+    // The gallery preview opens only with the pointer on the hovered door's chip or marks, and closes off them (user v0.528.0).
+    const GAL_PILL_LOOK_MS = 150, GAL_PILL_PAD = 6;
+    let galPillT = 0;
+    function galPillRect(el) {
+        const pill = galPill(el.closest('picture') || el);
+        if (!pill || pill.style.display === 'none') return null;
+        const r = pill.getBoundingClientRect();
+        return r.width ? { left: r.left - GAL_PILL_PAD, top: r.top - GAL_PILL_PAD, right: r.right + GAL_PILL_PAD, bottom: r.bottom + GAL_PILL_PAD } : null;
+    }
+    function galPillLook() {
+        const el = galChipHot, r = el && !galLook && !galCur && !galWant && !placed && !tour ? galPillRect(el) : null;
+        if (!r || !holds(r, galPt.x, galPt.y)) { clearTimeout(galPillT); galPillT = 0; return; }
+        if (galPillT) return;
+        galPillT = setTimeout(function () {
+            galPillT = 0;
+            const p = galChipHot === el && !galLook && !galCur && !galWant ? galPillRect(el) : null;
+            if (p && holds(p, galPt.x, galPt.y)) galLookOpen(el, galLinkOf(el), p);
+        }, GAL_PILL_LOOK_MS);
     }
 
     // The ▦ chip of a door's picture, made if missing; null when the picture is too small for marks.
@@ -20710,15 +20830,13 @@
         galPt.y = e.clientY;
         galPtOut = false;
         galMovedAt = performance.now();
-        if (galLook) {
-            const H = galHole;
-            if (!H || galPt.x < H.x || galPt.x > H.x + H.w || galPt.y < H.y || galPt.y > H.y + H.h) { galHide('look'); return; }
-        }
+        if (galLook && (galLook.pill ? !holds(galLook.pill, galPt.x, galPt.y) : true)) { galHide('look'); return; }
         if (galFly) galFlyZ(); else galStripHidesPreview();
         const st = galStill;
         galStill = null;
         if (st && galCur === st.set && st.cell.isConnected && holds(st.cell.getBoundingClientRect(), galPt.x, galPt.y)) st.go();
         if (galChipHot && !holds(galChipHot.getBoundingClientRect(), galPt.x, galPt.y)) galChipCool();
+        galPillLook();
     }
 
     // The pointer left the window (or went into a frame): a pending gallery preview never opens, an open one closes.
@@ -20946,6 +21064,10 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
             }, true);
+        });
+        pill.addEventListener('mouseover', function (e) {     // reached straight from outside its picture: the door is hovered too
+            const m = box.querySelector('[' + GAL_DOOR_MARK + ']');
+            if (m && m.__hzImg && galChipHot !== m.__hzImg) galDoorHover(m.__hzImg, e.clientX, e.clientY);
         });
         host.appendChild(pill);
         return pill;
@@ -22008,12 +22130,12 @@
         if (!Array.isArray(list) || !list.length) return false;
         return list.slice(0, galPer(null)).every(function (it) { return it && (galThumbDone.has(it.thumb) || galThumbKeep.has(it.thumb)); });
     }
-    function galLookOpen(el, href) {
+    function galLookOpen(el, href, pill) {
         if (galPtOut || galCur || galWant || placed || tour || !isTopFrame) return;
         const pic = el.tagName === 'IMG' ? el : el.querySelector('img');
         const hr = galHoleRect(pic || el);
         if (!hr.width || !hr.height || !holds(hr, galPt.x, galPt.y)) return;
-        galLook = { el: el, href: href };
+        galLook = { el: el, href: href, pill: pill };
         ahLookLast = href;
         predNote('look', { g: predGal(href), th: predTh(href, 0) });
         ahT('act', { a: 'look', h: href });
@@ -23672,6 +23794,12 @@
             'The ▶ beside the widget’s arrows starts a slideshow: it moves to the next picture this often, but only once that picture’s ' +
             'full size has loaded, and slower if your connection cannot keep up (learned as you browse). Space or ▶ pauses it; ' +
             'pressing the preview window pauses it too. Right-click ▶ to change this. Default 5.', 0.5, 600, 0.5);
+        pick('picFade', 'Picture change',
+            'How one picture gives way to the next when you browse or the slideshow moves on. Holding a key or button to run through pictures never fades.', [
+                ['fade', 'Cross-fade'],
+                ['dip', 'Fade through the background'],
+                ['off', 'None']]);
+        num('picFadeSec', 'Picture change: seconds', 'How long the fade takes. Default 0.5.', 0.05, 5, 0.05);
         check('tourKeyStart', 'Arrow keys start browsing',
             'With no preview open, the right and left arrow keys start browsing at the first or last picture, like ▶ and ◀ on the widget. ' +
             'A page that uses the arrow keys itself keeps them.');
@@ -24141,6 +24269,13 @@
             'It may forget up to an hour more than you pick. Your settings and lists are kept. Other open tabs keep nothing more until reloaded.', fg);
 
         tab('advanced', 'Advanced');
+        check('barRestFade', 'Status bar fades',
+            'The status bar under the preview fades away once the pointer rests off it, and comes back when the pointer moves.');
+        num('barRestSec', 'Status bar: seconds before it fades', 'How long the pointer rests before the bar fades. 0 fades it as soon as the pointer is off it. Default 0.5.', 0, 30, 0.1);
+        num('barFadeSec', 'Status bar: seconds the fade takes', 'Both ways, out and back in. Default 0.25.', 0, 5, 0.05);
+        num('fsIdleSec', 'Fullscreen: seconds before the widgets fade',
+            'In fullscreen the ◀ ▶ widget and a gallery’s corner picture and strip fade away once the pointer rests this long, and come back when it moves. ' +
+            'They stay while the pointer is on them. 0 keeps them up. Default 2.', 0, 60, 0.5);
         check('debug', 'Debug mode',
             'For tracking down problems. Writes one line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
         check('showPostEnd', 'Draw where browsing stops',

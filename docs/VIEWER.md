@@ -1495,3 +1495,12 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
 - Measured 2026-12-05: Steam RimWorld browse page in Chrome 156, the card tooltip open and wholly under the preview,
   widget above it; test page with a page popover shown before and after the preview, a `showModal()` dialog, the
   settings panel over the preview, focus kept in a panel field across a restack.
+
+## Corner ⛶ and the bar's dodge (v0.528.0)
+
+- **⛶ beside the corner ✕** (`cornerFsEl`, class `cx cfs`, `CX_INSET + CX_SIZE + 4` from the right): shows with the
+  ✕, in fullscreen too, where the bar is hidden. It and the bar's ⛶ set `playKeepAt`, so the fullscreen change they
+  make leaves a slideshow running (user: toggle without pausing); `onBoxDown` does not pause on either. In
+  `isBoxControl()`.
+- **The bar's buttons and zoom cluster move left of the page widget** as well as the gallery's corner picture and
+  strip (`barFlyShift`; user: on a normal page they went under the widget and could not be reached).

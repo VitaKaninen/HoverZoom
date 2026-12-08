@@ -646,7 +646,7 @@ Turn Endless back on afterwards.
 
 ## 11b. The slideshow (v0.527.0)
 
-11b.1 **Start and pace.** On a page of pictures, press ▶ beside the widget's ▶ (the third button).
+11b.1 **Start and pace.** On a page of pictures, press ▶ between the widget's count and its ▶.
      - **Expect:** browsing opens at the widget's number, a large faded ▶ flashes, and a new picture comes every
        5 s. The ring round the button fills over each wait; the button shows ❚❚ while playing.
 11b.2 **Pause.** Press Space, then Space again; then click the picture.
@@ -658,14 +658,25 @@ Turn Endless back on afterwards.
 11b.4 **The end.** Let it run to the last picture of a page with no more to load.
      - **Expect:** "Last picture", the slideshow stops (▶ again), and it does not wrap to the first.
 11b.5 **Stops on close.** Start it fullscreen, then press Esc. **Expect:** the window closes and ▶ is back.
-11b.6 **Time box.** Right-click ▶, type 2, then click anywhere outside the box.
-     - **Expect:** the box closes, that click does nothing else (the preview stays), and pictures now come every 2 s.
+     Then start it again and press the ⛶ in the window's top-right corner (left of ✕) twice.
+     - **Expect:** fullscreen on, then off, and the slideshow keeps playing through both.
+11b.6 **Time box.** Right-click ▶, type 2, then click anywhere outside the box — on a link, too.
+     - **Expect:** the box closes, that click does nothing else (the preview stays, the link is not followed), and
+       pictures now come every 2 s.
        Settings → Browse → *Slideshow: seconds per picture* shows 2.
 11b.7 **A clip.** In a gallery with a clip longer than 5 s, let the slideshow reach it.
      - **Expect:** the clip plays once to its end, then the next picture comes.
-11b.8 **The gallery strip.** Open a gallery and press ▶ on its strip (right of the picture ◀ ▶).
-     - **Expect:** as 11b.1, stepping the gallery's pictures. **Not checked by Claude** (the fixture would not open a
-       gallery from the Browser pane).
+11b.8 **The gallery strip.** Open a gallery and press ▶ on its strip (between the picture count and ▶).
+     - **Expect:** the preview goes fullscreen and steps the gallery's pictures as in 11b.1. **Not checked by Claude.**
+11b.9 **Across galleries.** With Endless on, let it reach a gallery's last picture.
+     - **Expect:** "Last picture of this gallery", then one wait later the next gallery opens and it plays on. It stops
+       only at the last picture of the last gallery. With Endless off it stops at the gallery's end. **Not checked by Claude.**
+11b.10 **Picture change.** Browse a few pictures; then set Settings → Browse → *Picture change* to *Fade through the
+     background*, then *None*. **Expect:** a half-second cross-fade, then a dip, then an instant swap. Holding → runs
+     through with no fades.
+11b.11 **Fullscreen fade.** In a fullscreen gallery with a fullscreen preview, keep the pointer still 2 s off the
+     corner picture. **Expect:** the corner picture and strip (and the page widget, outside a gallery) fade out; a
+     move brings them back over the preview; resting on them keeps them.
 
 ---
 

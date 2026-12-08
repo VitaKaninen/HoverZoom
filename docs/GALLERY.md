@@ -373,10 +373,13 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   `AH_HOVER_WAIT_MS` 1000 for a hover: the hovered door becomes the anchor, else the first door on screen, and M1
   resumes. A job cut by the drop (`ahGen` changed) is un-done so it loads again later. (Until v0.439.0 a scroll past
   the next door stopped all new loads until still.)
-- **Gallery preview** (`galLookOpen`, `galLook`): a door hovered `AH_LOOK_MS` 500 lays out its first page of
+- **Gallery preview** (`galLookOpen`, `galLook`): the pointer on a hovered door's pill (▦ chip and marks, ± `GAL_PILL_PAD`)
+  `GAL_PILL_LOOK_MS` 150 (`galPillLook`, from `galDoorHover` and every `galMove`) lays out its first page of
   thumbnails around it, the door left in place as the hole (`galHole` = its rect, `galBars` → hole only). Inert:
   the set never gets `live` (no cell events), no strip (`galLayout` skips `galPageNote`/`galFeed`), never marked
-  seen (seen shapes the endless queue), no originals, upgrades or frame. Closes on leaving the door (`galMove`), a
+  seen (seen shapes the endless queue), no originals, upgrades or frame. The door alone opens nothing (user v0.528.0:
+  a hovered picture is for its own preview). The pill's own `mouseover` counts as hovering its door (reached straight
+  from outside the picture, the door's `mouseover` never fires). Closes on leaving the pill (`galMove`, `galLook.pill`), a
   page scroll, the pointer leaving the window (`galPtLeft`, from the document `mouseout` with no `relatedTarget`: a fast
   exit sends no `galMove` outside the door, so it also clears `galHoverTimer` and sets `galPtOut`, which
   `galLookOpen` refuses until the next move — else the timer opened it at the stale `galPt`), a left press (the link is followed), or any other hover (`onOver` — it ran `return` for an open
@@ -667,6 +670,10 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   item that is this picture (same URL, `sameStem`, or `galSameFile` — one file name ends with the
   other, nsfw.xxx prefixes `amateur-`) → `galLinkedHit`, else the card's URL-rule candidates. The yellow
   ring and Close tab of v0.292.0 are gone (user: blue again).
+- **Fullscreen with a preview up, it is over the preview while the widgets are awake** (user v0.528.0, reversing the
+  rule below for fullscreen only): `galFlyZ` raises it whenever `screenFull() && placed && !fsAsleep`. After
+  `fsIdleSec` (2 s) of a still pointer off it, the page widget, `galFlyHost` and the strip fade to 0 (`fsSleep`) and
+  the picture drops under the preview; a move wakes them (`fsWake`, document `mousemove`). 0 keeps them up.
 - **Under the preview unless the pointer is on it** (user, v0.336.0; a v0.335.0 fade was rejected):
   `.fly` and its corners live in `galFlyHost` (`galFlyLayer`), z max like the rest; at rest it sits
   between `galHost` and the preview's host in `<body>`, so tree order puts it over the cells and under
@@ -741,7 +748,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   picture (none fits even at 8 px → the unplaced cells are hidden). Rows are one height because a
   segment beside the hole cannot be justified independently of the rows above and below.
 - Upgrade check uses each picture's drawn width.
-- **Hovering a door** shows its gallery preview after 500 ms (`G13`, "Loading ahead"). `GAL_CACHE` 300.
+- **Hovering a door's chip** shows its gallery preview after 150 ms (`G13`, "Loading ahead"). `GAL_CACHE` 300.
 - **Preload** (`galPreNext`, `cfg.galleryPreload` on): "Loading ahead". Kicked after each `galMarkAll`
   (boot, scroll, new results), each frame's end and each close. Waits while any frame is busy (`galFrameStop`,
   `galGrowing`) or a gallery or preview is up — `galRender` would kill that frame. Stops for the
@@ -1157,6 +1164,11 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   last picture, `galFollow`); a page button closes the browse → `leaveFull()`, and the browser's real exit and its
   `resize` land after the flip, so the refit put the old page back — the user's "next page blinks, then works on the
   second press" (eporner p16,16,17; girlstop p2,2). Cleared, a refit keeps the page's first picture.
+- **A corner press is a corner by position too** (`galEditDown`, v0.528.0): within `GAL_HD` of the unit's corner it
+  resizes whatever element took the press. User report (mostly Windows 7, after long endless sessions): the corner
+  only moved the picture, a portrait sat on one row, and closing the gallery fixed it. Not reproduced; suspects are
+  the invisible corners ending under the picture, or a stale `galGridM` with `n` 1 (cleared only by `galHide`). The
+  debug line `gallery: corner picture pressed` logs what took the press, `rows`, `k`, `asp`, `cached` — ask for it.
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
   card, so in fullscreen it stayed hidden until the pointer moved.

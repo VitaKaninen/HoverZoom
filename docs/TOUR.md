@@ -1236,25 +1236,34 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
 - **It is exactly a press of ▶ every `playDelay` s (default 5)**: `playTry()` calls `tourNav(1, false, true)`, so every
   rule of a user step holds — the once-per-end hold, Endless crossing, Last, post end. Nothing else about browsing
   changes (user: "everything else stays exactly the way it is now").
-- **The one button** is ▶/❚❚ (`playBtnMake`): on the widget after ▶, and on the gallery strip's picture row (the
-  widget hides in a gallery). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
+- **The one button** is ▶/❚❚ (`playBtnMake`): on the widget between the count and ▶, and on the gallery strip's picture
+  row before ▶ (user v0.528.0: left of next; the widget hides in a gallery). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
   status-bar button, no button on the clicked picture (user). Space toggles it while a preview is pinned (a clip with no
   slideshow keeps Space as its own play/pause). Right-click ▶: `playAsk()`, a box to type the seconds; its host is in
   `ours()` (or the preview's press-off-closes eats the outside press) and its input in `capOwns()` (or 0 - + zoom).
 - **Every step restarts the wait** (`playStepped()` at the end of `tourGo`), the user's too. A step that went
-  nowhere (a seam hold, `STEP_GAP_MS` after a user press) re-arms.
+  nowhere (a seam hold, `STEP_GAP_MS` after a user press) re-arms — `playAfter()`, which first waits out `wallBusy`:
+  a step at a list's end runs `tourWall` async, and before v0.528.0 nothing re-armed after it, so the slideshow sat
+  "playing" at a gallery's end and never crossed into the next one (user).
 - **Never steps to a picture whose original is not in** (`playReady`: gallery `hqTried && hit`; else `preFits(plGet)`
   or `plHas`, an answer of "nothing bigger"). Checked when due, then again on each landing (`playPoke` from
   `plDoneOne` and the gallery HQ landing) — no polling. `PLAY_WAIT_MAX_MS` (60 s) steps anyway: a gallery miss leaves
   `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always.
 - **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
 - **Stops:** the last picture (the `Last picture` note, no wrap — `tourSeam`), Last / the queue's end (`galSeam`),
-  `tourEnd` (any close), `restoreFull` (leaving fullscreen; leaving it closes the window anyway, `T34`).
+  `tourEnd` (any close), `restoreFull` (leaving fullscreen by Esc; not by a ⛶ press, `playKeepAt` — user v0.528.0:
+  the corner ⛶ toggles fullscreen without stopping). **Starts fullscreen in a gallery** (`playToggle` → `enterFull`;
+  user v0.528.0: most watch a gallery that way); elsewhere it starts in the window.
   **Pauses** (with the ❚❚ splash): a press on the window except ⛶ (`onBoxDown`; click 2 of a double-click resumes,
   so double-click still fills the screen and keeps playing), wheel or key zoom. A wheel flip in fullscreen or a
   gallery is a step, not a pause.
 - **The ring** around ▶ fills over the wait (one CSS transition per step, no frames); it spins while due and waiting on
   a download. The tip names the pace when the line slowed it.
+
+- **Picture change** (`xfadeOut()` from `tourGo`, not on a held run or `tour.fast`): `picFade` 'fade' lays a copy
+  of the old picture (clipped to the old frame) over the new and fades it out over `picFadeSec` (0.5); 'dip' fades
+  it out in half the time and the new one in over the second half; 'off'. Pictures only (a clip swaps at once).
+  User v0.528.0: no slide-in or grow-from-edge effects.
 
 ### Pace from the line (`sp*`, `playPace`)
 
