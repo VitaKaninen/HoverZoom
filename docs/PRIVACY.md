@@ -66,7 +66,7 @@ Method: `test-pages/stored-snapshot.js` (views every record in the stored-data w
 snapshot, act, snapshot, diff. Baseline must be taken **with privacy already on** — a page's own writes in the
 seconds before switching (size checks, their first-of-hour Forget copy) otherwise show as false leaks. Control must
 run in a tab **opened after** privacy went off (a tab that held anything keeps nothing until closed). Results: two
-privacy sessions (previews, galleries opened from the list and in a new tab, paging, slideshow, window drag, a
+privacy sessions (previews, galleries opened from the list and in a new tab, paging, browse, window drag, a
 second site) changed only the privacy timer; the same gallery opening with privacy off changed 6 records. A new tab
 showed none of the private session's ticks. Activity stayed empty. `saveSettings()` no longer writes a Forget copy
 while not recording (it only ever copied old data, but stamped the time).

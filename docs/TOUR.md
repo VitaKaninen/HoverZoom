@@ -1,8 +1,9 @@
 # The tour — next/previous navigation through a page's pictures
 
-**Vocabulary.** The user says **the slideshow** (the pinned preview stepping through a queue of the
-page's pictures) and **the widget** (the floating ◀ `n / N` ▶ box that starts it). The code and these
-notes say `tour`; every user-facing string says *slideshow* or *widget* (settled 2026-09-23).
+**Vocabulary** (renamed 2026-12-08, user): **browse** / **the browse** is the pinned preview stepping through a
+queue of the page's pictures (it was called *the slideshow* until v0.526.0); **the slideshow** is now only the
+timed auto-step on top of it (§20, code `play`); **the widget** is the floating ◀ `n / N` ▶ box. The code says
+`tour`; user-facing strings say *browse*/*browsing*, *slideshow* or *widget*.
 
 **Status: BUILT, v0.96.0-v0.99.0; reworked v0.120.0-v0.139.0** around the widget. Kept as the
 reasoning behind the shape; where the build departed from the plan the section says so, and §15
@@ -41,10 +42,10 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   `twPaint(el, scheme)` sets the CSS variables; `twCss()` is the one stylesheet, also worn by the samples. The
   gallery's strip always takes the dark set: it sits on the gallery's dark veil.
 - **The page row** (`◀ Page n / N ▶`, v0.321.0, user): a page is a screen of WHOLE pictures from the counter's own
-  list (`widgetEntries`, or the running slideshow's) — it starts at a picture's top (`TW_PAGE_TOP` above it) and takes
+  list (`widgetEntries`, or the running browse's) — it starts at a picture's top (`TW_PAGE_TOP` above it) and takes
   each next picture that fits whole below (`pageSplit`, pure, asserted). Never the document's height: footer and
   reply pictures past the post end are not pages. ▶ scrolls the next page's first picture to the top; every page step — the row's ◀ ▶, ↑ ↓,
-  PageUp / PageDown, a typed page — closes any preview first (pinned, slideshow, fullscreen — user v0.421.0: "they are
+  PageUp / PageDown, a typed page — closes any preview first (pinned, browse, fullscreen — user v0.421.0: "they are
   done there"; keys and typed pages user v0.426.0), all through `twPageBtn`; on a one-page list a key does nothing
   (`pagesToTurn`). ▶ with no page after: "No more pages" in red for 2 s (`twNoMore`, as the gallery's `galNoMore`). **Shown only on a wall of pictures** (user 2026-11-26, v0.406.0: "restrictive"; Google Images / imgur yes,
   forums and wikis never): `pagesWorth(pg, vw, vh)`, pure, asserted — `TW_WALL_PAGES` (3)+ pages, and at least half of
@@ -74,7 +75,7 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   NEXT ARTICLE, and a whole-page scope carried the tour onto it, harvesting its icons and sidebar
   thumbnails (a fetched page has no layout, so the size gates cannot drop them). Only a whole-page
   scope crosses pages (`tourCross`), so an article never does.
-- **Every tour picture opens at the slideshow's remembered spot** (centre by default; drag one to
+- **Every tour picture opens at the browse's remembered spot** (centre by default; drag one to
   move it — `E64`, [`VIEWER.md`](VIEWER.md)), as large as settings allow; the widget floats over it
   and no space is reserved (user's call). Hover placement follows `cfg.position`.
 - **The entering press advances.** Measured sizes: re-publish after every counter change
@@ -88,25 +89,25 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   saved to sessionStorage on `pagehide` and restored on the next page in the tab if <30 s old and the
   window is the same size; `twNearAgain()` re-tests it whenever the widget is shown or docked.
   **The opening spin is dropped** (`twWheelHush`, v0.172.0, user's call): after the tick that starts
-  a slideshow, wheel events in reach are swallowed until the wheel rests 300 ms or 500 ms pass, so
+  a browse, wheel events in reach are swallowed until the wheel rests 300 ms or 500 ms pass, so
   one flick opens at picture 1.
 - **The wheel on a pinned window in a gallery or fullscreen flips pictures** (`wheelFlips()`, user v0.366.0; reverses
   v0.364.0's down-zooms-to-fit-then-steps and v0.361.0's zoom-on-the-picture, step-off-it): `twWheel` steps both ways
   anywhere in the window (fullscreen's spans the screen). A click on the picture (`boxTap`, `pointOnPicture`) sets
   `picZoomOn = view.url`: the wheel zooms that picture (`onPinWheel`) until a second click, a step to another
   picture, or the window closing (v0.383.0: cleared in `showViewer`, `commitSwap`, `cancel`; kept by URL alone it
-  outlived the close, so a new slideshow opening on that picture zoomed on the wheel — user; `upgradeViewer` carries it). Click 2 of a double-click undoes click 1's toggle (`tapZoomed`), like
+  outlived the close, so a new browse opening on that picture zoomed on the wheel — user; `upgradeViewer` carries it). Click 2 of a double-click undoes click 1's toggle (`tapZoomed`), like
   `tapPaused`. A hover preview, and a pinned one outside galleries and fullscreen, zoom as always.
 - **Typed numbers** (`twAsk(kind, holder)`, v0.317.0, user; Forum Stumbler's counter box; the gallery widget too):
   click the picture or page number: "Page: [n] (n/N)" (Gallery: / Image: likewise; "Jump to" dropped v0.425.0, user), prefilled with where you
   are, the type shrinking to fit. While it is up nothing previews (`onOver`, `galPv` check `typingOurs()`, which also
   covers the zoom box and a focused settings text box; a hover preview closes as it opens). A typed page or gallery
-  closes any preview first, as the page row's ◀ ▶; a typed picture moves the slideshow. Enter goes; a press away (window-capture mousedown —
+  closes any preview first, as the page row's ◀ ▶; a typed picture moves the browse. Enter goes; a press away (window-capture mousedown —
   widget presses are preventDefault'ed, so blur alone never came; v0.319.0) goes only if the number changed, and
   that press and its click are eaten either way (`twAskEatUntil`, user v0.423.0: it used to act on the page); Esc cancels. A window-capture keydown registered before every
   other key listener of ours gives the box the keyboard. Past what is loaded → the last loaded, and
   more is asked for (`twLoadFurther`: `tourMoreOnce(true)` / a gallery's `far`). Page k on a page =
-  scroll to screen k; with a slideshow up, its first picture there (`twGoPage`).
+  scroll to screen k; with a browse up, its first picture there (`twGoPage`).
 - **Right-click menu** (`galMenuShow`, shared with a gallery's picture): `position`, `keepClearWidget`,
   `keepClearStatus`, `tourKeyStart`, the gallery options where galleries exist, All settings.
 - **A step resets the size** (`commitSwap` clears `fixedW/fixedH`, v0.317.0, user): a hand-set size
@@ -119,7 +120,7 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   attaches on top of Forum Stumbler's bar, or the window's bottom-right when it is absent.
 
 A *tour* is next/previous navigation through the page's pictures, driven from a pinned preview
-window. Each step swaps a different picture into the same window at the slideshow's spot, and the
+window. Each step swaps a different picture into the same window at the browse's spot, and the
 page scrolls along ahead of it, on sites that load more as they scroll (§9).
 
 **No line numbers into `Hover-Zoom.user.js` appear below, deliberately.** They were here, taken at
@@ -223,7 +224,7 @@ only hold things that would preview if hovered, and it inherits every existing g
 the block list, banner/furniture rules — with no new code. Clips and images share one list.
 
 **A picture a learned late-player rule covers is out too** (`latePlayerArea()`, v0.192.0 — GATES.md
-`E62`). Hovering it plays the page's own clip and our preview withdraws, so the slideshow must show
+`E62`). Hovering it plays the page's own clip and our preview withdraws, so the browse must show
 nothing for it either; a video site's listing page then counts under two and the widget hides.
 `eligibleDirect()` cannot see this — the clip only exists during a hover — so the learned record is
 the only evidence. A **user** entry does not exclude: it covers the whole site, photo pages
@@ -237,7 +238,7 @@ stays, later ones go. Not the URL alone: one thumbnail linking to different orig
 pictures (the test page does this — 19 dropped by URL, 12 by `pk`). Applied last, on the finished
 list (live + roll ghosts + harvest), so the roll still remembers every copy. Placeholders (`pk` is
 the element) are never deduped — they all share one URL. The widget counter's tip says how many
-were skipped (`tourDupes`/`widgetDupes`). Hovering a dropped copy still previews; a slideshow
+were skipped (`tourDupes`/`widgetDupes`). Hovering a dropped copy still previews; a browse
 started on one lands on the first copy via `tourAt()`'s URL fallback. Setting `tourSkipDupes`.
 
 **By content too** (v0.195.0 — a re-upload gets a new URL, same bytes; the user's site does this).
@@ -278,7 +279,7 @@ not in the tour — enumerating them needs `getComputedStyle` on every node in t
 
 ## 1b. Sidebars, by width — v0.130.0
 
-A slideshow started from idle (▶/→/← with nothing open) skips pictures in a side column; so does one
+A browse started from idle (▶/→/← with nothing open) skips pictures in a side column; so does one
 pinned on a picture the widget counts (§1d); one pinned on a sidebar picture does not (`tour.mainOnly`,
 off after `{`/`}` too). `sideColumn(el)`: the widest
 ancestor still under 45% of the window, if it is at least min(600 px, 60% of the window) tall and has a
@@ -289,16 +290,16 @@ walked past, not taken as the page (v0.216.0, acidcow's sticky 300 px Owl carous
 stopped the walk at a 285 px slide). Width only, no markup: the user's rule is "the wide middle column is the content".
 
 v0.129.0's named sections (Main/Replies/Comments/…, with a switcher) were reverted in v0.130.0 —
-**shelved, not rejected** (user): pulled only so other slideshow issues could settle first. §1c is the
+**shelved, not rejected** (user): pulled only so other browse issues could settle first. §1c is the
 part of it the user asked back for; the switcher and the other sections are not rebuilt.
 
 ## 1c. The post end — v0.156.0
 
-A slideshow of a thread or an article keeps to the post: its replies/comments are left out.
+A browse of a thread or an article keeps to the post: its replies/comments are left out.
 `postEnd()` → `{ cut, how }`, the first element left out (everything at or after it in document
 order, `atOrAfter`), or `{ cut: null, why }`, or null.
 **Memoised since v0.179.0** (`postEndMemo`): `postEndNow()` walks every element (~220 ms per call on an
-8,000-element page in Firefox, 90% of a slideshow step's cost, measured with the perf recorder). The
+8,000-element page in Firefox, 90% of a browse step's cost, measured with the perf recorder). The
 answer is reused only while a key read fresh on every call matches — URL, element count, viewport
 size, `body.scrollHeight`, `tourMinDisplayed` — and the cut and group are still connected. This bends
 the "nothing cached" invariant deliberately: the key is re-read each time, so a changed page re-derives.
@@ -337,11 +338,11 @@ reply's first picture** — exact placement and consistency between sites do not
    links): no cut, the whole page is replies.
 4. No group: the first `COMMENTS_SEL` element, if any.
 
-Debug: setting `showPostEnd` ("Draw where the slideshow stops") draws `hz-post-end` (red,
+Debug: setting `showPostEnd` ("Draw where browsing stops") draws `hz-post-end` (red,
 document-absolute, redrawn by `twRefresh` via `tourLinesSync`) with `how`, or dashed at the top with
 `why`, plus one orange `hz-side-edge` per sidebar holding pictures (`sidebars()`, from
 `sideColumnEl`; a sidebar with no pictures draws nothing), on the edge facing the main column. It
-also logs `[Hover Zoom] slideshow lines` to the console once per change (`tourLinesReport`):
+also logs `[Hover Zoom] browse lines` to the console once per change (`tourLinesReport`):
 tags/classes/ids, sizes and positions only — no URLs, no page text — so the user can paste it
 without revealing what they were reading. **Ask for that report first** when a line is wrong.
 
@@ -373,13 +374,13 @@ put a different picture there). A connected element missing from the live list i
 page still has it and says it is not a picture now.
 
 **One roll per page, for the widget's list** (`pageRoll`, v0.188.0, user: "the widget needs to track
-the page even if the slideshow is not active"). `widgetEntries()` = the idle derivation
+the page even if the browse is not active"). `widgetEntries()` = the idle derivation
 (`idlePics` → `tourEntriesIn(…, tourCommon, noTail)`) through `rollMerge`, and it is the idle count;
 a tour whose list is the widget's (`tourIsWidget`: mainOnly + postOnly + the idle floor) merges into
 the same `pageRoll`, so closing and reopening, or switching between ▶ and a pin, keeps count and
 position. It resets on a new URL or idle floor (`widgetSig`). A tour on any other list (a `{`/`}`
 rescope, a pin outside the widget's list) keeps its own roll on `tour`, dying with it.
-**A pin on one of the widget's pictures IS the widget's slideshow** (`tourStart`: in
+**A pin on one of the widget's pictures IS the widget's browse** (`tourStart`: in
 `idlePics(floor)` → mainOnly + postOnly). The §1a area rule now applies only to a pin the widget does
 not count — a reply below the post end, a sidebar, a picture under the idle floor. On
 `test-pages/forum-thread.html` at 1280 px: pin on the post → `2 / 12` (was the post's 11 via §1a; the
@@ -408,7 +409,7 @@ row starts under a 350 px header), and the user kept wheeling, crossed the seam 
 
 ## 1a. The scope and the floor — BUILT, v0.100.0
 
-**Superseded v0.313.0: the slideshow has one scope, the whole page; `{ }`, `tourRescope` and the post/reply split are gone. What follows is the history of why the start-picture scope existed.**
+**Superseded v0.313.0: the browse has one scope, the whole page; `{ }`, `tourRescope` and the post/reply split are gone. What follows is the history of why the start-picture scope existed.**
 
 **Since v0.188.0 this applies only to a pin on a picture the widget does not count** (§1d); a pin on
 one it counts opens the widget's list. The post end (§1c) now does the "post's ten" job for that case.
@@ -479,7 +480,7 @@ Three functions now put media in the window, and they are not interchangeable:
 |---|---|---|
 | `showViewer()` | opening a new window | nothing; positions from the pointer or a remembered spot (`E64`), fades in |
 | `upgradeViewer()` | a better version of **the same** picture arrived | zoom and pan — you stay on the same spot |
-| **`swapViewer()`** | a **different** picture, same window | the hand-set size if there is one; placed at the slideshow's spot |
+| **`swapViewer()`** | a **different** picture, same window | the hand-set size if there is one; placed at the browse's spot |
 
 `swapViewer()` resets `scale` to `fitScale` and recentres `ox`/`oy` — carrying a pan offset into a
 different picture is meaningless. Borrow the centre-preserving arithmetic from `upgradeViewer()`.
@@ -560,7 +561,7 @@ OS key repeat is ~30/s, ten times the target rate, and would outrun any buffer i
 - **Answers are kept for the life of the page** (v0.167.0; user skims 300 pictures, wraps and
   skims again). `plDone` is keyed by `plKey` — picture URL plus link href, the element only for a
   placeholder, whose URL is shared — so a feed that rebuilds its nodes keeps them, and closing the
-  slideshow (`plStop`) keeps them too. Only a settings change or ⊘ clears them (`plReset`).
+  browse (`plStop`) keeps them too. Only a settings change or ⊘ clears them (`plReset`).
 - **Everything loads, nearest first, ahead before behind** (behind counts double). `preloadAhead`
   limits it either way; 0 = all, 12 when the browser's data saver is on. The queue is rebuilt on
   every step; **nothing running is cancelled**, since a picture passed at speed is wanted on the
@@ -642,8 +643,8 @@ jobs that scrolled away. The hover's own `resolve()` then hits `probeCache`. Off
 
 ### Loading the page ahead — v0.169.0
 
-Without a slideshow, interest sets how far the page loads (`pgTick`/`pgWant`/`pgFill`, the
-slideshow's own list `idlePics`, nearest the screen first, `page: true` hover jobs that `hwFill`
+Without a browse, interest sets how far the page loads (`pgTick`/`pgWant`/`pgFill`, the
+browse's own list `idlePics`, nearest the screen first, `page: true` hover jobs that `hwFill`
 leaves alone): **2** the screen and the next one, from arrival (v0.323.0, user: "stay about a
 screen's length ahead"; level 1 is now only data saver's); **3** the whole page, once scrolled
 `PG_ALL_SCREENS` down or a screen away from where the last preview opened, or from arrival when
@@ -664,7 +665,7 @@ offline.
   or two guesses is enough for a preload; the full search runs on arrival if it came up empty.
   **It also runs on arrival when the preload was cut** (`candSig(el, PL_GUESSES)` is `''`) **or the
   candidates have changed since** — the preload shows at once, then `upgradeViewer` if the full one
-  beats it (docked ring meanwhile). Before v0.126.0 a cut preload was final, so the slideshow showed
+  beats it (docked ring meanwhile). Before v0.126.0 a cut preload was final, so the browse showed
   smaller pictures than a hover of the same one. **Both entry paths need the check:** the step path
   (`pre.sig`) and the widget's start (`cutPre` in `tourFromStart`, missing until v0.511.0 — Commons'
   first slide stayed at the 250px srcset entry).
@@ -710,7 +711,7 @@ progressive emit path. Fall back to the live path only if the preload has not se
 `probeVideo()` sets `preload='metadata'` and then calls `v.load()` to **abort** the fetch
 once it has dimensions. Images land in the HTTP cache as a side effect of probing; clips do not.
 Pre-warming a clip needs a separate hidden `<video preload="auto">` for the winning URL
-(`plWarmVideo`). **How many is set by behaviour** (v0.170.0, `plVidLeft` on every slideshow step):
+(`plWarmVideo`). **How many is set by behaviour** (v0.170.0, `plVidLeft` on every browse step):
 leaving a clip with under 90% of it played (`vidEl.played`) means flipping, `PL_VIDS_FLIP` (12)
 ahead; watching it through means `PL_VIDS_WATCH` (5). Hover and page jobs never buffer a clip. How
 much of each clip Chrome fetches under `preload="auto"` is the browser's call and was not measured;
@@ -875,7 +876,7 @@ symptom of forgetting is silence.
 ## 9. Loading more of the page — rebuilt v0.144.0: the page is scrolled as a reader scrolls it
 
 **The rule (user's design, 2026-09-23):** a lazy page loads more because the page scrolls along
-*ahead* of the slideshow, the way a person scrolling it would — never by a jump. `tourFollow()`
+*ahead* of the browse, the way a person scrolling it would — never by a jump. `tourFollow()`
 keeps the current picture in the top part of the viewport (its top between `FOLLOW_TOP` 10 % and
 `FOLLOW_BAND` 40 %; outside that, `scrollBy` puts it back at 10 %), so the screen always shows
 what comes next and the page's own loader fires about a screen before the last picture.
@@ -891,7 +892,7 @@ hop"/"the stay").** It skipped the middle: Google Images in Firefox/LibreWolf **
 50-result batch only when the viewport comes near it**, so after a jump batches 2–5 were empty
 `div`s of ~2,300 px and the counter read the top 50 and the bottom 50 (user, 2026-09-23). Following
 was added in v0.134.0 to mount them, and it only ever scrolled once the picture was *off* screen and
-then *centred* it — so it trailed the slideshow, and at the last picture on Google left the bottom
+then *centred* it — so it trailed the browse, and at the last picture on Google left the bottom
 ~490 px below the screen with nothing loading. That lag is what the jump had been covering for.
 Do not bring a jump back to buy lead time; move `FOLLOW_*` instead.
 
@@ -902,7 +903,7 @@ in small steps. The user's rule: the picture being viewed stays in the top half,
 never gets within 10 of the end before more arrives. At 3 presses/s the batch landed at step 93 —
 see TESTING.md on pace. ← from nothing (lands on #100, bottom on screen): batch 1.1 s later,
 → gave 101/200. Bing: the second batch loaded at step 29 (41 → 84); Bing auto-loads only two
-batches, then shows a "See more images" button no scroll passes, so its slideshow ends there.
+batches, then shows a "See more images" button no scroll passes, so its browse ends there.
 
 - **Every site scrolls** (v0.313.0, user). The per-site list (`scrollSites`, `growsHere()`, its learner and
   `GROWS_FORGET` misses) is gone; `tourLoadMore` is the only switch. **A recycling feed (Imgur) keeps ~8-15
@@ -910,10 +911,10 @@ batches, then shows a "See more images" button no scroll passes, so its slidesho
   page instead (29,755 → 52,127 px, measured Chrome 2026-09-27). So "grew" is `pageGrew()`: count up,
   **or** the page one viewport longer — in `excWatch` and `excWalk`. Count-only judged Imgur empty.
   No built-in list of feeds, by design.
-- A watch at the bottom that finds nothing (`excGaveNothing`) spends the slideshow's ask and marks the
+- A watch at the bottom that finds nothing (`excGaveNothing`) spends the browse's ask and marks the
   page dead (below) until it grows.
 - **A page that loaded nothing** is `excDead {url, docHeight, mediaCount}` (never reset, unlike
-  `excSpent`, which is per slideshow); asking again waits until the page has grown.
+  `excSpent`, which is per browse); asking again waits until the page has grown.
 - **Cooldown** `EXC_COOL_MS`, or a watch re-fires on every press while content loads.
 - Scrolls are `behavior:'instant'`: `'auto'` obeys a page's `scroll-behavior:smooth`.
 - **`lockScroll()` never sets `overflow:hidden`** (`keep = true`, `E77`, v0.273.0; now on every site). Our scrolling
@@ -926,7 +927,7 @@ batches, then shows a "See more images" button no scroll passes, so its slidesho
 - **Virtualised feeds** (Twitter, Reddit) keep ~20 posts in the DOM; only a moving viewport reaches
   further, which following now is.
 
-**▶ at the wall *is* the request, and the ends wrap** (`E67`; they closed the slideshow v0.126.0-v0.161.0).
+**▶ at the wall *is* the request, and the ends wrap** (`E67`; they closed the browse v0.126.0-v0.161.0).
 `tourWall()`: `tourMoreOnce(true)` (one shared request, so a press lands on one already running;
 `force` skips the cooldown), step if it grew, wrap (`tourSeam`) only if `tourExhausted()` — a `false`
 from a busy source, or from "scrolled on, not at the bottom yet", is not an end. `wallBusy` drops

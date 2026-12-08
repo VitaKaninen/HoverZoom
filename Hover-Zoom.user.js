@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.525.0
+// @version      0.526.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -270,10 +270,10 @@
         blockList: DEFAULT_BLOCKS.slice(),  // image URLs never to preview; '*' matches anything
         blockOffered: DEFAULT_BLOCKS.slice(),   // shipped entries already put in blockList once; removing one sticks
 
-        // the slideshow ("tour" in the code) — next/previous through the page's pictures
+        // the browse ("tour" in the code) — next/previous through the page's pictures
         tourButtons: true,          // the widget: ◀ ▶ and the counter, in its own box
         widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
-        tourKeyStart: true,         // → (←) with nothing open starts the slideshow at the first (last) picture
+        tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
 
         // placed mode
         displayScale: 1,            // the OS display scaling, divided back out of the readout
@@ -310,7 +310,7 @@
                                     // only default a first visit may have — see AUDIO_DEFAULT
 
         debug: false,               // log every hover decision to the console
-        showPostEnd: false,         // draw the slideshow's post end (red) and sidebars (orange)
+        showPostEnd: false,         // draw the browse's post end (red) and sidebars (orange)
         actLog: true,               // keep this page's activity (the activity window's lines) in memory
         ruleHealth: true,           // count each built-in rule's hits and misses per site, and skip one that never works
         logRequests: false,         // keep the shared request log (us-log): refusals and climb-downs only; off by default (user v0.506.0)
@@ -655,7 +655,7 @@
     const MIN_DISPLAYED = 16;       // px: nothing drawn smaller previews
     const SMALL_BELOW = 48;         // px: smaller pictures preview only as an avatar or an emoji
     const EMOJI_SIZE = 200;         // px
-    const TOUR_MIN = 128;           // px, longer side: the slideshow's floor
+    const TOUR_MIN = 128;           // px, longer side: the browse's floor
     const MAX_ZOOM = 32;            // multiples of natural size
     const CORNER_RADIUS = 6;        // px
     const JPEG_QUALITY = 0.92;      // converted saves
@@ -1003,7 +1003,7 @@
                 add('Hover Zoom activity window', actOpen);
                 add('Export collected data, then clear older records', function () { dataExportAll(false, true); });
                 add('Export collected data, anonymised, then clear older records', function () { dataExportAll(true, true); });
-                add((cfg.showPostEnd ? '☑' : '☐') + ' Draw where the slideshow stops', toggleLines, { autoClose: false });
+                add((cfg.showPostEnd ? '☑' : '☐') + ' Draw where browsing stops', toggleLines, { autoClose: false });
             }
         } catch (e) { /* nothing to fall back to; the panel has every item */ }
     }
@@ -1038,7 +1038,7 @@
         refreshSiteMenu();
         refreshPanel();
         twRefresh();
-        toast('Draw where the slideshow stops: ' + (cfg.showPostEnd ? 'on' : 'off'), 3000);
+        toast('Draw where browsing stops: ' + (cfg.showPostEnd ? 'on' : 'off'), 3000);
     }
 
     // reloadSettings() first for the same reason blockCurrent() does it.
@@ -1176,7 +1176,7 @@
         L5r1: 'Gallery HQ, round 1 (1 per gallery)', r2: 'Gallery thumbs + HQ, round 2', r3: 'Gallery thumbs + HQ, round 3', L6: 'Next gallery\'s p1 thumbs',
         L7: 'Full list of long galleries (slow)', L8: 'Next results page', L9: 'HQ of hovered img', L10: 'HQ ±3 around it, then rest on screen',
         L11: 'Hovered gallery\'s p1 thumbs', L12: 'Thumbs, page on screen', L13: 'Rest of gallery list (slow)', L14: 'HQ, rest of gallery',
-        L16: 'HQ of clicked picture (corner)', L17: 'Next galleries\' thumbs p1–2', L18: 'Next gallery\'s p1 HQ', L19: 'Slideshow HQ',
+        L16: 'HQ of clicked picture (corner)', L17: 'Next galleries\' thumbs p1–2', L18: 'Next gallery\'s p1 HQ', L19: 'Browse HQ',
         L20: 'Thumbs, next page', L21: 'Thumbs, page after that', L22: 'HQ ±3 around hovered gallery img', L23: 'HQ, page on screen', UC: 'Upgrade clips on the page on screen', L25: 'Full clips', L26: 'HQ of the places you usually look (learned)',
     };
     const ACT_GAL = 'L12 L16 L20 UC:A L26:P L21 L23:A L14:A L25:A L17:E L18:EA L13', ACT_STEP = 'L12 L20 UC:A L26:P L21 L23:A L17:E L14:A L18:EA L13', ACT_PAGE = 'L1 L3 L4r1 L5r1 r2 r3 L2 L7';
@@ -1184,8 +1184,8 @@
         M1: ['Landed on a results page', ACT_PAGE], M2: ['You hovered a picture', 'L9 L10'], M3: ['Gallery preview — you hovered a gallery', 'L11 L6'],
         M4: ['You scrolled the results page', 'L1 L3 L4r1'], M5: ['Reached the bottom of the results page', 'L8'],
         M6: ['You opened a gallery', ACT_GAL], M7: ['You went forward a page', ACT_STEP], M8: ['You hovered a picture in the gallery', 'L9 L22 ' + ACT_STEP],
-        M9: ['You went back a page', ACT_STEP], M11: ['Endless landed on the next gallery', ACT_GAL], M12: ['Slideshow on a results page', 'L19'],
-        M13: ['Slideshow in a gallery', 'L19 L12 L20 L21 L17:E L23:A L14:A L25:A L18:EA L13'], M14: ['You closed the gallery — the results page again', ACT_PAGE],
+        M9: ['You went back a page', ACT_STEP], M11: ['Endless landed on the next gallery', ACT_GAL], M12: ['Browsing a results page', 'L19'],
+        M13: ['Browsing a gallery', 'L19 L12 L20 L21 L17:E L23:A L14:A L25:A L18:EA L13'], M14: ['You closed the gallery — the results page again', ACT_PAGE],
     };
     const ACT_NB = {}, ACT_NT = { L10: 1, L13: 1 };       // not built; built but with no job to watch
     const ACT_TAG = { gals: 'L19', galh: 'L22', galk: 'L26', galc: 'UC', galp: 'L23', galo: 'L14', galv: 'L25', galn: 'L18' };
@@ -1667,7 +1667,7 @@
 
     function actSecs(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms) + ' ms'; }
 
-    const ACT_WHY = { main: 'for the page', gal: 'for the next galleries', galo: 'for the open gallery', galc: 'a clip on the page on screen', hov: 'the clip you hovered', galv: 'a clip of the open gallery', gals: 'for the slideshow', galn: 'for the next gallery', count: 'to count it', shown: 'for the open gallery' };
+    const ACT_WHY = { main: 'for the page', gal: 'for the next galleries', galo: 'for the open gallery', galc: 'a clip on the page on screen', hov: 'the clip you hovered', galv: 'a clip of the open gallery', gals: 'for browsing', galn: 'for the next gallery', count: 'to count it', shown: 'for the open gallery' };
 
     // A loading-ahead trace event as a line: under its job when it has one, else on its own with the reason.
     function actTrace(ev, o, job) {
@@ -5787,7 +5787,7 @@
 
     const COVER_HOLD_MS = 150;  // coverEl stays this long past imgEl's decode: LibreWolf paints imgEl late
     let swapSeq = 0;            // bumped by anything that puts media in the frame; a staged swap checks it
-    let blanked = false;        // a slideshow step with nothing to show yet: the frame is empty
+    let blanked = false;        // a browse step with nothing to show yet: the frame is empty
     let tourRestTimer = 0;
     let spinCentred = false;
 
@@ -6311,7 +6311,7 @@
         deferredCaption(res.url);
     }
 
-    // A DIFFERENT picture into the same window, at the slideshow's spot. A hand-set size stays; zoom and pan
+    // A DIFFERENT picture into the same window, at the browse's spot. A hand-set size stays; zoom and pan
     // reset, because a pan offset means nothing carried into another picture. See TOUR.md.
     // Stages an image off-screen; the commit paints it on coverEl so frame size and picture change in one paint. See TOUR.md §2.
     function swapViewer(res, warm) {
@@ -6521,7 +6521,7 @@
 
     // ------------------------------------------------------------- remembered positions
 
-    // One memory, read by the slideshow and by a hover preview that opens 'remember'. A spec is
+    // One memory, read by the browse and by a hover preview that opens 'remember'. A spec is
     // {x:{m,o}, y:{m,o}} — the window's start/centre/end point, o px from the viewport's same
     // point, m the nearest third (with the widgets' hysteresis). See VIEWER.md.
     const POS_KEY = 'hoverZoomPos';     // GM: { spot: { sites, last } }; the old { tour, hover } pair is folded into spot on read
@@ -6702,7 +6702,7 @@
     function lockScroll() {
         if (scrollLock) return;
         const de = document.documentElement, bd = document.body;
-        const keep = true;       // overflow:hidden stops a feed loading more under the slideshow. E77.
+        const keep = true;       // overflow:hidden stops a feed loading more under the browse. E77.
         scrollLock = {
             de: de && !keep ? de.style.overflow : null, bd: bd && !keep ? bd.style.overflow : null,
             deBar: de ? de.style.scrollbarWidth : null,
@@ -8700,7 +8700,7 @@
         return '/' + String(location.pathname || '').split('/').filter(Boolean).join('/');
     }
 
-    // A learned rule covers this picture: hovering it plays the page's own clip, so the slideshow skips it.
+    // A learned rule covers this picture: hovering it plays the page's own clip, so the browse skips it.
     function latePlayerArea(el) {
         if (/^hz-gallery-probe:/.test(String(window.name || ''))) return false;     // gallery frame: lists video cards too; a literal, GAL_NAME is in TDZ at boot
         const e = vdEntryFor(pageHost());
@@ -10987,7 +10987,7 @@
         const key = pageKey() + '|' + base;
         if (floorMemo && floorMemo.key === key && Date.now() - floorMemo.t < TOUR_LIST_MS) return floorMemo.floor;
         let floor = base;
-        if (base > GRID_MIN && idlePics(base).length < 2) {     // what the slideshow would hold, not raw sizes
+        if (base > GRID_MIN && idlePics(base).length < 2) {     // what the browse would hold, not raw sizes
             const sizes = new Map();
             inPass(function () {
                 tourPics(GRID_MIN).forEach(function (p) {
@@ -11167,7 +11167,7 @@
         return ha === hb;
     }
 
-    // Samples a preloaded entry's thumbnail; one matching an earlier thumbnail is checked on the originals, and a match drops it from the slideshow.
+    // Samples a preloaded entry's thumbnail; one matching an earlier thumbnail is checked on the originals, and a match drops it from the browse.
     async function fpTake(el, res) {
         if (!el || el.tagName !== 'IMG' || !res || res.video || !res.url) return;
         const pk = plKey(el), thumb = pictureUrl(el);
@@ -11192,7 +11192,7 @@
         }
     }
 
-    // A feed that unmounts what scrolled away (Imgur) keeps it in the slideshow: an entry whose
+    // A feed that unmounts what scrolled away (Imgur) keeps it in the browse: an entry whose
     // element left the document stays, by picture and position, until the page mounts that picture
     // again or puts a different one in its place. See TOUR.md §1d.
     function tourRoll(list) {
@@ -11201,7 +11201,7 @@
         return rollMerge(list, tour, location.href + '|' + tour.level + '|' + !!tour.postOnly + '|' + !!tour.mainOnly + '|' + tourFloor());
     }
 
-    // The widget's list, tracked whether a slideshow is open or not, so the count and the position
+    // The widget's list, tracked whether a browse is open or not, so the count and the position
     // hold across scrolling, closing and reopening, and a pinned start lands on the same list.
     const pageRoll = { roll: null, rollSig: '', recycles: false };
     function widgetSig() { return location.href + '|' + idleFloor(); }
@@ -11446,7 +11446,7 @@
     let twLoadTimer = 0;
     const TW_HELP_MS = 1000;    // the widget's help waits longer than a button's tip
     const TW_HELP = '◀ ▶  previous / next; hold to repeat\n' +
-        'Wheel over the widget flips; ⇅ starts or stops the slideshow\n' +
+        'Wheel over the widget flips; ⇅ starts or stops browsing\n' +
         'Click a number to type where to go\n' +
         'Drag to move; Ctrl: no snapping · right-click for options';
     let twGalOpen = false;      // a gallery is open: its own strip steps it, so the widget goes
@@ -11457,7 +11457,7 @@
     let twWheelWantAt = 0;      // the last wheel step asked for, taken or not
     let twWheelRun = 0;         // wheel steps asked for in a row, each within STEP_GAP_MS of the last
     let twWheelTimes = [];      // when each wheel step was asked for, the last FAST_WHEEL_MS
-    let twWheelHush = null;     // { t0, last }: the wheel that opened the slideshow; the rest of that spin is dropped
+    let twWheelHush = null;     // { t0, last }: the wheel that opened the browse; the rest of that spin is dropped
     const TW_HUSH_QUIET_MS = 300;   // the hush ends when the wheel rests this long
     const TW_HUSH_MAX_MS = 500;     // or this long after the opening tick, still spinning
     const PTR_KEY = 'hoverZoomPointer';
@@ -11525,7 +11525,7 @@
         const next = mkVBtn(ICON_NEXT, null, function () { if (!twHeld) twPress(1); });
         twHoldOn(prev, -1);
         twHoldOn(next, 1);
-        const wheel = mkVBtn(ICON_WHEEL, 'Start / stop the slideshow', twWheelClick);
+        const wheel = mkVBtn(ICON_WHEEL, 'Start / stop browsing', twWheelClick);
         wheel.classList.add('wheel');
         const load = document.createElement('span');
         load.className = 'load';
@@ -11637,7 +11637,7 @@
 
     function twLoadLater() { if (!twLoadTimer) twLoadTimer = setTimeout(twLoadSync, 250); }
 
-    // How many of the slideshow's pictures are already answered: "212 loaded", then "all loaded".
+    // How many of the browse's pictures are already answered: "212 loaded", then "all loaded".
     function twLoadSync() {
         twLoadTimer = 0;
         if (!tw || tw.host.style.display === 'none') return;
@@ -11847,7 +11847,7 @@
         return walls >= TW_WALL_PAGES && walls * 2 >= st.length;
     }
 
-    // The slideshow's list cut into pages: pictures on this document only (a fetched page's come last and have no place).
+    // The browse's list cut into pages: pictures on this document only (a fetched page's come last and have no place).
     function twPagesOf(list) {
         let n = 0;
         while (n < list.length && !(list[n].el && list[n].el.ownerDocument !== document)) n++;
@@ -11869,7 +11869,7 @@
         return pageOfIndex(st, twStartOf(l));
     }
 
-    // The pages of the list the counter shows: a running slideshow's, else the idle count's (fresh for a press).
+    // The pages of the list the counter shows: a running browse's, else the idle count's (fresh for a press).
     function twPagesNow(fresh) {
         if (galCur) return null;
         if (tour && !tour.gal && (tour.on || (placed && tour.index >= 0))) return twPagesOf(tourEntries());
@@ -11885,7 +11885,7 @@
         twRecount();
     }
 
-    // Every page step — the page row's ◀ / ▶, ↑ ↓, PageUp / PageDown, a typed page: any preview closes (pinned, slideshow, fullscreen), then the page turns.
+    // Every page step — the page row's ◀ / ▶, ↑ ↓, PageUp / PageDown, a typed page: any preview closes (pinned, browse, fullscreen), then the page turns.
     function twPageBtn(dir) {
         if (!pagesToTurn()) return;         // a key on a one-page list: nothing closes for nothing
         if (placed) unplace(); else cancel();
@@ -11899,7 +11899,7 @@
         return !!pg && pg.starts.length > 1;
     }
 
-    // The next screen of whole pictures from the slideshow's list, or a gallery's next page. Only through twPageBtn.
+    // The next screen of whole pictures from the browse's list, or a gallery's next page. Only through twPageBtn.
     function twPage(dir) {
         if (galCur) { galPageStep(dir); return; }
         const pg = twPagesNow(true);
@@ -11918,7 +11918,7 @@
         twSync();
     }
 
-    // Counter and buttons: the slideshow's position (`–` when its picture is not in the list), else the page's total.
+    // Counter and buttons: the browse's position (`–` when its picture is not in the list), else the page's total.
     function twSync() {
         if (!tw) return;
         const on = !!tour && (tour.on || (placed && tour.index >= 0));      // a pinned picture counts too
@@ -12027,7 +12027,7 @@
         return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
     }
 
-    // The wheel button: close a running slideshow; start one at the pinned picture; else start at the first.
+    // The wheel button: close a running browse; start one at the pinned picture; else start at the first.
     function twWheelClick() {
         if (placed && view) {
             if (tour && tour.on) { unplace(); return; }
@@ -12041,7 +12041,7 @@
     }
 
     // Window capture, bound at boot so it runs before onPinWheel and galWheel: over the widget the wheel steps
-    // the slideshow; over a preview it zooms (a hover one is pinned first); anywhere else the page scrolls and a pinned preview goes.
+    // the browse; over a preview it zooms (a hover one is pinned first); anywhere else the page scrolls and a pinned preview goes.
     function twWheel(e) {
         if (!e.deltaY) return;
         if (galMenuEl && !galMenuEl.hidden && e.composedPath().indexOf(galMenuEl) >= 0) { e.preventDefault(); e.stopImmediatePropagation(); return; }    // our menu: the page behind stays put, as under the widgets
@@ -12318,7 +12318,7 @@
         return false;
     }
 
-    // What a slideshow started from idle may show: everything but the sidebars and popups.
+    // What a browse started from idle may show: everything but the sidebars and popups.
     function mainPics(pics) { return pics.filter(function (p) { return !sideColumn(p) && !popupLayer(p); }); }
 
     // What the widget counts and ▶ starts on: the main column, down to the post end.
@@ -12519,7 +12519,7 @@
         return pe;
     }
 
-    // { cut, how } — the first element a slideshow of the post leaves out — or null (with `why` for the debug line).
+    // { cut, how } — the first element a browse of the post leaves out — or null (with `why` for the debug line).
     function postEndNow() {
         const floor = Math.max(0, TOUR_MIN);
         const g = postGroup();
@@ -12594,7 +12594,7 @@
             const y = pe.cut ? rectOf(pe.cut).top + sy - 2 : sy + 40;
             postLine.style.top = Math.round(y) + 'px';
             postLine.style.borderTopStyle = pe.cut ? 'solid' : 'dashed';
-            postLine.firstChild.textContent = 'Hover Zoom: ' + (pe.cut ? 'slideshow ends here — ' + pe.how : 'no post end — ' + pe.why);
+            postLine.firstChild.textContent = 'Hover Zoom: ' + (pe.cut ? 'browsing ends here — ' + pe.how : 'no post end — ' + pe.why);
             postLine.style.display = 'block';
         } else if (postLine) postLine.style.display = 'none';
         while (sideLines.length > sides.length) sideLines.pop().remove();
@@ -12652,7 +12652,7 @@
         const text = lines.join('\n');
         if (text === linesReported) return;
         linesReported = text;
-        console.info('[Hover Zoom] slideshow lines\n' + text);
+        console.info('[Hover Zoom] browse lines\n' + text);
     }
 
     // The smallest element holding every picture the widget counted: the article, not the page
@@ -12666,7 +12666,7 @@
         return !node || node === document.body ? root : node;
     }
 
-    // The picture ▶ would open, resolved ahead so a slideshow started from idle shows at once.
+    // The picture ▶ would open, resolved ahead so a browse started from idle shows at once.
     let twWarm = null;          // { el, displayed, res } — res undefined while it resolves
     function twWarmFirst() {
         if (tour || placed || !twWanted()) return;
@@ -12678,7 +12678,7 @@
             if (twWarm !== w) return;
             w.res = res || null;
             if (res && !res.video) plKeepImage(res);
-            dbg('slideshow: first picture ready', res ? res.w + '×' + res.h + ' ' + res.url.slice(-48) : 'nothing found');
+            dbg('browse: first picture ready', res ? res.w + '×' + res.h + ' ' + res.url.slice(-48) : 'nothing found');
         }, function () { if (twWarm === w) w.res = null; });
     }
 
@@ -12788,14 +12788,14 @@
     let userStepAt = 0;             // the last user step taken
     let navHoldFrom = 0;            // when the key or button now repeating went down
 
-    // The user is flipping fast on purpose: no gap between steps until this slideshow closes.
+    // The user is flipping fast on purpose: no gap between steps until this browse closes.
     function tourFast(why) {
         if (!tour || tour.fast) return;
         tour.fast = true;
-        dbg('slideshow: no gap between steps until it closes — ' + why);
+        dbg('browse: no gap between steps until it closes — ' + why);
     }
 
-    // The slideshow begins: from a step, or from the wheel button on a pinned picture.
+    // The browse begins: from a step, or from the wheel button on a pinned picture.
     function tourTurnOn() {
         if (!tour || tour.on) return;
         tour.on = true;
@@ -12837,7 +12837,7 @@
         tourGo(list, to, dir, repeat);
     }
 
-    // Step the slideshow to list[to].
+    // Step the browse to list[to].
     function tourGo(list, to, dir, repeat) {
         tourRemember(list[to]);
         tour.index = to;
@@ -12870,7 +12870,7 @@
         primeLink(el);
         const pre = plGet(el);
         const ready = preFits(pre, displayed);
-        act(ready ? 'you' : 'warn', 'Slideshow: ' + actPic((el.__hzItem && el.__hzItem.thumb) || pictureUrl(el)) +
+        act(ready ? 'you' : 'warn', 'Browse: ' + actPic((el.__hzItem && el.__hzItem.thumb) || pictureUrl(el)) +
             (ready ? ' — its full size was already loaded' : ' — full size NOT loaded yet: showing the small picture, finding the full size now'));
         if (ready) {
             dbg('tour: from the preload buffer', pre.res);
@@ -12894,7 +12894,7 @@
     const GHOST_LOOKS = [100, 250, 500, 1000, 1600];     // ms after arriving: is the page showing it again?
 
     // An entry the page has unmounted: what the preloader got for it is shown straight away; once
-    // the page mounts that spot again, the slideshow binds to the live element — the same picture,
+    // the page mounts that spot again, the browse binds to the live element — the same picture,
     // or whatever the page now has there, which is then shown instead.
     function tourShowGhost() {
         const ghostEl = tour.el, pk = tour.pk;
@@ -12920,12 +12920,12 @@
         const list = tourEntries();
         const hit = rollFind(list, pk, { x: tour.x, y: tour.y, w: tour.w, h: tour.h });
         if (!hit) {
-            if (last) dbg('slideshow: the page has not shown this picture again; showing what was loaded for it');
+            if (last) dbg('browse: the page has not shown this picture again; showing what was loaded for it');
             return false;
         }
         const same = rollKey(hit) === pk;
-        if (same) dbg('slideshow: the page shows this picture again — checked');
-        if (!same) dbg('slideshow: the page has a different picture here now — showing that', { was: tour.url.slice(-48), now: (hit.url || '').slice(-48) });
+        if (same) dbg('browse: the page shows this picture again — checked');
+        if (!same) dbg('browse: the page has a different picture here now — showing that', { was: tour.url.slice(-48), now: (hit.url || '').slice(-48) });
         tour.el = hit.el;
         tour.url = hit.url;
         tour.pk = hit.pk;
@@ -12952,7 +12952,7 @@
             const t0 = performance.now();
             try {
                 hit = await resolve(el, displayed, myToken, null);
-                if (!myToken.cancelled && !had) act(hit ? 'ok' : 'bad', (hit ? '✓ full size found ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(el) || '') + ' · ' + actSecs(performance.now() - t0) + ' · the slideshow was waiting on it');
+                if (!myToken.cancelled && !had) act(hit ? 'ok' : 'bad', (hit ? '✓ full size found ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(el) || '') + ' · ' + actSecs(performance.now() - t0) + ' · the browse was waiting on it');
             } finally {
                 plPaused = false;
                 plPump();
@@ -13135,7 +13135,7 @@
         }
     }
 
-    // Spent for this slideshow, dead for this page until it grows, and one miss for the site per page.
+    // Spent for this browse, dead for this page until it grows, and one miss for the site per page.
     function excGaveNothing() {
         excSpent = true;
         const first = !excDead || excDead.url !== location.href;
@@ -13646,7 +13646,7 @@
         return excSpent && (crossSpent || scoped);
     }
 
-    // ▶ on the last picture: more if the page has any, otherwise the slideshow ends.
+    // ▶ on the last picture: more if the page has any, otherwise the browse ends.
     async function tourWall(user) {
         showSpinner();
         dockSpinner();
@@ -13681,7 +13681,7 @@
             }
             seamDir = 0;
             tour.postOnly = false;
-            dbg('slideshow: past the post end, on into the replies');
+            dbg('browse: past the post end, on into the replies');
             const all = tourSync();
             twSync();
             const to = tourTarget(all, 1);
@@ -13703,7 +13703,7 @@
         tourGo(list, to, dir, false);
     }
 
-    // A post-only slideshow has pictures after the post end to go on to.
+    // A post-only browse has pictures after the post end to go on to.
     function tourPastPost() {
         const pe = postEnd();
         if (!pe || !pe.cut) return false;
@@ -13830,7 +13830,7 @@
         plKeepBytes = 0;
     }
 
-    // The slideshow closed: stop loading, keep every answer for the next one.
+    // The browse closed: stop loading, keep every answer for the next one.
     function plStop() {
         hwScope = null;
         plCancel();
@@ -13904,7 +13904,7 @@
         if (job.gen !== plGen || token.cancelled) return;
         plSet(job.el, { res: hit, displayed: displayed, sig: candSig(job.el, PL_GUESSES), warm: plWarmGen });
         job.told = true;
-        actKid(job.aj, !!hit, (hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : 'for the slideshow, ' + job.dist + ' ahead')));
+        actKid(job.aj, !!hit, (hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : 'for browsing, ' + job.dist + ' ahead')));
         dbg('preloaded', { ahead: job.dist, buffered: plDone.size, queued: plQueue.length,
             workers: plWorkers(), got: hit ? hit.w + '×' + hit.h + ' ' + hit.url.slice(-48)
                                           : 'nothing (the full search runs on arrival)' });
@@ -13942,7 +13942,7 @@
         jobs.sort(function (x, y) { return x.dist - y.dist; });
         const real = jobs.filter(function (j) { return !j.rewarm; });
         if (real.length) {
-            if (!plAct || plAct.state !== 'run') { const tp = actMs[actMs.length - 1]; if (!tp || tp.mid !== 'M12') actMoment('M12'); plAct = actJob('Slideshow: full size of the pictures ahead and behind, nearest first', 0, 'L19'); }
+            if (!plAct || plAct.state !== 'run') { const tp = actMs[actMs.length - 1]; if (!tp || tp.mid !== 'M12') actMoment('M12'); plAct = actJob('Browse: full size of the pictures ahead and behind, nearest first', 0, 'L19'); }
             actTotal(plAct, plAct.done + (plAct.live || 0) + real.length);
             real.forEach(function (j) { j.aj = plAct; });
         }
@@ -13953,7 +13953,7 @@
         plPump();
     }
 
-    // How far either way the slideshow loads; 0 is all of it, unless the browser is saving data.
+    // How far either way the browse loads; 0 is all of it, unless the browser is saving data.
     function plDepth() {
         const c = navigator.connection;
         return c && c.saveData ? 12 : 0;
@@ -14092,7 +14092,7 @@
     let plVids = [];
     let plVidsAhead = PL_VIDS_WATCH;
 
-    // Leaving a clip the slideshow showed: unfinished means flipping, so buffer further ahead.
+    // Leaving a clip the browse showed: unfinished means flipping, so buffer further ahead.
     function plVidLeft() {
         if (!view || mediaEl !== vidEl || !(vidEl.duration > 0)) return;
         let played = 0;
@@ -14297,7 +14297,7 @@
     const AH_THUMBS_STEP = 10;          // main page: thumbnails per gallery per round; each round also loads that round's one original
     const AH_LOOK_MS = 500;             // a door hovered this long shows its gallery preview
     const AH_STILL_MS = 250, AH_HOVER_WAIT_MS = 1000;   // a scroll counts as stopped after this, then this long for a hover
-    const AH_SLIDE = 10, AH_SLIDE_CATCH = 20;     // M13: originals kept ahead of a gallery slideshow; once it caught up with them
+    const AH_SLIDE = 10, AH_SLIDE_CATCH = 20;     // M13: originals kept ahead of a gallery browse; once it caught up with them
     const AH_NEAR = 3;                  // a hover in a gallery: the originals this many either side first (PRELOAD.md L22)
     const AH_THUMB_STALL_MS = 3000;     // the open gallery's thumbnails hold its other loads until none has settled this long
     const AH_PV_HOLD_MS = 8000;         // a rested hover's own original holds the gallery's other loads at most this long
@@ -16469,14 +16469,14 @@
         return set.pics.findIndex(function (p) { return p.img === active; });
     }
 
-    // One picture on (+1) or back (-1): the slideshow's own step, its page following.
+    // One picture on (+1) or back (-1): the browse's own step, its page following.
     function galStep(dir) {
         if (!galCur || !galCur.pics.length) return false;
         twPress(dir);
         return true;
     }
 
-    // The slideshow's list for an open gallery: its cells in order; x is the index, so a lost anchor steps from its place.
+    // The browse's list for an open gallery: its cells in order; x is the index, so a lost anchor steps from its place.
     function galEntries(set) {
         return set.pics.map(function (p, k) { return { el: p.img, url: p.item.thumb, pk: p.img, x: k, y: 0, w: 0, h: 0, n: k }; });
     }
@@ -16487,7 +16487,7 @@
         return set.at >= p[0] && set.at < p[1] ? set.at : p[0];
     }
 
-    // The slideshow landed on a gallery picture: its page comes on screen.
+    // The browse landed on a gallery picture: its page comes on screen.
     function galFollow(el) {
         const set = galCur;
         if (!set) return;
@@ -16500,7 +16500,7 @@
         else galPageNote(set);
     }
 
-    // More pictures for a slideshow at the gallery's end: the next pages' thumbnails, waited for a few seconds.
+    // More pictures for a browse at the gallery's end: the next pages' thumbnails, waited for a few seconds.
     async function galTourMore(set) {
         if (galWhole(set) || galCur !== set) return false;
         const was = set.pics.length;
@@ -16654,7 +16654,7 @@
             rc: 'row ' + (j + 1) + ', column ' + (c + 1) + ' of each page', re: 'the end of row ' + (j + 1),
             lr: 'the ' + ord(j + 1) + ' in the last row' })[m[1]] || key;
     }
-    // A gallery preview (not a slideshow step) at position k: its position, and its page keys while the page is laid out.
+    // A gallery preview (not a browse step) at position k: its position, and its page keys while the page is laid out.
     function hpNote(set, k) {
         if (!isTopFrame) return;
         if (!hpSeen.has(set.href)) hpSeen.set(set.href, { h: new Set(), k: new Set() });
@@ -16691,7 +16691,7 @@
         });
     }
 
-    // M13, the slideshow's originals: the next AH_SLIDE in its direction (AH_SLIDE_CATCH once it caught up), then with Load all its page, the rest that way, what is behind.
+    // M13, the browse's originals: the next AH_SLIDE in its direction (AH_SLIDE_CATCH once it caught up), then with Load all its page, the rest that way, what is behind.
     function galHqSlide(set) {
         const g = ahG, all = ahAll(), d = g.dir < 0 ? -1 : 1, N = set.pics.length;
         const P = set.pages && set.pages.length ? set.pages : [[0, N]], pg = Math.min(set.page || 0, P.length - 1);
@@ -16857,7 +16857,7 @@
             galBack: c.at > 0,
             galOn: c.at < c.hrefs.length - 1,
             picBack: c.at > 0 || at > 0,
-            picOn: more || !whole || at < n - 1,     // the queue's last picture: the slideshow stops there (user)
+            picOn: more || !whole || at < n - 1,     // the queue's last picture: the browse stops there (user)
             nums: { page: [pb + page + 1, pall], gal: [c.at + 1, c.hrefs.length], pic: [tb + Math.max(0, at) + 1, fmt(tall) + (open ? '+' : '')], tb: tb },
         };
     }
@@ -16947,7 +16947,7 @@
         return true;
     }
 
-    // Endless: on to the next gallery (+1, its first page) or back to the one before (-1, its last page). pic: where a slideshow lands ('page' = that page's first). False with endless off or at the queue's end.
+    // Endless: on to the next gallery (+1, its first page) or back to the one before (-1, its last page). pic: where a browse lands ('page' = that page's first). False with endless off or at the queue's end.
     function galChainGo(dir, pic) {
         const c = galEndless() ? galChain : null;
         if (!c || !galCur) return false;
@@ -16958,7 +16958,7 @@
         return galChainOpen(c.at + dir, dir, dir > 0 ? 0 : 1e9, pic);
     }
 
-    // Slideshow past a gallery's end: a user step stops once with a note, the next crosses; the queue's ends stop for good. False: not endless here.
+    // Browse past a gallery's end: a user step stops once with a note, the next crosses; the queue's ends stop for good. False: not endless here.
     function galSeam(dir, user, pic) {
         const c = galEndless() ? galChain : null;
         if (!c || !galCur || !tour || !tour.gal) return false;
@@ -16994,7 +16994,7 @@
             if (!d) { dbg('endless: a queued gallery is no longer on the page, passed over', { href: h }); continue; }
             c.at = to;
             c.land = { href: h, dir: dir, page: page, pic: pic, tour: tourOn };
-            dbg('endless: ' + (dir > 0 ? 'on to' : 'back to') + ' gallery ' + (to + 1) + ' of ' + c.hrefs.length, { href: h, page: page >= 1e9 ? 'last' : page + 1, slideshow: tourOn });
+            dbg('endless: ' + (dir > 0 ? 'on to' : 'back to') + ' gallery ' + (to + 1) + ' of ' + c.hrefs.length, { href: h, page: page >= 1e9 ? 'last' : page + 1, browse: tourOn });
             galPeek = true;
             galMiddle(d.img, h);
             galChainFollow(c);
@@ -17038,7 +17038,7 @@
         return galChainOpen(c.at + l.dir, l.dir, l.page, l.pic);
     }
 
-    // A queued gallery is on screen: its page, then the slideshow carries on there.
+    // A queued gallery is on screen: its page, then the browse carries on there.
     async function galChainLanded(set) {
         const c = galChain, l = c && c.land;
         if (!l || l.href !== set.href || l.done) return;
@@ -17172,36 +17172,36 @@
         return p ? p[0] : 0;
     }
 
-    // ⛶ on the clicked picture: windowed → the gallery and a slideshow fullscreen; then it toggles the slideshow, never leaving fullscreen (user).
+    // ⛶ on the clicked picture: windowed → the gallery and a browse fullscreen; then it toggles the browse, never leaving fullscreen (user).
     function galFullStart() {
         if (fullActive()) { leaveFull(); galFullSync(); return; }
         if (!galCur) return;
         if (!galScreen) { galScreenOn(); galRefit(); }      // inside the press, or the browser refuses it
         const full = function () {
-            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();     // no slideshow: the gallery alone stays fullscreen
+            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();     // no browse: the gallery alone stays fullscreen
         };
-        if (placed && view && tour) { full(); return; }     // a slideshow already up goes fullscreen where it stands
+        if (placed && view && tour) { full(); return; }     // a browse already up goes fullscreen where it stands
         const at = galFullAt(galCur);
-        dbg('gallery: ⛶ slideshow from picture ' + (at + 1), { of: galCur.pics.length });
+        dbg('gallery: ⛶ browse from picture ' + (at + 1), { of: galCur.pics.length });
         tourFromStart(1, true, at).then(full, full);
         galFullSync();
     }
 
-    // ✕ on the clicked picture, one level back: a fullscreen slideshow closes, then fullscreen ends, then the gallery closes (user).
+    // ✕ on the clicked picture, one level back: a fullscreen browse closes, then fullscreen ends, then the gallery closes (user).
     function galCloseStep() {
         if (fullActive()) leaveFull(); else if (galScreen) galScreenLeave(); else { galHide('hole'); return; }
         galFullSync();
     }
 
-    // ⛶ and ✕ icon and tips for what a press does now: ⛶ corners in while a fullscreen slideshow is up, out otherwise.
+    // ⛶ and ✕ icon and tips for what a press does now: ⛶ corners in while a fullscreen browse is up, out otherwise.
     function galFullSync() {
         const b = galFullBtn, x = galCloseBtn, sl = fullActive();
-        if (x) setTip(x, sl ? 'Close the slideshow; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
+        if (x) setTip(x, sl ? 'Stop browsing; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
         if (!b) return;
         const p = b.__hzPath;
         if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
-        setTip(b, sl ? 'Close the slideshow; the gallery stays fullscreen'
-            : 'Fullscreen slideshow, from the picture in the preview (else the first on this page)' + (galScreen ? '' : '; the gallery goes fullscreen too'));
+        setTip(b, sl ? 'Stop browsing; the gallery stays fullscreen'
+            : 'Browse fullscreen, from the picture in the preview (else the first on this page)' + (galScreen ? '' : '; the gallery goes fullscreen too'));
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -17258,13 +17258,13 @@
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
             ['The picture in the corner', 'click: close · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
-            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · the slideshow fullscreen, from the picture in the preview (else the first on this page) · close the gallery'],
+            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · browse fullscreen, from the picture in the preview (else the first on this page) · close the gallery'],
             ['↗', 'open the gallery\'s page in a new tab'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
             ['Widget', 'drag it by its background to take it off the picture'],
             ['Page row ◀ ▶', 'a page of thumbnails back or on, closing any preview · with G: pressed (endless), a whole gallery · ↑ ↓, PageUp / PageDown always step pages'],
-            ['Picture row ◀ ▶', 'the slideshow, one picture back or on · also ← →, the wheel over the widget or the picture · hold to repeat'],
+            ['Picture row ◀ ▶', 'browse, one picture back or on · also ← →, the wheel over the widget or the picture · hold to repeat'],
             ['Numbers', 'click one to type where to go: a page, a gallery (endless: click P: or G: to press it, click the pressed one to type), a picture on the picture row · Enter or a click away goes there if you changed it; Esc, or a click away with nothing changed, does nothing · + = still being read'],
             ['Endless mode', 'click the box: Endless → Last → off · Endless: at the end of this gallery the next one on the page opens, and back from its first page goes to the one before · Last (yellow): stop at the end of the gallery on screen, until you close the gallery · galleries already seen or visited are left out unless Show all galleries is on, judged once when queued · a step past a gallery\'s end stops there once, the next goes on (right-click to turn that off) · the last gallery\'s last picture stops for good'],
             ['Show all galleries', 'right-click menu or Settings: endless shows ALL galleries, including the ones you already viewed or visited'],
@@ -18305,7 +18305,7 @@
     const GAL_CLIP_SUSPEND_MS = 1500;
     const galClips = new Map();     // url -> {v, it, done, part}
 
-    // The full-clip line a found clip joins now: gals (the slideshow's next, any setting), galc on the page on screen, galv past it (M6/M11, M13), '' none.
+    // The full-clip line a found clip joins now: gals (the browse's next, any setting), galc on the page on screen, galv past it (M6/M11, M13), '' none.
     function galClipTag(set, img, tag) {
         if (galCur !== set || tag === 'galn' || tag === 'gal') return '';
         if (tag === 'gals') return 'gals';
@@ -21248,7 +21248,7 @@
         ahWarmReport();
     }
 
-    // A preview of a gallery picture (hover or slideshow step): originals on from it (a slideshow: M13, in its direction).
+    // A preview of a gallery picture (hover or browse step): originals on from it (a browse: M13, in its direction).
     function ahSaw(img, dir, ms) {
         const g = ahG, set = galCur;
         if (!g || !set || galLook || !img) return;
@@ -21257,7 +21257,7 @@
         ahT('act', { a: tour ? 'slide' : 'preview', pic: k + 1, dir: dir });
         if (!tour) hpNote(set, k);
         { const it = set.pics[k].item; predNote(tour ? 'slide' : 'pv', { g: predGal(set.href), i: k + 1, ms: ms != null ? ms : null, pat: set.hpIx && set.hpIx.indexOf(k) >= 0 ? 1 : null, pre: it && it.hqTried && it.hit ? 1 : it && it.hqBusy ? 2 : 0, q: predQ() }); }
-        if (tour && tour.gal === set) { const p = galPageOf(set, k); if (p > (set.far || 0)) { set.far = p; galFeed(set); } }     // the slideshow's page and those ahead get their thumbnails
+        if (tour && tour.gal === set) { const p = galPageOf(set, k); if (p > (set.far || 0)) { set.far = p; galFeed(set); } }     // the browse's page and those ahead get their thumbnails
         const fresh = !g.saw;
         g.saw = true;
         if (tour && tour.gal === set) {      // M13: the buffer moves with every step
@@ -23230,7 +23230,7 @@
         allPics.addEventListener('change', function () { cfg.sizeGate = !allPics.checked; persist(); });
         row('Preview all pictures',
             'On: every picture previews, enlarged when no bigger copy is found. ' +
-            'Off: only pictures that have a bigger version than the one on the page. The slideshow shows every picture either way.', allPics);
+            'Off: only pictures that have a bigger version than the one on the page. Browsing shows every picture either way.', allPics);
         check('smallAvatars', 'Small avatars',
             'Avatars are the small square profile pictures beside names. Pictures under ' + SMALL_BELOW + ' px never preview, except these: ' +
             'on, one whose original is at least ' + AVATAR_MIN_PX + ' px and ' + AVATAR_UPSIZE +
@@ -23242,7 +23242,7 @@
             'Turn it off if a picture you want is being skipped.');
         check('hoverPreload', 'Load ahead',
             'Fetches full-size pictures before you point at them, so previews open at once: the pictures on screen first, then further as you ' +
-            'show interest, and the galleries and gallery links on screen. Off saves data. The slideshow always loads its own.')
+            'show interest, and the galleries and gallery links on screen. Off saves data. Browsing always loads its own.')
             .el.addEventListener('change', galMarkSoon);
 
         section('The preview window');
@@ -23274,16 +23274,16 @@
         bw.appendChild(bc);
         row('Border (px)', 'The line around the preview window: its width in pixels (0 for none, default 1) and its colour.', bw);
 
-        tab('slideshow', 'Slideshow');
+        tab('slideshow', 'Browse');
         check('tourButtons', 'Show the ◀ ▶ widget',
-            'The widget is a small box with ◀ ▶ and a picture count that floats on pages with pictures. ▶ starts the slideshow, which steps ' +
+            'The widget is a small box with ◀ ▶ and a picture count that floats on pages with pictures. ▶ starts browsing, which steps ' +
             'through the page’s pictures one at a time in the preview window. Drag the widget to move it; hold Ctrl to stop it snapping.');
         const wcBtn = document.createElement('button');
         wcBtn.textContent = 'Change…';
         wcBtn.addEventListener('click', widgetColorsEditor);
         row('Widget colours', 'The colours of the ◀ ▶ widget and of a gallery’s widget, set apart for dark and light pages.', wcBtn);
-        check('tourKeyStart', 'Arrow keys start the slideshow',
-            'With no preview open, the right and left arrow keys start the slideshow at the first or last picture, like ▶ and ◀ on the widget. ' +
+        check('tourKeyStart', 'Arrow keys start browsing',
+            'With no preview open, the right and left arrow keys start browsing at the first or last picture, like ▶ and ◀ on the widget. ' +
             'A page that uses the arrow keys itself keeps them.');
 
         tab('galleries', 'Galleries');
@@ -23753,8 +23753,8 @@
         tab('advanced', 'Advanced');
         check('debug', 'Debug mode',
             'For tracking down problems. Writes one line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
-        check('showPostEnd', 'Draw where the slideshow stops',
-            'For tracking down slideshow problems: the slideshow leaves out replies, comments and sidebars. This draws a red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
+        check('showPostEnd', 'Draw where browsing stops',
+            'For tracking down browsing problems: browsing leaves out replies, comments and sidebars. This draws a red line where the post ends (replies and comments are left out), an orange one where each sidebar begins. ' +
             'What was found is logged to the console (F12): structure and sizes only.');
         check('galleryMemory', 'Show the memory readout on a gallery',
             'The RAM, Preloaded and Disk lines on a gallery’s clicked picture (and on a ▦ link while it is hovered): memory the gallery’s pictures hold, ' +

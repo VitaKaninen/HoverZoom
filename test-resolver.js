@@ -1491,7 +1491,7 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
 // The widget's pages: screens of whole pictures, and whether the page row is worth showing.
 {
     const a = src.indexOf('    // Pure: entries {y, h} in reading order');
-    const b = src.indexOf('    // The slideshow\'s list cut into pages');
+    const b = src.indexOf('    // The browse\'s list cut into pages');
     if (a < 0 || b < 0) { console.error('pageSplit markers not found'); process.exit(1); }
     const P = new Function('const TW_PAGE_TOP = 8, TW_WALL_PAGES = 3, TW_WALL_COVER = 0.5, TW_WALL_GAP = 80;' + src.slice(a, b) +
         '\nreturn {pageSplit, pageOfIndex, pagesWorth};')();
@@ -1719,7 +1719,7 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('pattern: the first landscape on each page, found on this page', hp.hpResolve(hp.hpPick(firstWide), 20, true, 10, 20, null, asp), [12]);
     const busy = []; for (let i = 0; i < 6; i++) busy.push(V(20, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]));
     eq('pattern: a visit that previews half the gallery proves nothing', pick(busy, 20, true), []);
-    const gS = src.indexOf('    function hpWords'), gE = src.indexOf('    // A gallery preview (not a slideshow step)');
+    const gS = src.indexOf('    function hpWords'), gE = src.indexOf('    // A gallery preview (not a browse step)');
     const hpWords = new Function(src.slice(gS, gE) + '\nreturn hpWords;')();
     eq('pattern words', ['s0', 'e0', 'e2', 'q0', 'rc1.3', 're0', 'gL', 'mid'].map(hpWords), ['the 1st', 'the last', 'the 3rd from the end', 'the last on each page', 'row 2, column 4 of each page', 'the end of row 1', 'the first landscape one on each page', 'the middle one']);
 }

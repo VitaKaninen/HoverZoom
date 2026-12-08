@@ -22,16 +22,16 @@ only — no URLs, no page function names — so the user can paste it from a pri
 - **Firefox rounds `performance.now()`** (16.7 ms steps with resistFingerprinting — the user's
   browser, 2026-09-27); the report prints the measured step. Per-call max is meaningless then;
   totals over many calls still hold.
-- **Measured on the test page (v0.178.0): a slideshow step runs `tourEntriesNow` ~4 times**
+- **Measured on the test page (v0.178.0): a browse step runs `tourEntriesNow` ~4 times**
   (19 for 5 steps) — each a full `tourPics` pass through `refusal()` per picture.
   User's site, Firefox, v0.177.0: `twWheel` 81 calls / 18.3 s, `pgTick`/`twLoadSync`/`twWarmFirst`
-  ~250 ms per call — the scan is what costs there; idle with a slideshow open was 0.0 ms of ours.
+  ~250 ms per call — the scan is what costs there; idle with a browse open was 0.0 ms of ours.
   Fixed by `postEnd` memo (v0.179.0). Google Images in Chrome, v0.179.0: `twLoadSync` 36 full scans in
   20 steps for a debug-only label (now returns early without `debug`, v0.180.0); `blockMatch` 40k
   calls compiling a RegExp per entry per call (now compiled once per list, answers memoised per URL).
   Chrome's `long-animation-frame` scripts come back with no `sourceURL` for Tampermonkey userscripts
   (all "unattributed"), so the bucket split does not separate us from other userscripts there.
-- **Chrome sweep, 2026-09-27, v0.184.0** — fast wheel (ticks 16 ms apart) through the slideshow, blocking
+- **Chrome sweep, 2026-09-27, v0.184.0** — fast wheel (ticks 16 ms apart) through the browse, blocking
   time summed over the ticks: Google Images 464 pics ~1 s/90 ticks (was 5.8 s at v0.180.0); Daily Mail
   home 435 pics 255 ms/60; Imgur 213 ms/40 (was 486; its feed recycles elements, so the memos miss);
   Bing 6 ms a step; Wikipedia list 4 ms; Guardian gallery ~1 ms. Page scrolling costs us <1% everywhere
@@ -238,7 +238,7 @@ ancestor-link candidate ever comes back missing on a shadow-DOM site.
   as the blank-screenshot and zero-rAF problems. **Call `resize_window` to pin an emulated
   viewport before measuring any geometry**, and sanity-check `clientHeight` in the same call as
   the measurement rather than trusting it.
-- **Step a slideshow in real Chrome at a person's pace — one press per 3–5 s, and few runs.** Each
+- **Step a browse in real Chrome at a person's pace — one press per 3–5 s, and few runs.** Each
   step makes the preloader fetch full-size originals ahead (3–10 s each to resolve), so 3 presses/s
   saturates the user's connection and the preview sits on one picture while the index races on.
   The index still drives following and loading, so scroll results hold; any timing at the END of a
@@ -376,14 +376,14 @@ logs `retrying` ×3 — an artefact of the stub, not of the manager. The pane wo
 - `test-pages/door-search.html`: doors d1-d8 (d6 → `door-big.html`, 240 static; d7 → `door-grow.html`,
   150 mounted 10 per scroll; d8 → `gallery-shapes.html`, no declared sizes, `G16`), leaves l1-l2.
   `/many/<name>.jpg` takes `?w=&h=` (size) and `?slow=` (seconds), cached 10 min — bump the fixture's names for a cold run. Seed a door rule in `hoverZoomSettings.doorAreas` to skip learning.
-- **Gallery pictures must be distinct files.** The slideshow's duplicate check compares bytes, so
+- **Gallery pictures must be distinct files.** The browse's duplicate check compares bytes, so
   one file under many `?query` addresses folds into one entry in the frame's read. Use the test
   server's `/many/<name>.jpg` (a picture drawn from the name, needs PIL).
 - **A wrapper class `post` makes the widget count one forum post**, not the page. Name fixture
   wrappers `tile`/`item`.
 - `photo-200x150.jpg` upgrades by URL rule to a 1600 px `photo.jpg`: a leaf. Doors use `mural.jpg`.
 - Synthetic middle presses need a `mouseup` too, or `mouseDown` stays set and no hover previews.
-- **A hidden pane never settles `img.decode()`**: every slideshow swap then sits on the spinner with the frame blank,
+- **A hidden pane never settles `img.decode()`**: every browse swap then sits on the spinner with the frame blank,
   and the saved mark (hidden under the spinner) never shows. A blank frame there is not a bug; check the debug lines.
 - **`prompt()` throws in the pane** ("not supported"): the first save's `saveFolderAsk()` kills it silently. Set
   `saveFolderAsked: true` in `hoverZoomSettings` first.

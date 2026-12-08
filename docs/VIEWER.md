@@ -172,7 +172,7 @@ window.
 Where a window opens (user's design 2026-11-13, v0.315.0; `position` setting, default `auto`):
 **`auto`** centres it in the window, and centres it on the pointer (`nudgeIntoReach`) when the
 centred frame would not be under the pointer; `cursor` / `under` are the older beside / under rules;
-`remember` reads the persistent `spot` (per site, last drop as fallback; `posKind()`). A slideshow
+`remember` reads the persistent `spot` (per site, last drop as fallback; `posKind()`). A browse
 step (`commitSwap`) always re-reads the memory: `posLoad('spot')` is the persistent `spot` under
 `remember`, else the **tab's** last drop (`sessionStorage` `hoverZoomTabSpot`), else the centre — so
 flips migrate back to the centre until the user drags once; then the dropped axes hold for the tab.
@@ -196,7 +196,7 @@ Old `last`/`center` values migrate to `auto`. One memory (`spot`; was `tour` + `
   an axis is saved only when the drag moved it at least `POS_MOVE_MIN` (40 px) AND the window has
   `POS_ROOM_MIN` (80 px, or 10% of the window) of spare room on it. A picture nearly the window's
   size is janky to position, and nudging it must not overwrite the default (user's call).
-- **A slideshow step re-reads the memory** (`commitSwap` → `posLoad('spot')`), not `view.anchor`,
+- **A browse step re-reads the memory** (`commitSwap` → `posLoad('spot')`), not `view.anchor`,
   so a drop too small to be remembered lasts until the next step and no longer.
 - `posApply` keeps the window whole on screen when it fits; `view.anchor` remembers the spec so an
   upgrade and a window resize re-place from it instead of keeping the centre. A hover preview still
@@ -679,7 +679,7 @@ while `drag` is set.
 fade (`fadeNow() + 60`), so a show inside that window (hover delay 0, quick moves between gallery
 cells) put the new `src` over the old bitmap, and LibreWolf painted the old picture at the new size
 (user: "the previous image, stretched"). `imgEl` is hidden, an off-screen `Image` decodes, then
-`imgEl` is revealed under `showCover()` — the slideshow's method (TOUR.md §2). v0.268.0 revealed on
+`imgEl` is revealed under `showCover()` — the browse's method (TOUR.md §2). v0.268.0 revealed on
 `imgEl.decode()` alone and still flashed: that signal does not mean imgEl has painted. Not used by
 `upgradeViewer` (same picture, a brief stretch is harmless) or `commitSwap` (already covers).
 
@@ -957,7 +957,7 @@ of them wait — except a help tip given its own `delay` (the widget's, `TW_HELP
 - **Above the element by default, below only when there is no room**, clamped to the viewport; a tip
   below sits under the pointer and over whatever widget is docked beneath.
 - **Tips stay terse**, and ◀ ▶ have none on either widget — asked by the user 2026-09-23, reconfirmed v0.426.0 (the
-  gallery's had gained some in v0.424.0). ⇅ has one ("Start / stop the slideshow"); its icon does not say it.
+  gallery's had gained some in v0.424.0). ⇅ has one ("Start / stop the browse"); its icon does not say it.
 - **`hideTip()` is called from `hideViewer()` and the top of `onBoxDown`.** A capture listener on
   `.box` calls `stopPropagation()`, so a `mousedown` on a non-control child never reaches that
   child's own listener — the tip's self-teardown cannot be relied on there.

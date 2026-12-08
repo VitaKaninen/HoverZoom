@@ -503,7 +503,7 @@ arithmetic on that object and is asserted in `test-resolver.js`:
 - **Entries from before v0.112.0** (`{ms, region}`) are not migrated; the one user relearned. An
   old entry has no `rules`, so it covers nothing and fills in from samples like a fresh one.
 
-**The slideshow reads the same rules** (v0.192.0): a picture a learned rule covers leaves the
+**The browse reads the same rules** (v0.192.0): a picture a learned rule covers leaves the
 widget's list — see [`TOUR.md`](TOUR.md) Membership.
 
 **The chain is taken once, at hover time (`activeChain`, `activePath`).** Computed at close it is
@@ -943,8 +943,8 @@ backgrounds are all `cover`, unaffected. Regression page: `test-pages/sprite.htm
 ## Door areas — navigation thumbnails stay quiet · `P17` · BUILT v0.281.0 (user, 2026-11-12)
 
 **As built:** store `doorAreas` (`AREA_STORES`, `RESET_KEEPS`). Verdict `doorVerdict()` (pure, tested),
-taken at the end of a **hover's** full `resolve()` only (`token.door`; slideshow resolves never learn,
-so a rule cannot form under a running slideshow): no linked page → none; the linked page's own copy
+taken at the end of a **hover's** full `resolve()` only (`token.door`; browse resolves never learn,
+so a rule cannot form under a running browse): no linked page → none; the linked page's own copy
 (`trusted`) > `DOOR_BIGGER` 1.5 × drawn on a side → leaf → `areaDrop` at once; no `trusted` and one of
 the linked page's candidates failed → none; else door → `areaLearn` (id = link). **Only `trusted`
 counts (v0.283.0):** the thumbnail's own file or a URL-rule upgrade being bigger says nothing about
@@ -963,7 +963,7 @@ door of the area (`galKindOther`, another href) to agree, else the second's kind
 missed, and the whole area lost its chips). Results doors get no ▦ chip, no
 preload, and middle-click is left to the browser. The linked page "skipped" by a
 `linkAreas` rule counts as fetched-with-nothing (that rule caches the same fetch; its own 10 % recheck
-keeps it honest). Gate `doorReason()` in `refusal()` (`doorGate:`), so doors leave the slideshow and
+keeps it honest). Gate `doorReason()` in `refusal()` (`doorGate:`), so doors leave the browse and
 the widget count too. Refused hover → `doorHover()`: `areaTouch`, and on `LINK_RECHECK` a silent
 `resolve()` (`token.recheck` forces the linked fetch, no `onHit`) whose leaf verdict drops the rule.
 Settings → Per-site fixes: `doorRow()` says what is learned for this site, Forget clears it.

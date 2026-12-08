@@ -244,7 +244,7 @@ a rule the fetch is skipped except on `LINK_RECHECK` (10 %) of resolves. **A fet
 costs a worse picture, so it must not wait for strikes, and an area that yields even sometimes never
 forms a rule. Speculative resolves (the widget's preload) count too: their fetches are real, so a
 page can learn before any hover. Only elements of this document learn (`ownerDocument`), never the
-slideshow's harvest from other pages. `test-pages/linked.html`.
+browse's harvest from other pages. `test-pages/linked.html`.
 
 ### Card link · v0.292.0
 
@@ -613,7 +613,7 @@ project exists not to be. **Not decided — ask before building any of it.**
 
 **Update 2026-09-23:** a hover already gets the original, because Google writes the result's
 `<a href="/imgres?imgurl=…">` on `mouseover` (synchronously; a synthetic event does it too), which
-`linkParamCandidates` reads. The slideshow never hovers, so it now primes the link (TOUR.md §6,
+`linkParamCandidates` reads. The browse never hovers, so it now primes the link (TOUR.md §6,
 `primeLink`). The script-JSON options above are not needed.
 
 What was added for this and is still worth having, just not for Google: `linkParamCandidates()` (the

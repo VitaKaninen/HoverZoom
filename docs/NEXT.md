@@ -31,7 +31,7 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 - L24: a clip cell already shows the site's still, so L24 for clips is only the label (PRELOAD.md "Built (v0.449.0)").
 - Flickr album lists: covers are background `div`s with text, refused by `backgroundGate`; a look-through was tried
   and reverted (gained nothing).
-- D (2026-11-13): one slideshow scope whatever the start (`S25`, `E60`); same frame rules pinned or touring
+- D (2026-11-13): one browse scope whatever the start (`S25`, `E60`); same frame rules pinned or touring
   (`E21` vs `growBox`). Waits on a yes.
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)

@@ -68,7 +68,7 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
   walks started in one tick and the second skipped the next gallery on the first's `g.warm` mark (GALLERY.md
   "Gallery, endless"). Reproduced on `door-whole.html` with v0.471.0 (next gallery's job stopped in 4 ms), gone
   with v0.472.0. Measure arrivals again from a v0.472.0 export.
-- Slideshow (106 steps, 105 with the original already in): every step restarted the L17 walk — 109 L17 jobs
+- Browse (106 steps, 105 with the original already in): every step restarted the L17 walk — 109 L17 jobs
   started and stopped in 106 s. v0.472.0 keeps the running walk when nothing it depends on changed (not yet
   measured live).
 - Log artifact: a page press that becomes an Endless switch logs `page` p+1 of the old gallery, then a `ready`

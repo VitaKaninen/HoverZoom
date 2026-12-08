@@ -11,7 +11,7 @@ Queues (each kind below names its own). They do not know about each other; all s
 - **PL**: the page preloader (`plQueue`/`plPump`), `PL_WORKERS` 6 at once, `PL_GAP_MS` 120 between starts, nearest first.
 - **AH-pic / AH-page**: the gallery gates (`ahPics` 6 at once, 50–200 ms apart; `ahPages` 4, 300–800 ms). Order
   (`ahPri(tag, ahMoment())`): no gallery = `count` → `main`; a gallery open (M6–M9) = `galh` → `galp` → `galo`/`gal`
-  (M6 `galo` first) → `galn`, with `galk` (L26) before `galp` and `gal1` (L17a) before `galp` except in a click-open M6, `count`/`main` paused, all but `galh` held while its thumbnails arrive; a slideshow
+  (M6 `galo` first) → `galn`, with `galk` (L26) before `galp` and `gal1` (L17a) before `galp` except in a click-open M6, `count`/`main` paused, all but `galh` held while its thumbnails arrive; a browse
   (M13 not built) = the old order, `gal`+`galo` equal taking turns → `galn` → `count` → `main`. Reasons: GALLERY.md.
   **Stalled slots** (v0.479.0): a thumbnail (`ahImg`) not in after `AH_THUMB_STALL_MS` frees its `ahPics` slot and keeps
   loading. Export 2026-12-01: 6 `gal1` thumbnails of the next gallery hung 43 s on the site's side, held all 6 slots, and
@@ -52,8 +52,8 @@ Queues (each kind below names its own). They do not know about each other; all s
 | L17 | Next galleries in the queue: page read + first 2 pages of thumbnails, 2 ahead → 5 once moving on; Last: none | every landing and page step (`ahGalAhead`) | AH-page `gal`, AH-pic `gal` |
 | L17a | L17's first next gallery, its first page of thumbnails (tag `gal1`) | ahead of L23 in M7–M9, M8 and M11; in a click-open M6 it keeps L17's place (v0.464.0, prediction log 2026-11-28: 76 % of all thumbnail waiting was the Endless switch) | AH-pic `gal1` |
 | L18 | Next gallery's first page full size | within 2 pages of this gallery's end, originals on | AH-pic `galn` |
-| **Slideshow** ||||
-| L19 | Page slideshow: every picture's full size ahead and behind, nearest first (behind counts double); clips buffered ahead | each step (`plFill`); in a gallery L14 does this instead | PL |
+| **Browse** ||||
+| L19 | Page browse: every picture's full size ahead and behind, nearest first (behind counts double); clips buffered ahead | each step (`plFill`); in a gallery L14 does this instead | PL |
 
 ## Plan — the user's (2026-11-27, wrote M6–M9 themselves); being built
 
@@ -72,7 +72,7 @@ finished their 3 rounds, then L8 (next page: 310 thumbnails). Doors scrolled pas
 (`ahG.dir`), `AH_SLIDE_CATCH` 20 while `ahG.caught` (set when a step shows a picture whose original was not in; cleared
 once those 20 are in); with Load all then `galp` its page from it that way, `galo` the rest that way + stand-ins +
 behind. `ahPri('slide')`: gals, gal (L17), galp, galo, galn; `ahHeld`: every other tag waits while a `gals` is waiting
-or loading — the pump computes that once per start (`galsQ`), never per waiter: per waiter it was waiters² a pump (1,900 L17 waiters froze each slideshow step ~3 s, v0.469.0). L17's walk holds `galo`. Thumbnail lines (L12/L20/L21) are direct, not in this queue. Chrome, eporner:
+or loading — the pump computes that once per start (`galsQ`), never per waiter: per waiter it was waiters² a pump (1,900 L17 waiters froze each browse step ~3 s, v0.469.0). L17's walk holds `galo`. Thumbnail lines (L12/L20/L21) are direct, not in this queue. Chrome, eporner:
 caught up in a 112-picture gallery → exactly 20 `gals`, `gal` 201 / `galn` 60 waiting behind them.
 **Built (v0.449.0), L24:** GIF thumbnails as first-frame stills + ▶ (GALLERY.md "L24"). Assumption, not confirmed by the
 user: a clip cell already has the site's still image as its thumbnail, so L24 for clips is only the ▶.
@@ -138,7 +138,7 @@ moment underneath resumes from where the pointer/screen now is. Tab hidden: noth
 **[Load all]** = only with "Load all of a gallery's originals when it opens" ticked; unticked, skipped (HQ in a gallery
 waits for a hover). **[Endless]** = only with Endless on and Last unticked.
 **Clips and GIFs:** every clip/GIF cell shows L24 first (gallery preview, open gallery). Full clips: "Upgrade clips"
-lines [Load all], a hovered clip (any setting), and the slideshow's next clip (any setting: it plays it).
+lines [Load all], a hovered clip (any setting), and the browse's next clip (any setting: it plays it).
 **L13 jumps the queue** whenever a line needs pages past what the gallery's list has read so far (user put it last;
 without this, Endless would take the end of the read list for the gallery's end and move on).
 
@@ -147,7 +147,7 @@ L1 HQ singles, on screen + next screen(s) · L2 HQ singles, rest of page · L3 G
 round · L5 Gallery HQ, 1 per round · L6 Next gallery's p1 thumbs · L7 Full list of long galleries (slow) · L8 Next
 results page · L9 HQ of hovered img · L10 HQ ±3 around it, then rest on screen · L11 Hovered gallery's p1 thumbs · L12
 Thumbs, page on screen · L13 Rest of gallery list (slow) · L14 HQ, rest of gallery · L15 Bigger thumbs for big cells ·
-L16 HQ of clicked picture (corner) · L17 Next galleries' thumbs p1–2 · L18 Next gallery's p1 HQ · L19 Slideshow HQ ·
+L16 HQ of clicked picture (corner) · L17 Next galleries' thumbs p1–2 · L18 Next gallery's p1 HQ · L19 Browse HQ ·
 L20 Thumbs, next page · L21 Thumbs, page after that · L22 HQ ±3 around hovered gallery img · L23 HQ, page on screen ·
 L24 Clip/GIF stills, labelled · L25 Full clips · L26 HQ of the places you usually look (learned) · L17a (no checklist line; runs inside L17's job)
 
@@ -174,11 +174,11 @@ back is temporary — to save or re-hover one picture — then forward again, so
 **M10 – G: pressed, stepping whole galleries:** 1 L12 (clips L24) · 2 L16 · 3 L17 first gallery [Endless] · 4 L20 · 5 L17
 the rest [Endless] · 6 L13 · no HQ or full clips until a hover (then M8)
 **M11 – Endless landed on the next gallery:** as M6 (P:) or M10 (G:), except L17a (the new next gallery's first page) goes right after L26, before L23 (`ahG.sw`)
-**M12 – Slideshow on a results page:** 1 L19 ahead, nearest first · 2 L19 behind
-**M13 – Slideshow in a gallery** (user's): 1 HQ of the next 10 in its direction, kept 10 ahead (a clip: in full, any
-setting); if the slideshow catches up with the loaded ones, 20 ahead before anything below resumes · 2 L12 of the page
+**M12 – Browse on a results page:** 1 L19 ahead, nearest first · 2 L19 behind
+**M13 – Browse in a gallery** (user's): 1 HQ of the next 10 in its direction, kept 10 ahead (a clip: in full, any
+setting); if the browse catches up with the loaded ones, 20 ahead before anything below resumes · 2 L12 of the page
 it is on · 3 L20/L21 (next 2 pages) · 4 L17 [Endless] · 5 L23 [Load all] · 6 L14 + L25 ahead of it [Load all] · 7 L18
-[Endless, Load all] · 8 L13. Starting a slideshow without Load all: the page's clips load in full (any not started).
+[Endless, Load all] · 8 L13. Starting a browse without Load all: the page's clips load in full (any not started).
 **M14 – Gallery closed:** M1 from the first gallery on screen
 
 M6 has L14 before L17, M7–M9 the reverse — on purpose (user): a fresh open means they want this gallery; once they

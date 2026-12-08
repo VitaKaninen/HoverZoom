@@ -42,8 +42,8 @@ they overlap the lines around them.
 - **L17a** *(new)* The first part of L17: the very next gallery's first page. It runs earlier than the rest of L17.
 - **L18** HQ of the next gallery's first page, once you are within 2 pages of this gallery's end
 
-**Slideshow**
-- **L19** HQ ahead of the slideshow, and behind it
+**Browse**
+- **L19** HQ ahead of the browse, and behind it
 
 ## The moments (M-IDs) and their order
 
@@ -62,8 +62,8 @@ they overlap the lines around them.
 - **M10 G: pressed, stepping whole galleries:** L12 → L16 → L17 for the first next gallery → L20 → L17 for the rest →
   L13. No HQ until you hover (then M8).
 - **M11 Endless moved you to the next gallery:** as M6 (or M10 with G:), except **L17a runs right after L26, before L23**
-- **M12 Slideshow on a results page:** L19 ahead, nearest first → L19 behind
-- **M13 Slideshow in a gallery:** HQ of the next 10 in its direction (20 if it caught up with what is loaded) → L12 →
+- **M12 Browse on a results page:** L19 ahead, nearest first → L19 behind
+- **M13 Browse in a gallery:** HQ of the next 10 in its direction (20 if it caught up with what is loaded) → L12 →
   L20/L21 → L17 [Endless] → L23 [Load all] → L14 + L25 [Load all] → L18 [Endless, Load all] → L13
 - **M14 Closed the gallery:** M1 from the first gallery on screen
 

@@ -8,7 +8,7 @@ The settings panel, how `cfg` is read and written, the per-tab staleness trap, t
 layouts (one long scroll, an Advanced fold, a "How it works" button) where they disagree.
 
 - **Tabs:** Preview (with a "The preview window" section; the Window tab merged into it, user
-  v0.504.0) · Slideshow · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record
+  v0.504.0) · Browse · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record
   kinds `galleryTicks` / `learnSites` / `predictLog`, stored data, Forget — reasons in
   [`PRIVACY.md`](PRIVACY.md)) · Advanced, plus **?** in the
   title bar for the help pane (a second press returns to the tab it came from, `panelHelpFrom`).
@@ -143,7 +143,7 @@ extension). The plain-link fallback (`viaLink`) ignores the folder.
 The user's call: a small picture is worth enlarging even when no bigger file exists, so a hover
 always previews by default. `sizeGate` (off) turns `minRatio` back on as the only-if-bigger test;
 off, `bigEnough()` asks whether the window would draw it larger than the page does. `zoomLimit`
-(4) replaced `zoomFactor` (2), retired so a stored 2 does not survive. The slideshow shows every
+(4) replaced `zoomFactor` (2), retired so a stored 2 does not survive. The browse shows every
 picture either way — a rejected candidate there falls back to the page's own (`tourFallback`).
 
 ## `bigChip` — preview a picture already shown full size (user, v0.306.0)
@@ -243,7 +243,7 @@ once — two frames disagreeing about whether the site was listed.
   Enable/Disable for this site; ☑/☐ Galleries on this site (only where door rules exist; GALLERY.md "Galleries per
   site"); privacy mode; ☑ Enable debug mode (`cfg.debug`, user 2026-11-17, closes the menu, 3 s toast).
   **Only while debug mode is on** (user v0.512.0): Hover Zoom activity window; Export collected data, then clear older
-  records (and its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`); ☑ Draw where the slideshow stops
+  records (and its anonymised twin; user v0.467.0, `dataExportAll(anon, true)`); ☑ Draw where browsing stops
   (`autoClose: false`). The panel keeps all of them regardless. Once the file is saved, each log's `keep` cuts it to
   `DATA_KEEP` (activity 40 blocks, requests 30 reads, prediction 150 events with their page line, misses 10 rows; the
   missing-rules list is state, never trimmed). Purpose: the next export holds only what is new plus what led up to it —
@@ -795,7 +795,7 @@ anyone makes, and doing it through the panel means opening it and scrolling to t
   `GM_addValueChangeListener` handler. `GM_unregisterMenuCommand` is feature-detected and needs
   its own `@grant`; a manager without it keeps the label it had at load rather than growing a
   second entry underneath the first.
-- **"☑/☐ Draw where the slideshow stops"** (`toggleLines()`, v0.160.0) is the Diagnostics
+- **"☑/☐ Draw where browsing stops"** (`toggleLines()`, v0.160.0) is the Diagnostics
   checkbox `showPostEnd`, put in the menu at the user's request because it is toggled often while
   the post end is tuned; expected to go when that work settles. `refreshSiteMenu()` re-registers
   every entry each time, in the order site, lines.
@@ -810,7 +810,7 @@ anyone makes, and doing it through the panel means opening it and scrolling to t
   `toggleSite()`, `persist()` and the remote `GM_addValueChangeListener`, compares `siteEnabled()` with `siteWasOn`.
   Off: closes any gallery / gallery preview (`galHide('site')`), resolves every waiting `ahPics`/`ahPages` slot,
   stops the hidden frame, halts loading ahead (`galPreStop`, `siteHalted` so turning back on clears only its own
-  halt), removes every `[data-hz-marks]` pill, ends the slideshow and preview, `plReset()`. On: `galMarkSoon()` +
+  halt), removes every `[data-hz-marks]` pill, ends the browse and preview, `plReset()`. On: `galMarkSoon()` +
   `doorScanSoon()`. `galMarksHere()` includes `siteEnabled()` — before, pills were drawn on an off site (Steam,
   2026-12-05). The Downloads queue is left running (things the user asked to save).
 

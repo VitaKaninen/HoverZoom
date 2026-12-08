@@ -233,7 +233,7 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   picture?" (`.bt.ask`, `galJoin`): ✓ → `in`, ✕ → stays `dock`; both save. A new press on the
   picture or strip answers ✕. Ctrl drops the snapping, docking included. Joining is the only way
   back in (user removed "Reset position", v0.303.0).
-- **Stepping is the slideshow's** (v0.317.0, user: the gallery's preview matches the page slideshow
+- **Stepping is the browse's** (v0.317.0, user: the gallery's preview matches the page browse
   in every aspect; the strip stayed, v0.318.0): the strip's picture row and ← → [ ] call `galStep` →
   `twPress`. `tour.gal` = the set, `tourEntries` → `galEntries` (cells in order, `x` = index),
   `tourFollow` → `galFollow` (turns to the picture's page, `galPageNote`), `resolve` → `galResolve`
@@ -339,7 +339,7 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   started under the first batch, v0.438.0 on door-big) everything but `galh` waits, unless none settled for `AH_THUMB_STALL_MS` 3 s (a
   stalled file must not block originals for good); each thumbnail sets `set.thumbAt`, the last pumps the gates.
   A run (`galHqAll`) keeps `GAL_HQ_Q` 12 waiting or in flight, twice the gate's 6, so a lower line never starts in the
-  gap between one original landing and the next being queued. During an L17 walk (`ahGalAhead`, `ahG.walk` = its run) `galo` is held in M7–M9, page reads included: the walk awaits one gallery at a time, and without it L14 filled every gap between galleries (eporner, v0.438.0). L18 (`galn`) is queued after the walk. The slideshow (`ahMoment` 'slide') keeps the old
+  gap between one original landing and the next being queued. During an L17 walk (`ahGalAhead`, `ahG.walk` = its run) `galo` is held in M7–M9, page reads included: the walk awaits one gallery at a time, and without it L14 filled every gap between galleries (eporner, v0.438.0). L18 (`galn`) is queued after the walk. The browse (`ahMoment` 'slide') keeps the old
   order: `gal`/`galo` equal and taking turns, no hold (M13 not built). `ahDrop(tag)` resolves a tag's waiting slots
   to null (callers skip); `ahDropOrigs` drops all four originals lines. A hidden tab starts nothing. Measured on `door-long`:
   picture starts 58 / 141 / 453 ms (min / median / max).
@@ -406,10 +406,10 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   Endless and All side by side would lower it ~24 px.
   A run stops at the **memory horizon** (`keepRoomFor(item)`, v0.420.0, user: "stay under the cap, drop things to
   make room"): it loads the next picture while it fits, or fits by dropping only pictures *farther* than it
-  (`keepDist`); otherwise it ends `memory full` and sets `set.hqHorizon`, and every slideshow step/preview
+  (`keepDist`); otherwise it ends `memory full` and sets `set.hqHorizon`, and every browse step/preview
   (`ahSaw`) starts it again from there, so it walks forward as the user does. `galn` (next gallery) loads ask the
   same. Replaced `keepFullAt` (any drop ahead blocked every run for 3 s — the run started for the
-  picture on screen ended `0 found, 0 ms` and the slideshow showed thumbnails). Main-page originals don't ask:
+  picture on screen ended `0 found, 0 ms` and the browse showed thumbnails). Main-page originals don't ask:
   with no gallery open every distance is Infinity and they would never load.
 - **Memory keep** (`keepTrim`, user 2026-11-26; replaces HELD_MAX / plBudget's oldest-first): `heldBlobs` (exact
   bytes) and `plKeep` (estimated, `PL_BYTES_PER_PX` — over-counts JPEGs ~3×, so the cap uses held bytes where
@@ -427,7 +427,7 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   re-downloaded what was marked held (user 2026-12-01). `keepBlob`'s revoke also clears that URL's `probeCache` answer.
   **A fresh hold is exempt from its own trim** (`keepTrim(url)` from `holdBlob`, v0.518.0): `keepItem` is set only
   later by `plKeepImage(hit, item)`, so at a full cap the new blob read as Infinity and was revoked on arrival while
-  its item kept `hit` (dead `blob:` display) and `hqTried` — every slideshow step showed "already loaded", swapped to a
+  its item kept `hit` (dead `blob:` display) and `hqTried` — every browse step showed "already loaded", swapped to a
   dead URL (stretched old picture, then `imgBytesGone` refetch; user 2026-12-02, eporner 900-picture gallery).
   Also: `hqTried` is set before `plKeepImage` so its trim can clear it; `blobGone` marks every revoked URL and
   `plGet`/`plKeepImage` refuse a res whose display is in it; `swapViewer` retries a failed staged load from `res.url`.
@@ -437,10 +437,10 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   **Last** loads none (`galLastSet` bumps `ahG.run`, stops `otok`, drops `galn`): those galleries never open.
   **G: pressed** (`ahAll()`, `ahStepMode`, user v0.434.0): Load all waits until something in the gallery on screen is
   previewed (`ahG.saw`, set in `ahSaw`, cleared on a queue switch); P: pressed on an unpreviewed gallery resumes it.
-  **A slideshow step** raises `set.far` to its picture's page and runs `galFeed` (in `ahSaw`), so the page it closes
-  on already has its thumbnails (user: an empty page filling in shuffles the cells). The slideshow's originals
+  **A browse step** raises `set.far` to its picture's page and runs `galFeed` (in `ahSaw`), so the page it closes
+  on already has its thumbnails (user: an empty page filling in shuffles the cells). The browse's originals
   (`galHqSlide`, from `ahSaw` in `tourGo`): from its picture through 2 pages on (only what `galFeed` has built; Load
-  all: to the end); within reach of the end, the next gallery's first page too. A backward slideshow step puts the
+  all: to the end); within reach of the end, the next gallery's first page too. A backward browse step puts the
   `AH_BACK` 5 before it first; forward resumes after. Closing the gallery drops `gal` and the originals lines and the
   main page restarts from the first door on screen.
 - **A restart never cancels what is in flight** (v0.412.0, user: after 2 page steps nothing loaded but the hovered
@@ -453,13 +453,13 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   the open run, which then found nothing for ~2 min). `ahSlot` takes the run's `tok` and `ahGate.pump` resolves a
   stopped/cancelled run's waiters to null. `ahOrig` skips found (`hqTried && hit`) and in-flight (`hqBusy`) pictures
   without a slot. The next gallery's first page is tag `galn` (priority 0.5: after `gal`/`galo`, before counts), and
-  each `ahGalAhead` walk stops the last one's `g.otok`, and its thumbnail slots carry `g.wtok`, stopped the same way (before v0.470.0 they had no token, so every abandoned walk's thumbnails stayed queued: ~1,900 after 20 min of Endless; a cut gallery leaves `g.warm` so a later walk queues it again). `g.warm` maps href → `true` (done) or the queuing walk's `wtok`; an entry whose token is stopped does not count (v0.472.0: a `Set` let the walk started in the same tick — `galShow` and `galPageWork` both call `ahGalAhead` — skip the next gallery the cut walk had just marked, so it never loaded). A call whose key (gallery, queue position, n, per, near, Load all) matches the running walk returns instead of restarting it (slideshow steps restarted it every picture). A slot dropped by a stop must not set `tok.cancelled`: that
+  each `ahGalAhead` walk stops the last one's `g.otok`, and its thumbnail slots carry `g.wtok`, stopped the same way (before v0.470.0 they had no token, so every abandoned walk's thumbnails stayed queued: ~1,900 after 20 min of Endless; a cut gallery leaves `g.warm` so a later walk queues it again). `g.warm` maps href → `true` (done) or the queuing walk's `wtok`; an entry whose token is stopped does not count (v0.472.0: a `Set` let the walk started in the same tick — `galShow` and `galPageWork` both call `ahGalAhead` — skip the next gallery the cut walk had just marked, so it never loaded). A call whose key (gallery, queue position, n, per, near, Load all) matches the running walk returns instead of restarting it (browse steps restarted it every picture). A slot dropped by a stop must not set `tok.cancelled`: that
   would kill the run's in-flight `galResolve`.
 - **`hqTried` only on a found original** (v0.395.0): a run (`galHqAll`) probes without `fresh`, so it reuses a cached
   miss (`probeMiss`, `PROBE_RETRY_MS`); marking every picture tried made one bad patch permanent — no run ever
   loaded those pictures again and each hover fetched its own (user, LibreWolf, girlstop; Chrome's run: 37/37,
   18.3 MB in 13 s). Not confirmed as the user's cause: their `gallery originals: done {pictures, found}` would show it.
-- **Cache check**: originals loaded ahead (`ahFiles`) that a slideshow paints are timed in `swapViewer`;
+- **Cache check**: originals loaded ahead (`ahFiles`) that a browse paints are timed in `swapViewer`;
   `ahWarmReport` writes us-log `aheadwarm` (ok = under `PL_COLD_MS`) when the gallery closes. Hover previews are
   not timed.
 - Trace: `hover-zoom:ahead-trace` (v0.396.0) — every paced load and user step with timings; usage in `docs/TESTING.md`
@@ -467,7 +467,7 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
 - Debug lines: `loading ahead: …` (thumbnails [and first originals] {href, cut}, scrolled past…, scroll stopped…,
   a preview; originals from picture N, pages skipped…, thumbnails of gallery N of the queue {ahead}, idle,
   reading a count to its end).
-- Not verified (2026-11-26): the slideshow backward rule, endless off, LibreWolf, pornpics (refused by both
+- Not verified (2026-11-26): the browse backward rule, endless off, LibreWolf, pornpics (refused by both
   browsers' safety lists — needs the user's run).
 - **Prediction log** (`predNote`, `predSum`; user v0.435.0): what the user did beside what was loaded — `docs/PREDICT.md`.
 
@@ -537,9 +537,9 @@ sat centred on its dark ring; a star was replaced by a corner):
 
 A found clip (`hit.video`) is loaded in full by `galClipQueue` → `galClipLoad`: a muted `<video preload=auto>` kept
 alive in `galClips` (Chromium's player of the same address in this document shares its buffer — unverified per
-browser; the slideshow's `plWarmVideo` relies on the same). Lines (`galClipTag`): `galc` = the page on screen
+browser; the browse's `plWarmVideo` relies on the same). Lines (`galClipTag`): `galc` = the page on screen
 ("Upgrade clips", Load all; rank 0.5, ahead of L23), `galv` = L25, past the page, only in M6/M11 and M13 and while
-fewer than `GAL_CLIP_KEEP` 12 are kept; `gals` = the slideshow's next 10, any setting; without Load all a slideshow
+fewer than `GAL_CLIP_KEEP` 12 are kept; `gals` = the browse's next 10, any setting; without Load all a browse
 upgrades the page's *known* clips only (unknown cells are not resolved for it). L22 clips stay metadata-only unless
 Load all (plan M8). A clip is known only after its original is resolved, so a found clip re-queues in its own line;
 known clips (`hqTried`) are queued by `galHqAll` before its filter drops them. Done = buffered to the end; the
@@ -597,7 +597,7 @@ User's ask: watch the last 10–20 galleries; if previews keep landing on the sa
 specific shots that cannot be predicted); for other people. Earlier rejection (shared computer; behaviour differs by
 site) is answered by per-site records and a rolling window. Setting `galleryPattern` (default on).
 
-- Record (`hpNote` from `ahSaw`, not slideshow steps): per gallery visit the 0-based positions `h` and the page-time
+- Record (`hpNote` from `ahSaw`, not browse steps): per gallery visit the 0-based positions `h` and the page-time
   keys `k`; committed on close / Endless switch / pagehide (`hpCommit`) as `{n, h, k}` (n = list length when
   `galWhole`, else 0). GM `hoverZoomHoverPattern` `{host: [last 20 visits with a preview]}`, ≤ 50 hosts.
 - Keys (one visit counts a key once): `sJ`/`eJ` J from the gallery's start / end (J < 10; e and `mid` only when n is
@@ -749,7 +749,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   `gallery` row in `us-log`.
 - **Next page** (`nextCheck` … `nextWarmReport`, user v0.325.0–v0.327.0; v0.440.0 = PRELOAD.md M5/L8): within a
   screen of the bottom (`ahAtBottom`) of a page with learned doors, idle (`nextIdle`: no preload, frame, gallery,
-  slideshow or scroll), and this page's M1 lines 1–7 done (`ahRoundsLeft` false, no counts, no `page` PL jobs) —
+  browse or scroll), and this page's M1 lines 1–7 done (`ahRoundsLeft` false, no counts, no `page` PL jobs) —
   it reads `nextPageIn()`'s page and runs its M1 lines 2–6: every door's list (`galLoad`), then 3 rounds of each
   door's next 10 thumbnails (`ahImg`, tag `next`) then each door's next original (`galResolve` on a stand-in, through
   `ahPics`); endless off = the first 1 + `AH_THUMBS_OFF` doors, originals for the first. No share-opened rule (user;
@@ -862,7 +862,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
     `galleryMiddle` in `hoverZoomSettings`, synthetic middle mousedown+mouseup on `#d7 img` (door-grow, 150).
     The hidden pane fires no scroll events, so `door-grow.html` grows for the finder only when they are dispatched.
 - **Unopened galleries load at most `NEXT_VIDEOS` 3 clips ahead** (`nextRun`, user v0.331.0); opening one is the
-  normal `galHqAll`. Closing a gallery drops the slideshow's buffered clips (`plVidsDrop`), which kept loading.
+  normal `galHqAll`. Closing a gallery drops the browse's buffered clips (`plVidsDrop`), which kept loading.
 - **A cell's preview asks the picture's own page first** (`galLinkedHit`, v0.292.0): its `og:image`
   (same shape as the thumbnail unless the names match) or a same-named copy, the biggest wider than
   the thumbnail. nsfw.xxx profile cells: 300×533 thumbnail → the post's 960×1704.
@@ -938,9 +938,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   (`galMarkFind`), since a picture can now have two.
 - **Scroll hides it** (`galScroll`: the document or a container ≥ half the viewport tall — a carousel
   must not count). Only the user's scroll: a wheel/key within 600 ms whose event the script did NOT
-  `preventDefault` (`galInputEv`; a slideshow wheel flips, it scrolls nothing). A page scroll with no such input
+  `preventDefault` (`galInputEv`; a browse wheel flips, it scrolls nothing). A page scroll with no such input
   while a gallery is open (scroll anchoring, the site's code) is put back to `galPageY` and the gallery stays
-  (v0.419.0, user: fullscreen slideshows closed mid-wheel, logged as "You closed"). The activity line names
+  (v0.419.0, user: fullscreen browses closed mid-wheel, logged as "You closed"). The activity line names
   the close's real reason (`ahGalClose(why)`; `GAL_USER_HIDE` decides "You closed" vs "The gallery closed").
 - **Seen check** (user): a gallery opened by a press (`galPeek`: chip or middle) is seen at once (user,
   v0.343.0: ticks missing until reload — a scroll the page made in its first second hid the set, `galScroll`
@@ -1042,13 +1042,13 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   appends doors not in the queue, at the queue's end; `galChainWiden` (menu "include viewed" turned on) only adds;
   turning it off removes nothing. Every gallery the queue opens is marked seen at once (`galPeek`).
 - **Moving**: `galChainGo(dir, pic)` from `galPageStep` (past the last page: after `galTourMore` brings nothing, or
-  whole; before page 1), and the slideshow's three ends — `tourWall`, `tourNav` (◀ at the first picture),
+  whole; before page 1), and the browse's three ends — `tourWall`, `tourNav` (◀ at the first picture),
   `tourSeam` — all through `galSeam` (below). It opens through
   `galMiddle` — the same read as a middle press, so the corner picture switches to that door's card. `land` = where
-  to arrive: `page` (0, or 1e9 = last) and the slideshow's `pic` ('first' / 'last' / 'page' = that page's first).
+  to arrive: `page` (0, or 1e9 = last) and the browse's `pic` ('first' / 'last' / 'page' = that page's first).
   `c.land` set = a switch under way: every further press is swallowed (else a second press skips a gallery).
   `galChainLanded` (end of `galBuild`): `set.want` = the page wanted; `galLayout` lays out at `want` until reached or
-  `galWhole` (backward needs every thumbnail fed: `far` raised), a user's flip clears it. A slideshow waits ≤ 6 s for
+  `galWhole` (backward needs every thumbnail fed: `far` raised), a user's flip clears it. A browse waits ≤ 6 s for
   that, then `tour.gal` = the new set and `tourGo`. Until then `tourEntries` is [] for
   the old set, so `land` must stay set through the wait.
 - A queued door gone from the page is passed over; a queued gallery that fails (`galShow`: cancel / no pictures)
@@ -1087,13 +1087,13 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   set before it becomes `galCur`, and nothing redraws after (v0.467.0 stuck pressed and swallowed every press). Re-presses
   are **never ignored** (user v0.470.0: skip a gallery whose cover says it is unwanted; v0.468.0 ignored them 8 s). The
   double-step that ignoring guarded against is handled where it can happen: during an Endless switch (`c.land`)
-  `galLandSkip` moves the same way straight on (`l.cut` stops `galChainLanded` from landing the slideshow on the skipped one) and
+  `galLandSkip` moves the same way straight on (`l.cut` stops `galChainLanded` from landing the browse on the skipped one) and
   cuts the skipped gallery's thumbnails (`galThumbCut`) and originals (`netCutWhere`) in flight, matched by its `galLists` items
   (not cut: its page read, and a GIF still's ranged GET, shared per URL);
   the other way waits; while `galTourMore` reads on for a step, `set.moreWait` drops the second press.
 - **Last** (`galLast`; user v0.430.0: finish this gallery without opening the next, which would mark it seen): the
   Endless box cycles Endless → Last → off (`galEndlessCycle`; menu: three radio dots). Last stops for good at the end
-  of the gallery on screen — `galSeam` (note "End of this gallery: stopped (Last)", the self-playing slideshow too),
+  of the gallery on screen — `galSeam` (note "End of this gallery: stopped (Last)", the self-playing browse too),
   `galPageStep` ("No more pages"), `galChainText`'s `on`/`picOn`. One flag, not tied to a gallery: forgotten on close
   or another user open (`galHide`, `galMiddle`), never saved; a G: step or typed gallery still moves (deliberate). Yellow
   box and picture count (`galEndlessLook`, `.lt`); the box stays shown unhovered while Last is on.
@@ -1104,7 +1104,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
 - ⤓ stays per gallery (user): each switch builds a new corner picture with its own `galToolsBuild(href)`.
 - **The seam in endless** (`galSeam`; user, v0.362.0 put it back after v0.360.0 took it out): a user step past a
   gallery's end holds once (`seamDir`/`SEAM_HOLD_MS`, note "Last/First picture of this gallery"); the next crosses.
-  `galleryEndlessStop` (default on, menu + panel) off = crosses at once. The slideshow playing by itself
+  `galleryEndlessStop` (default on, menu + panel) off = crosses at once. The browse playing by itself
   (`user` false) never holds. Endless never wraps: at the queue's ends it stops for good, note "… of the last/first
   gallery" (none with the stop off), and the strip's ▶ (◀) is faint (`picOn`/`picBack`). No note on a switch (a
   "Gallery n of N" one was dropped: it read as the endstop).
@@ -1115,10 +1115,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `onFullChange` with no fullscreen element (the browser's own Esc) end it. Never key gallery layout off `fullActive()`:
   with no preview up it is false while the screen is still the gallery's.
 - **⛶ and ✕ on the clicked picture** (user v0.475.0: ⛶ never leaves fullscreen; ✕ backs out one level): ⛶
-  (`galFullStart`) windowed → `galScreenOn` + slideshow fullscreen (two levels); then it toggles the slideshow —
-  `fullActive()` → `leaveFull`, else a slideshow from `galFullAt`. ✕ (`galCloseStep`): `fullActive()` → `leaveFull`;
+  (`galFullStart`) windowed → `galScreenOn` + browse fullscreen (two levels); then it toggles the browse —
+  `fullActive()` → `leaveFull`, else a browse from `galFullAt`. ✕ (`galCloseStep`): `fullActive()` → `leaveFull`;
   `galScreen` → `galScreenLeave`; else `galHide('hole')`. `galFullSync` draws ⛶'s corners in while a fullscreen
-  slideshow is up, out otherwise, and sets both tips; run on mouseenter of the picture, ⛶ and ✕ and from
+  browse is up, out otherwise, and sets both tips; run on mouseenter of the picture, ⛶ and ✕ and from
   `galScreenOn`/`galScreenDone`, the END of `enterFull` and `restoreFull` (it reads `fullPrev`: synced earlier it drew
   the old state), and at build — never gate it on `isConnected` (an Endless switch builds the picture before it is
   attached: the icon stayed blank, v0.475.0). No `f` key (removed v0.474.0, user: never asked for it).
@@ -1153,14 +1153,14 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   window-capture `mousedown` (bound at boot beside `midSaveClick`, so it runs before every other capture listener),
   and `galInfoAfter` eats that press's mouseup / click / auxclick / dblclick / contextmenu until the next press
   (≤ 5 s; 1.5 s let a slow click through). `enterFull`/`restoreFull` call `galRefit` (a maximise fallback fires no `resize`).
-- **A page turn clears `set.at`** (`galFlip`, v0.521.0). `galRefit` keeps the page holding `set.at` (the slideshow's
-  last picture, `galFollow`); a page button closes the slideshow → `leaveFull()`, and the browser's real exit and its
+- **A page turn clears `set.at`** (`galFlip`, v0.521.0). `galRefit` keeps the page holding `set.at` (the browse's
+  last picture, `galFollow`); a page button closes the browse → `leaveFull()`, and the browser's real exit and its
   `resize` land after the flip, so the refit put the old page back — the user's "next page blinks, then works on the
   second press" (eporner p16,16,17; girlstop p2,2). Cleared, a refit keeps the page's first picture.
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
   card, so in fullscreen it stayed hidden until the pointer moved.
-- **Back into a gallery with the slideshow on** waits (≤ 6 s) for every thumbnail to be fed before it can step to
+- **Back into a gallery with the browse on** waits (≤ 6 s) for every thumbnail to be fed before it can step to
   the last picture; meanwhile `tourEntries` is [] and the old gallery's picture stayed up (user v0.365.0).
   `galLandShow` blanks the frame and swaps in the landing picture from `galLists` (`galBestOf`) at once.
   Closing then left the preview open: the old set's cells are detached, so `galOwns(active)` is false — `galHide`
@@ -1176,7 +1176,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   fires no scroll events: test with a fixture that appends doors from wrapped `scrollTo`/`scrollIntoView`.
 - Not done: the queue never crosses into the site's next page (`nextPageIn`).
 - Fixture door-long (150 doors, 40 each): 2 seen → queue 148, P:1/296; ▼ past page 2 → gallery long=3; ◀ back →
-  long=1's last page; slideshow ▶ 40 → 41 seamless, ◀ 1 → previous 40; typed P 231 → gallery 116; close scrolled
+  long=1's last page; browse ▶ 40 → 41 seamless, ◀ 1 → previous 40; typed P 231 → gallery 116; close scrolled
   to its card.
 
 ## Reading the gallery: the hidden frame first (v0.231.0)

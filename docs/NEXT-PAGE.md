@@ -29,7 +29,7 @@ from reading the DOM it is given; no storage, no `location`.
 
 **Ambiguity is refused, never guessed (user, 2026-11-27).** Two different `rel=next` → rung 1 is
 skipped; a number linking two places → no numeric answer; two different destinations in a word tier
-→ none. A wrong next page walks a slideshow or tour into the wrong pages in silence. FS used to take
+→ none. A wrong next page walks a browse or tour into the wrong pages in silence. FS used to take
 the first; it now refuses like HZ did.
 
 Exceptions inside the pager rung, each for a real shape: numbers exactly `1,3` pass the run check

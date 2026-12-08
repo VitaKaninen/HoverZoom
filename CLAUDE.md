@@ -30,7 +30,7 @@ point**; if a task genuinely spans two, read two.
 | the settings panel, stored settings, the manager's menu | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
 | anything stored, privacy mode, Forget, the stored-data window | [`docs/PRIVACY.md`](docs/PRIVACY.md) |
 | the test page, the `debug` log, the Browser pane's many lies | [`docs/TESTING.md`](docs/TESTING.md) |
-| the slideshow (`tour` in the code) and the ◀ ▶ widget that starts it | [`docs/TOUR.md`](docs/TOUR.md) — its first lines give the user's two words, *slideshow* and *widget*; §1a is the scope — what a slideshow leaves out that a hover would show |
+| the browse (`tour` in the code) and the ◀ ▶ widget that starts it | [`docs/TOUR.md`](docs/TOUR.md) — its first lines give the user's two words, *browse* and *widget*; §1a is the scope — what a browse leaves out that a hover would show |
 | any banner-gate threshold | [`banner-test-sites.md`](banner-test-sites.md) — ~40 live pages measured in two browsers; every number in the gate sits next to a row |
 | the widget's position, or any floating widget shared with Forum Stumbler / RNFP | [`docs/WIDGET-DOCK.md`](docs/WIDGET-DOCK.md) — the shared `dock/us-dock.js`; never edit a synced copy |
 | which link is the next page, or whether a link is a pager control — shared with Forum Stumbler / Open Links in New Tab | [`docs/NEXT-PAGE.md`](docs/NEXT-PAGE.md) — the shared `shared/us-next.js`; never edit a synced copy |
@@ -144,7 +144,7 @@ the time you would look one up the symptom has already been misdiagnosed. (The s
   *keeping* the answer is the bug (stale `src`, SPA navigation, late images, dead references). No
   MutationObserver or pre-pass "for performance"; no page-element reference held across an interaction.
   `tourAt()` anchors on an element and a position, never an index. One exception, checked on arrival: the
-  slideshow's roll ([`docs/TOUR.md`](docs/TOUR.md) §1d). Where it bites: Google Images in [`docs/RESOLVER.md`](docs/RESOLVER.md).
+  browse's roll ([`docs/TOUR.md`](docs/TOUR.md) §1d). Where it bites: Google Images in [`docs/RESOLVER.md`](docs/RESOLVER.md).
 - **No format allowlist.** Extension never decides eligibility. The only gate is
   `bigEnough()`, measured by loading the candidate: by default (`sizeGate` off, v0.168.0) "would
   the window draw it larger than the page does", so every picture previews, enlarged up to

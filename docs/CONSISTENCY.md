@@ -11,7 +11,7 @@ a good idea built in one place goes everywhere it makes sense.
 |---|---|---|---|---|
 | A text box of ours owns input: nothing previews while it has focus | `typingOurs()` in `onOver`, `galPv` | number boxes (`twAsk`), zoom box (`zinEl`), Settings text/number boxes, rate and teach boxes | applied v0.426.0 (rate/teach only exist on a pinned preview, where nothing hovers anyway) | TOUR.md "Typed numbers" |
 | A press away from a box goes only if the value changed, and does nothing else | `twAsk` (`twAskEatUntil`) | zoom box (`commitZoomField` in `onBoxDown`) | applied v0.426.0; teach box n/a (a dialog with its own buttons); rate box n/a (a menu: a press away closes it) | VIEWER.md zoom field |
-| Going to another page closes any preview first | `twPageBtn` | page row ◀ ▶ (both widgets), ↑ ↓, PageUp/PageDown, typed page / gallery | applied v0.426.0 (keys: user's answer); typed picture keeps the slideshow | TOUR.md page row |
+| Going to another page closes any preview first | `twPageBtn` | page row ◀ ▶ (both widgets), ↑ ↓, PageUp/PageDown, typed page / gallery | applied v0.426.0 (keys: user's answer); typed picture keeps the browse | TOUR.md page row |
 | ▶ with no page after says so | `galNoMore` | page widget's ▶ (`twNoMore`) | applied v0.426.0; ◀ at the first page: neither widget (not asked) | TOUR.md page row |
 | Tooltips via `setTip`, terse, none on ◀ ▶ | `setTip` | no `.title =` left; gallery ◀ ▶ lost theirs, ⇅ gained one | applied v0.426.0 (user) | VIEWER.md tooltips |
 | One label per setting everywhere | — | Settings panel, right-click menu, manager menu, gallery buttons | applied v0.426.0 | SETTINGS.md |
@@ -22,7 +22,7 @@ a good idea built in one place goes everywhere it makes sense.
 | Right-click opens the one menu | `galMenuShow` | widget, gallery widget, corner picture | already true; the preview keeps the browser's menu (E9, deliberate) | VIEWER.md |
 | Hold to repeat | `twHoldOn` | picture ◀ ▶ on both widgets | already true; page ◀ ▶ none on either (consistent) | TOUR.md |
 | Wheel: over a widget or the corner picture flips pictures, never pages; over a preview zooms; elsewhere closes a pinned one | `twWheel`, `galWheel` | page and gallery | already true; ⓘ text claimed the wheel turned pages (fixed v0.426.0) | TOUR.md |
-| State menu items flip their label and toast 3 s | `refreshSiteMenu` | site, slideshow lines, debug | already true | ../CLAUDE.md |
+| State menu items flip their label and toast 3 s | `refreshSiteMenu` | site, browse lines, debug | already true | ../CLAUDE.md |
 | Esc / a press away closes our menus | `galMenuHide`, `closePops` | gallery menu, ⓘ box, preview pops | already true | — |
 
 | The wheel over an overlay of ours never scrolls the page behind | widgets (`twWheel`), gallery (`galWheel`), Settings (`overscroll-behavior:contain`) | right-click menu / ⓘ box | applied v0.427.0; the download bar n/a (a status bar, not a surface you scroll on) | — |

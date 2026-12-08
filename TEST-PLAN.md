@@ -331,7 +331,7 @@ Test pages:
       the queue` line, never 10.
     - **Last loads no next gallery:** cycle the Endless box to Last. **Expect:** no new `thumbnails of gallery N of the
       queue` lines; back to off/Endless, they resume.
-    - **A slideshow brings its page's thumbnails:** start a slideshow on page 1 of a long gallery and let it run
+    - **A browse brings its page's thumbnails:** start a browse on page 1 of a long gallery and let it run
       past page 2, then close it. **Expect:** the page it closed on is full, not filling in.
     - **Nothing moves while loading** (v0.435.0, `G16`): open a big gallery on a slow site and keep the pointer still
       over a thumbnail in the first rows. **Expect:** no thumbnail on screen ever shifts; rows appear whole, one
@@ -345,7 +345,7 @@ Test pages:
       window gets nothing.
     - **Memory full:** on a gallery bigger than the memory cap (Settings → Advanced → *Memory for an open gallery*; set it
       to 64 to try it), **expect** `memory keep: dropped …` and then `gallery originals: memory full`, and no more
-      original requests until you page on. Then run the slideshow on past where the cap filled (fullscreen, a few
+      original requests until you page on. Then run the browse on past where the cap filled (fullscreen, a few
       hundred pictures). **Expect:** no `The picture on screen lost its kept copy` warnings in Activity, no picture
       flashing stretched to the next one's shape, and steps marked "already loaded" appear at once (v0.518.0).
 
@@ -379,17 +379,17 @@ Test pages:
 7.7 *(retired v0.438.0: a backward page step no longer loads the 5 before it; M9 loads the page on screen from its
     end backward, with Load all on — see 7.0.)*
 
-7.8 **Slideshow: originals run ahead of it.** In a gallery, start the slideshow (⛶ on the clicked
+7.8 **Browse: originals run ahead of it.** In a gallery, start the browse (⛶ on the clicked
     picture's bottom right) and step forward with → or `]`.
-    - **Expect:** originals load from the slideshow's picture through 2 pages on and move along with it.
-      Each picture shows at full size at once. Slideshow steps never trigger the 7.6 "skipped" rule.
+    - **Expect:** originals load from the browse's picture through 2 pages on and move along with it.
+      Each picture shows at full size at once. Browse steps never trigger the 7.6 "skipped" rule.
 
-7.9 **Slideshow backward.** In the slideshow, step back with ← or `[` several times.
+7.9 **Browse backward.** In the browse, step back with ← or `[` several times.
     - **Expect:** the 5 pictures behind load first, following you as you keep going back, and forward
       loading resumes when you go forward again.
     - Not verified by Claude.
 
-7.10 **Reaching the end of a gallery.** In the slideshow, run to within 2 pages of a gallery's end.
+7.10 **Reaching the end of a gallery.** In the browse, run to within 2 pages of a gallery's end.
      **Expect:** the next gallery's first page of originals starts loading, so the step across galleries
      (`G12`) shows full size at once.
      - eporner, Chrome (v0.405.0): verified. In a 19-picture gallery the next gallery's originals were loading from its
@@ -401,7 +401,7 @@ Test pages:
 7.12 **Closing the gallery drops its queue.** Press Esc (or the chip's ✕) in the middle of a run.
      - **Expect:** no more original or queue-thumbnail requests start. The main page resumes
        `thumbnails and first originals` from the first gallery on screen.
-     - If the slideshow showed pictures loaded ahead, you'll see
+     - If the browse showed pictures loaded ahead, you'll see
        `loading ahead: originals shown that the browser kept {kept, of}` (test 10.1).
 
 7.12b **Cover border and ready corners** (v0.445.0). Open a gallery from its cover, then let Endless move to the next one.
@@ -527,15 +527,15 @@ Turn Endless back on afterwards.
 
 ## 9b. Same control, same behaviour (v0.426.0)
 
-9b.1 **Every page step closes the preview.** In a gallery of 2+ pages, start the slideshow (fullscreen too), then
+9b.1 **Every page step closes the preview.** In a gallery of 2+ pages, start the browse (fullscreen too), then
      press ↓ (or PageDown). **Expect:** the preview closes and the next page shows. Again with a typed page number
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
-     number still moves the slideshow instead.
+     number still moves the browse instead.
 9b.1a **Gallery fullscreen stays** (v0.470.0, `G17`). Open a gallery, hover a picture, click it, press the preview's ⛶.
      Close the preview (✕). **Expect:** the gallery stays fullscreen. Press ↓ / ▶ on the page row: still fullscreen.
-     Press Esc. **Expect:** fullscreen ends, the gallery stays open. Then ⛶ on the clicked picture (corners out): slideshow
-     fullscreen, the icon's corners point in. Press it: **Expect** the slideshow closes, still fullscreen. Press it again:
-     **Expect** the slideshow again. Then ✕ on the clicked picture three times: **Expect** slideshow closed, then
+     Press Esc. **Expect:** fullscreen ends, the gallery stays open. Then ⛶ on the clicked picture (corners out): browse
+     fullscreen, the icon's corners point in. Press it: **Expect** the browse closes, still fullscreen. Press it again:
+     **Expect** the browse again. Then ✕ on the clicked picture three times: **Expect** browse closed, then
      windowed, then the gallery closed (v0.475.0). `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.
 9b.1b **Skip a switching gallery** (v0.470.0, `G18`). Endless on, on a gallery's last page, press ▶ and, before the next
@@ -550,7 +550,7 @@ Turn Endless back on afterwards.
      **Expect:** no preview until you click elsewhere.
 9b.5 **One label per setting.** Right-click the widget on a page with galleries: only Endless mode, Load all of a
      gallery's originals when it opens, and All settings… (v0.503.0). The manager's menu reads ☐ Enable debug mode with no
-     activity window, exports or Draw where the slideshow stops; tick it and those four appear below it (v0.512.0).
+     activity window, exports or Draw where browsing stops; tick it and those four appear below it (v0.512.0).
 9b.5b **Privacy mode.** Settings → Privacy → Privacy mode ☑ for 30 minutes. **Expect:** "On until hh:mm";
      Advanced's log ticks greyed out; look through a gallery, reload: no new tick on it. At the end time,
      with the page in view, a note bottom-right counts down 30 s; *Keep it on 30 more minutes* extends it;
@@ -583,13 +583,13 @@ Turn Endless back on afterwards.
 9b.5d **Run switch.** Sites: add a site, switch Run to "Only on these sites". **Expect:** a question offering
      to save a copy and empty the list (Cancel keeps both as they were); then a note pointing at Privacy.
      A site turned off records nothing: visit a gallery on it, nothing new under Privacy → Open….
-9b.5a **Settings tabs.** Open Settings: tabs Preview · Slideshow · Galleries · Saving · Sites · Privacy · Advanced,
+9b.5a **Settings tabs.** Open Settings: tabs Preview · Browse · Galleries · Saving · Sites · Privacy · Advanced,
      and ? in the title bar. **Expect:** a row's tip shows over its label's words only, not the empty
      space beside them; Show previews → Only while a hotkey is held shows the key select on the same
      row; Saving → Convert to JPEG shows a row of format ticks with JPEG unticked and greyed out,
      Don't convert hides it; ? shows the help and a second
      press goes back to the tab you were on; reload with the panel open and it comes back on the same tab. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
-9b.6 **◀ ▶ have no tooltips** on either widget; ⇅ says "Start / stop the slideshow".
+9b.6 **◀ ▶ have no tooltips** on either widget; ⇅ says "Start / stop browsing".
 9b.7 **Destructive buttons ask.** Settings → Reset to defaults, the request log's Clear, a learned-gallery Forget:
      each asks first; Cancel leaves everything as it was.
 9b.8 **Edit as text** on any Settings list. **Expect:** only the text box shows (no entry list or add row); Done
@@ -619,13 +619,13 @@ Turn Endless back on afterwards.
 
 ## 10. Did the files loaded ahead survive in the cache?
 
-10.1 After a slideshow run over pictures loaded ahead (7.8), close the gallery.
+10.1 After a browse run over pictures loaded ahead (7.8), close the gallery.
      - **Expect:** the console line `originals shown that the browser kept {kept, of}`, and a request-log
        row `aheadwarm` with `of` requests, `kept` of them OK. "Kept" means the picture showed in under
        500 ms.
      - **Good:** kept close to of. **Bad:** kept far below of, meaning the browser threw the files away
        and fetched them again. That's the LibreWolf cache problem; send the row.
-     - Hover previews aren't counted here, only slideshow steps.
+     - Hover previews aren't counted here, only browse steps.
 
 ---
 
