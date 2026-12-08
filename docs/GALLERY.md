@@ -673,9 +673,15 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
 - **Fullscreen with a preview up, it is over the preview while the widgets are awake** (user v0.528.0, reversing the
   rule below for fullscreen only): `galFlyZ` raises it whenever `screenFull() && placed && !fsAsleep`. After
   `fsIdleSec` (2 s) of a still pointer off it, the page widget, `galFlyHost` and the strip fade to 0 (`fsSleep`) and
-  the picture drops under the preview; a move wakes them (`fsWake`, document `mousemove`). 0 keeps them up. In
+  the picture drops under the preview; a sudden move wakes them (`fsWake`, document `mousemove`). 0 keeps them up. In
   `fsFadeInSec` 0.15, out `fsFadeOutSec` 0.4 (Browse tab). Only a move `ptrOnScene()` accepts counts: the browser the
   focused window, and not over another window of ours (settings, Downloads, a note) — user v0.529.0.
+  **Only a sudden move counts** (user v0.534.0: a hand resting on the mouse kept bringing them back): `fsDeliberate`,
+  `FS_WAKE_PX` 50 covered within `FS_WAKE_MS` 300; a tremor or slow drift neither wakes them nor restarts the wait.
+  **The fade is the only thing that hides them in fullscreen with a preview pinned** (user v0.534.0: two mechanisms
+  fought): `galFlyZ` ignores the pointer there (the "under the preview unless the pointer is on it" rule below is
+  for a page only), the widget's 25 % dim is gone, and `fsSleep` fades whether or not the browser has focus (it used
+  to mark them asleep without fading, which handed them to the pointer rule — the user's "click off the page" bug).
   **`galFlyZ` moves `galFlyHost` in the tree, and a move kills a running fade** (v0.530.0): `fsSleep` fades first and
   drops the picture once the fade-out has run (`fsZT`); `fsWake` moves it first and fades in a task later (`fsFade`).
 - **Under the preview unless the pointer is on it** (user, v0.336.0; a v0.335.0 fade was rejected):
@@ -686,7 +692,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   strip rides inside `.fly`; `dock`/`out` strips and the menu stay in `galTop` (z max), over the
   preview, or the v0.302.0 bug (◀ ▶ press landing on a pinned preview) returns. The test is by
   coordinates, not `:hover`: a preview over the picture takes the pointer's hover itself.
-  **Only the page strip hides the preview** (user v0.384.0, "nowhere else"; v0.382.0–v0.383.0 hid it on the whole
+  **Only the page strip hides the preview** (setting `galleryRowHides`, default on, user v0.534.0; user v0.384.0, "nowhere else"; v0.382.0–v0.383.0 hid it on the whole
   corner picture; v0.384.0 the whole strip): while the pointer is on the strip's **page row** (`.r.pg`, not the picture
   row) the preview's host is `visibility:hidden`, fullscreen too (`galStripHidesPreview`). Re-tested on every pointer move
   (`galMove`, `galFlyZ`), at the end of `layout()` (a page step swaps the picture under a still pointer: it must start

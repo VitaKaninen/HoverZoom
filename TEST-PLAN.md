@@ -688,6 +688,20 @@ Turn Endless back on afterwards.
      browser while another program is the active window.
      Set *seconds the widgets take to fade out* to 2 and *come back* to 1. **Expect:** both are slow, visible fades,
      for the corner picture too — never a jump (v0.530.0).
+11b.12 **Only a sudden move wakes them** (v0.534.0). Faded as in 11b.11, rest a hand on the mouse, nudge it a few
+     pixels, drift it slowly across the screen. **Expect:** nothing comes back. Flick it. **Expect:** they come back.
+11b.13 **One hiding rule in fullscreen** (v0.534.0). Fullscreen gallery, preview pinned, widgets awake: point at the
+     corner picture and away. **Expect:** it stays over the preview (no hover swap). Click another program, wait 2 s.
+     **Expect:** the widgets fade there too; pointing at the browser brings nothing back until it is focused and a
+     sudden move is made.
+11b.14 **Settings window ✕** (v0.534.0): top right of the title bar, beside ?. **Expect:** closes the window.
+11b.15 **Page numbers hide the preview** (v0.534.0). Gallery open, preview pinned, point at the strip's page row.
+     **Expect:** the preview hides. Settings → Galleries → untick *Pointing at the page numbers hides the preview*:
+     the preview stays.
+11b.16 **Browse every picture** (v0.534.0). On a forum thread with replies and a sidebar, note the widget's count;
+     Settings → Browse → tick *Browse every picture on the page*. **Expect:** the count grows by the replies' and
+     sidebar's pictures, and ▶ steps through them. Off again: pinning a reply's picture and pressing → still browses
+     the replies.
 
 ## 11c. Browsing includes (v0.531.0)
 

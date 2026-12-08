@@ -8,7 +8,7 @@ The settings panel, how `cfg` is read and written, the per-tab staleness trap, t
 layouts (one long scroll, an Advanced fold, a "How it works" button) where they disagree.
 
 - **Tabs:** Preview (with a "The preview window" section; the Window tab merged into it, user
-  v0.504.0) · Browse (`playDelay`, the slideshow's seconds per picture, also typed by right-clicking ▶; `picFade`/`picFadeSec`,
+  v0.504.0) · Browse (`browseAll` — TOUR.md §1e; `playDelay`, the slideshow's seconds per picture, also typed by right-clicking ▶; `picFade`/`picFadeSec`,
   the picture change — TOUR.md §20; `fsIdleSec`/`fsFadeInSec`/`fsFadeOutSec`, the fullscreen widget fade — GALLERY.md).
   Preview also holds `barRestFade`/`barRestSec`/`barFadeSec` under `barMode` (the bar's fade, back as settings in
   v0.528.0 after living as constants 500/250 ms; `barMode` 'always' migrates to no fade, as it was) · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record

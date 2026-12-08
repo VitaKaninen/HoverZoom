@@ -1812,5 +1812,21 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     t.api.forgetSince(0);
     eq('forget everything: the stores go', t.disk.has('hoverZoomDock') || t.disk.has('hoverZoomGallerySeen'), false);
 }
+// Fullscreen: only a sudden move wakes the widgets; a tremor or a slow drift does not.
+{
+    const a = src.indexOf('    const FS_WAKE_PX'), b = src.indexOf('    function fsWake');
+    if (a < 0 || b < 0) { console.error('fsDeliberate markers not found'); process.exit(1); }
+    let now = 0;
+    const fsDeliberate = new Function('Date', src.slice(a, b) + '\nreturn fsDeliberate;')({ now: function () { return now; } });
+    let x = 500, woke = false;
+    for (let i = 0; i < 40; i++) { now += 16; x += (i % 2 ? 3 : -3); if (fsDeliberate(x, 300)) woke = true; }
+    eq('fullscreen wake: a tremor never wakes', woke, false);
+    woke = false;
+    for (let i = 0; i < 200; i++) { now += 16; x += 1; if (fsDeliberate(x, 300)) woke = true; }
+    eq('fullscreen wake: a slow drift (60 px/s) never wakes', woke, false);
+    woke = false;
+    for (let i = 0; i < 6; i++) { now += 16; x += 15; if (fsDeliberate(x, 300)) woke = true; }
+    eq('fullscreen wake: a flick of 90 px in 0.1 s wakes', woke, true);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

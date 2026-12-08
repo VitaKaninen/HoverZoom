@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.533.0
+// @version      0.534.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -251,6 +251,7 @@
         modifierKey: 'ctrl',        // the hotkey: 'ctrl' | 'alt' | 'shift'
         hoverDelay: 120,            // ms before resolving
         galleryMiddle: false,       // a middle-click on a result opens its gallery (else the ▦ chip's click does)
+        galleryRowHides: true,      // the pointer on the gallery widget's page row hides the preview
         galleryEndless: true,       // at a gallery's end the next one on the page opens (☐ Endless on the clicked picture)
         galleryLoadAll: true,
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
@@ -272,6 +273,7 @@
 
         // the browse ("tour" in the code) — next/previous through the page's pictures
         tourButtons: true,          // the widget: ◀ ▶ and the counter, in its own box
+        browseAll: false,           // the widget's list takes sidebars and replies too (not only the main column down to the post end)
         widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
         tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
         playDelay: 5,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
@@ -6034,7 +6036,6 @@
         box.classList.toggle('pan', placed && pannable());
         if (spinDocked) moveSpinner();      // the dock rides with the frame
         placePop();
-        twOpacity();
         syncSavedMark();    // pinned to the picture's corner, which this just moved
         if (galCur) galStripHidesPreview();     // a still pointer on the page row: a new picture starts hidden
     }
@@ -6331,7 +6332,6 @@
         box.style.opacity = '';
         box.classList.add('on');
         if (mediaEl === imgEl) holdUntilDecoded(res.display || res.url);
-        twOpacity();
         showBar();
     }
 
@@ -6542,7 +6542,6 @@
         volDrag = false;
         closeVol();
         box.classList.remove('on', 'hot', 'pan', 'drag', 'full');
-        twOpacity();
         syncSavedMark();
         box.style.cursor = '';      // onMove writes this inline over the bands; see hitRegion
         if (gripEl) { gripEl.classList.remove('hot'); gripEl.style.cursor = ''; }
@@ -11472,7 +11471,7 @@
     // hold across scrolling, closing and reopening, and a pinned start lands on the same list.
     const pageRoll = { roll: null, rollSig: '', recycles: false };
     function widgetSig() { return location.href + '|' + idleFloor(); }
-    function tourIsWidget() { return !!tour && !!tour.mainOnly && !!tour.postOnly && tour.floor === idleFloor(); }
+    function tourIsWidget() { return !!tour && !tour.gal && !!tour.widget && tour.floor === idleFloor(); }
 
     // What the widget counts and ▶ opens on: the main column down to the post end, plus what the page unmounted.
     function widgetEntries() {
@@ -11668,14 +11667,14 @@
             tour.x = r.left + (window.scrollX || 0);
             tour.y = r.top + (window.scrollY || 0);
             if (idlePics(tour.floor).indexOf(tour.el) >= 0) {
-                tour.mainOnly = true;   // one of the widget's pictures: the widget's list and count, from here
-                tour.postOnly = true;
+                tour.widget = true;     // one of the widget's pictures: the widget's list and count, from here
+                tour.mainOnly = tour.postOnly = !cfg.browseAll;
             } else {
                 const s = tourSize(tour.el);
                 const long = s ? Math.max(s.w, s.h) : 0;
                 if (long >= 1 && long < tour.floor) tour.floor = Math.floor(long);
                 const pe = postEnd();       // begun in the post: its replies stay out; begun in them, they are the tour
-                tour.postOnly = !!pe && !!pe.cut && !atOrAfter(pe.cut, tour.el);
+                tour.postOnly = !cfg.browseAll && !!pe && !!pe.cut && !atOrAfter(pe.cut, tour.el);
             }
         }
         tour.had = new Set(tourPics(tour.floor));   // at the final floor, or tourAdopt() sees old pictures as new
@@ -12050,6 +12049,17 @@
     }
     function fsMs(k, d) { const v = +cfg[k]; return Math.round((v >= 0 ? v : d) * 1000); }
     const fsPt = { x: -1, y: -1 };
+    const FS_WAKE_PX = 50, FS_WAKE_MS = 300;     // a move wakes the widgets only if it covers this far within this long
+    let fsTrail = [];
+    // A sudden move, not a tremor or a slow drift: FS_WAKE_PX covered within the last FS_WAKE_MS.
+    function fsDeliberate(x, y) {
+        const now = Date.now();
+        fsTrail = fsTrail.filter(function (p) { return now - p.t <= FS_WAKE_MS; });
+        const far = fsTrail.some(function (p) { return Math.hypot(x - p.x, y - p.y) >= FS_WAKE_PX; });
+        fsTrail.push({ x: x, y: y, t: now });
+        if (far) fsTrail = [];
+        return far;
+    }
     function fsIdleEls() { return [tw && tw.host, galFlyHost, galSt && galSt.el].filter(function (e) { return e && e.isConnected; }); }
     function fsOver() {
         const rs = [];
@@ -12059,7 +12069,11 @@
         return rs.some(function (r) { return r.right > r.left && holds(r, fsPt.x, fsPt.y); });
     }
     function fsWake(e) {
-        if (e && e.clientX !== undefined) { if ((e.clientX === fsPt.x && e.clientY === fsPt.y) || !ptrOnScene(e)) return; fsPt.x = e.clientX; fsPt.y = e.clientY; }
+        if (e && e.clientX !== undefined) {
+            if ((e.clientX === fsPt.x && e.clientY === fsPt.y) || !ptrOnScene(e)) return;
+            fsPt.x = e.clientX; fsPt.y = e.clientY;
+            if (screenFull() && !fsDeliberate(e.clientX, e.clientY)) return;
+        }
         clearTimeout(fsIdleT);
         fsIdleT = 0;
         if (fsAsleep) {
@@ -12074,7 +12088,6 @@
         fsIdleT = 0;
         if (!screenFull() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
         fsAsleep = true;
-        if (!document.hasFocus()) return;
         const ms = fsFade(true);
         if (galFly) fsZT = setTimeout(function () { if (fsAsleep && galFly) galFlyZ(); }, ms);
     }
@@ -12615,28 +12628,7 @@
         tw.pgNum.classList.toggle('no', noMore);
         if (noMore) tw.pgNum.textContent = 'No more pages';
         else tw.pgNum.textContent = 'Page ' + (np ?(on && tour.index >= 0 ? pageOfIndex(pg.starts, tour.index) : twPageNow(pg)) + 1 : 1) + ' / ' + Math.max(1, np);
-        twOpacity();
         if (tw.host.style.display !== 'none') tw.dock.sizeChanged();     // the counter's width
-    }
-
-    // Only in fullscreen (user: on a page, scroll to see under it): faint under a covering window until the pointer is near.
-    const TW_COVER_OPACITY = 0.25;
-    function twOpacity() {
-        if (!tw) return;
-        if (!screenFull()) { tw.box.style.opacity = '1'; return; }
-        const r = tw.rect;
-        const under = !!(r && tw.host.style.display !== 'none' && twCovers(r));
-        tw.box.style.opacity = !tw.near && under ? String(TW_COVER_OPACITY) : '1';
-    }
-
-    // A widget at r {x, y, w, h} lies over the preview window or the gallery's clicked picture.
-    function twCovers(r) {
-        const hit = function (x, y, w, h) { return !(r.x >= x + w || r.x + r.w <= x || r.y >= y + h || r.y + r.h <= y); };
-        if (view && box && box.classList.contains('on') && hit(view.left, view.top, outerW(), outerH())) return true;
-        const pw = galFly && galFly.el && galFly.el.isConnected && galFly.el.querySelector('.pic');
-        if (!pw) return false;
-        const b = pw.getBoundingClientRect();
-        return b.width > 0 && hit(b.left, b.top, b.width, b.height);
     }
 
     // The first picture at or below the top of the screen: where a start from the widget begins.
@@ -13002,7 +12994,7 @@
         const m = idleMemo;
         if (m && m.key === key && m.cfg === cfg && m.mode === cfg.videoMode && Date.now() - m.t < TOUR_LIST_MS &&
             m.pics.every(function (p) { return p.isConnected; })) return m.pics.slice();
-        const pics = inPass(function () { return postPics(mainPics(tourPics(floor))); });
+        const pics = inPass(function () { return cfg.browseAll ? tourPics(floor) : postPics(mainPics(tourPics(floor))); });
         idleMemo = { key: key, cfg: cfg, mode: cfg.videoMode, t: Date.now(), pics: pics };
         return pics.slice();
     }
@@ -13364,7 +13356,7 @@
         else {
             const floor = idleFloor();
             tour = { el: null, start: null, url: '', x: 0, y: 0, index: -1, total: 0, on: true,
-                scope: null, mainOnly: true, postOnly: true, level: -1, floor: floor, had: new Set(tourPics(floor)) };
+                scope: null, widget: true, mainOnly: !cfg.browseAll, postOnly: !cfg.browseAll, level: -1, floor: floor, had: new Set(tourPics(floor)) };
         }
         const list = tourEntries();
         if (!list.length) { tourEnd(); return; }
@@ -14354,7 +14346,7 @@
                 return;
             }
             seamDir = 0;
-            tour.postOnly = false;
+            tour.postOnly = tour.widget = false;
             dbg('browse: past the post end, on into the replies');
             const all = tourSync();
             twSync();
@@ -16303,8 +16295,9 @@
         galStripHidesPreview();
         if (!galFlyHost || !galFlyHost.isConnected) return;
         const f = galFly, m = GAL_HD / 2;
-        let up = !!galEdit || (screenFull() && placed && !fsAsleep);     // fullscreen: over the preview until the widgets fade (user v0.528.0)
-        if (!up && f) {
+        let up = !!galEdit;
+        if (!up && screenFull() && placed) up = !fsAsleep;     // fullscreen: the fade alone decides, never the pointer (user 2026-12-08)
+        else if (!up && f) {
             const r = galFlyRect();     // where it lands, not where its flight is now (a switch measured it at the card: hidden till the pointer moved)
             up = galPt.x >= r.x - m && galPt.x <= r.x + r.w + m && galPt.y >= r.y - m && galPt.y <= r.y + r.h + m;
         }
@@ -16320,7 +16313,7 @@
     // The preview steps out of sight while the pointer is on the strip's page row, fullscreen too; nowhere else.
     function galStripHidesPreview() {
         const row = galStripBox() && galSt.pgP.parentNode, r = row && row.getBoundingClientRect();
-        const on = !!r && r.width > 0 && !galEdit && holds(r, galPt.x, galPt.y);
+        const on = !!r && r.width > 0 && !galEdit && cfg.galleryRowHides !== false && holds(r, galPt.x, galPt.y);
         if (host) host.style.visibility = on ? 'hidden' : '';
     }
 
@@ -22862,6 +22855,8 @@
             '.tabs button.on{color:' + C.text + ';border-bottom-color:' + C.blue + '}',
             '.head .help{margin-left:auto;align-self:center;padding:1px 8px;font-size:12px;font-weight:600}',
             '.head .help.on{background:' + C.blue + ';color:' + C.base + ';border-color:' + C.blue + '}',
+            '.head .x{margin-left:6px;align-self:center;padding:1px 7px;font-size:12px;background:none;border-color:transparent;color:' + C.sub + '}',
+            '.head .x:hover{color:' + C.red + ';border-color:' + C.surface + '}',
             '.pane>h3:first-child{margin-top:4px}',
             'h3{margin:18px 0 8px;font-size:12px;font-weight:600;text-transform:uppercase;',
             'letter-spacing:.06em;color:' + C.sub + ';border-bottom:1px solid ' + C.surface + ';padding-bottom:5px}',
@@ -23050,6 +23045,13 @@
         helpBtn.textContent = '?';
         setTip(helpBtn, 'How it works');
         h.appendChild(helpBtn);
+        const xBtn = document.createElement('button');
+        xBtn.type = 'button';
+        xBtn.className = 'x';
+        xBtn.textContent = '✕';
+        setTip(xBtn, 'Close');
+        xBtn.addEventListener('click', closePanel);
+        h.appendChild(xBtn);
         panel.appendChild(h);
         const tabBar = document.createElement('div');
         tabBar.className = 'tabs';
@@ -24018,6 +24020,10 @@
         check('tourButtons', 'Show the ◀ ▶ widget',
             'The widget is a small box with ◀ ▶ and a picture count that floats on pages with pictures. ▶ starts browsing, which steps ' +
             'through the page’s pictures one at a time in the preview window. Drag the widget to move it; hold Ctrl to stop it snapping.');
+        check('browseAll', 'Browse every picture on the page',
+            'Off (the default), the widget counts and browses the page’s main pictures: on a forum thread or an article, those ' +
+            'down to where the replies begin, and never a sidebar’s. On, it takes them all, replies and sidebars included. Either way, ' +
+            'pinning a picture the widget does not count and browsing from it takes in the rest of the page as well.');
         pick('videoMode', 'Browsing includes',
             'What browsing steps through and loads ahead. A clip is short and looping, like a GIF; a video is a full video that a ' +
             'thumbnail links to. What this leaves out is counted in yellow beside the widget’s count. Hovering plays any clip or ' +
@@ -24058,6 +24064,9 @@
             'Off saves data: an original loads only when you preview it.');
         check('galleryMiddle', 'Middle-click opens a gallery',
             GAL_IS + 'On: middle-clicking such a link opens its gallery. Off: middle-click opens the link in a new tab as usual, and ▦ opens the gallery.');
+        check('galleryRowHides', 'Pointing at the page numbers hides the preview',
+            GAL_IS + 'Its widget has a row with the page numbers. On: while the pointer is on that row, the preview window steps out of ' +
+            'sight so you can see the thumbnails under it, and comes back when the pointer leaves. Off: the preview stays.');
         num('galleryRows', 'Rows per page',
             GAL_IS + 'This is how many rows of thumbnails fill the screen on each of its pages. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });

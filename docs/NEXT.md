@@ -6,9 +6,8 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **Widget fade (v0.530.0)**: the user saw no fade either way. In Chrome the preview-fullscreen fade ran fine both
-  ways before the fix; the fix (GALLERY.md "galFlyZ moves") covers the gallery's corner picture only. If they still
-  see none, ask: gallery open or not, and which browser.
+- **Fullscreen hiding (v0.534.0)**: one mechanism now (GALLERY.md "fsIdleSec"); not live-tested — TEST-PLAN
+  11b.12–11b.16. If the user still sees the widgets come back or not fade, ask which browser and whether a gallery was open.
 - **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
   words, and remove each as it is decided. Answered 2026-12-08: video pages (→ v0.531.0 "Browsing includes"), L8's
   two screens (kept), split downloads (→ v0.532.0), site off keeps the ⤓ queue running (→ v0.533.0).
@@ -48,10 +47,6 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
 - L24: a clip cell already shows the site's still, so L24 for clips is only the label (PRELOAD.md "Built (v0.449.0)").
 - Flickr album lists: covers are background `div`s with text, refused by `backgroundGate`; a look-through was tried
   and reverted (gained nothing).
-- D (2026-11-13): one browse list whatever the start. Today a pin on a picture the widget does not count
-  (`tourStart`: not in `idlePics`) browses a wider list — sidebars in, floor lowered to that picture, replies in
-  when begun below the post end. Explained to the user 2026-12-08; waits on a yes. (Its "same frame rules" half is
-  already true since v0.313.0: one `growBox`, one `clampPosition`.)
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)
 

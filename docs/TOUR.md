@@ -32,9 +32,9 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   — and again when the pointer comes near, which catches a page that changed without
   scrolling (no MutationObserver: design invariant). With `debug` on, a changed count logs
   `twReport()`: every drawn picture and the gate that dropped it, URLs replaced by `U1…` labels
-  (the user diagnoses private sites with it — keep it URL-free). Only in fullscreen, under a window that covers it (`twCovers`), the widget sits at `TW_COVER_OPACITY` (0.25)
-  unless the pointer is within `TW_NEAR` (`twOpacity`); on a page it never fades (user v0.363.0: scroll to see under
-  it); a `mouseover` on the host covers a pointer resting where it appears. The distance fade (`tourFade`) was removed
+  (the user diagnoses private sites with it — keep it URL-free). In fullscreen only the idle fade hides it
+  (GALLERY.md "fsIdleSec"; the v0.363.0 25 % dim under a covering window, `twOpacity`, was removed v0.534.0 — user: one
+  hiding mechanism); on a page it never fades (user v0.363.0: scroll to see under it); a `mouseover` on the host covers a pointer resting where it appears. The distance fade (`tourFade`) was removed
   v0.515.0 (user). The widget's ⤓ ring opens the Downloads window (GALLERY.md "Downloads window").
 - **Colours** (v0.321.0, user): Forum Stumbler's — `usDock.THEME` dark or light by the page behind, Catppuccin
   accents (`TW_ACCENTS`, Latte on light) — with the user's own over them (`widgetColors`, edited in Advanced →
@@ -362,6 +362,14 @@ Unverified: Flarum; logged-in pages (an editor above member 1 reads as comments 
 top form is why that would matter); Discourse before its posts render (null until they do).
 Survey notes: on thread forums the reply box is **after the last reply**, never between post and
 replies; on comment pages it is between (HN, and Reddit/Lemmy logged in).
+
+## 1e. Browse every picture on the page — `browseAll` (user, v0.534.0)
+
+Off (default): the widget's list is `idlePics` = main column (`mainPics`, no sidebars) down to the post end
+(`postPics`). On: `idlePics` is `tourPics(floor)` alone, so the count and every browse take replies and sidebars;
+`tourStart`/`tourFromStart` set `mainOnly`/`postOnly` to `!browseAll`. Whether a browse is the widget's own is
+`tour.widget`, not those flags (`tourIsWidget`); leaving the post at the seam clears it. Kept on purpose (user, D
+declined 2026-12-08): with it off, pinning a picture the widget does not count still browses the wider list.
 
 ## 1d. The roll — a recycling feed keeps what it unmounted (v0.187.0, user's design)
 
