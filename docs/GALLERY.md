@@ -45,7 +45,7 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   `GAL_SURE_TRY` 3 frame reads of too-few-in-HTML doors, more once one proved big, then `ahIdleGrow`), no visited
   record. User off: no gallery reads at all. A small gallery on an on site still previews (user: keep them). Steam:
   mod pages read 3–6 junk pictures, never 8 → never on. Not built: per-page patterns / a manage list (user floated it;
-  wait until a site needs it). Cost: on a new gallery site chips appear seconds late on the first visit.
+  user 2026-12-08: leave it as it is). Cost: on a new gallery site chips appear seconds late on the first visit.
 - **Small pictures are never a gallery's** (v0.522.0–v0.523.0; user: galleries are for big photos, 600 px+, unless many
   similar ones share the good ones' pattern). `galGroupSized`: the picked group's first `GAL_ICON_PROBE` 3 pictures are
   measured — thumbnail probe, icon-sized (`galIconSize`, side < 48) = small at once, `galBigSize` (long ≥ `GAL_BIG_PX`
@@ -614,8 +614,8 @@ site) is answered by per-site records and a rolling window. Setting `galleryPatt
   to ≤ 6 positions — gallery keys from n, page keys on the page on screen. Runs with Load all off too (a few pictures);
   not with G: before a preview (M10's rule). `pv` logs `pat: 1` on a hover of a picked place.
 - Settings row (`hpRow`) names the places in words (`hpWords`) with Forget. Colour is not a key: a cross-origin
-  thumbnail taints a canvas, so reading pixels needs each thumbnail fetched again as bytes (GM_xhr) — offered to the
-  user, not built.
+  thumbnail taints a canvas, so reading pixels needs each thumbnail fetched again as bytes (GM_xhr) — dropped by the
+  user (2026-12-08); do not offer again.
 
 ## Arrival check (v0.411.0, user 2026-11-26; INTERACTION.md `G15`)
 

@@ -43,13 +43,15 @@ come back; nothing to do about them now.
 
 ## Waiting on the user (ask only if they bring it up)
 
-- Galleries per site (v0.523.0): per-page patterns / a manage list — not built, recommended waiting.
-- Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail re-fetched as bytes.
+User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them again later.
+
 - L24: a clip cell already shows the site's still, so L24 for clips is only the label (PRELOAD.md "Built (v0.449.0)").
 - Flickr album lists: covers are background `div`s with text, refused by `backgroundGate`; a look-through was tried
   and reverted (gained nothing).
-- D (2026-11-13): one browse scope whatever the start (`S25`, `E60`); same frame rules pinned or touring
-  (`E21` vs `growBox`). Waits on a yes.
+- D (2026-11-13): one browse list whatever the start. Today a pin on a picture the widget does not count
+  (`tourStart`: not in `idlePics`) browses a wider list — sidebars in, floor lowered to that picture, replies in
+  when begun below the post end. Explained to the user 2026-12-08; waits on a yes. (Its "same frame rules" half is
+  already true since v0.313.0: one `growBox`, one `clampPosition`.)
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)
 
