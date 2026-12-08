@@ -11,8 +11,7 @@ the sections below (open items only) instead of keeping them as history.
   see none, ask: gallery open or not, and which browser.
 - **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
   words, and remove each as it is decided. Answered 2026-12-08: video pages (→ v0.531.0 "Browsing includes"), L8's
-  two screens (kept), split downloads (→ v0.532.0). **Last asked, not answered yet:** "when you turn Hover Zoom off
-  for a site, should its queued gallery downloads stop too?" (the Downloads-queue half of "Galleries per site").
+  two screens (kept), split downloads (→ v0.532.0), site off keeps the ⤓ queue running (→ v0.533.0).
 - **Handoff 2026-12-08 (session hit 339k):** built v0.530.0 (fullscreen widget fade survives the corner picture's
   restack), v0.531.0 (videoMode = what the browse takes; hover always plays; Loading… on the thumbnail; yellow
   skip count; hover streak L27), v0.532.0 (split video saves). Not live-tested: TEST-PLAN 11b.11's slow-fade step,
@@ -44,8 +43,7 @@ come back; nothing to do about them now.
 
 ## Waiting on the user (ask only if they bring it up)
 
-- Galleries per site (v0.523.0): per-page patterns / a manage list — not built, recommended waiting. The Downloads
-  queue keeps running when a site is turned off (said so; no answer).
+- Galleries per site (v0.523.0): per-page patterns / a manage list — not built, recommended waiting.
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail re-fetched as bytes.
 - L24: a clip cell already shows the site's still, so L24 for clips is only the label (PRELOAD.md "Built (v0.449.0)").
 - Flickr album lists: covers are background `div`s with text, refused by `backgroundGate`; a look-through was tried

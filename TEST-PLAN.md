@@ -574,6 +574,8 @@ Turn Endless back on afterwards.
      that gallery link's ▦ pill; each opens the window (the widget's closes it again); the manager menu says
      "Downloads (saving)". With a gallery open, its own ⤓ "n / N" opens the window. Drag the window by its title over
      pictures: no preview opens. Make one fail (offline): a note bottom-right with "Open downloads" for 8 s.
+     Mid-queue, manager menu → Disable for this site (v0.533.0). **Expect:** the toast ends "· its downloads carry
+     on"; the widget goes, the menu still says "Downloads (saving)", and every picture still saves.
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

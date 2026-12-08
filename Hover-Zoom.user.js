@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.532.0
+// @version      0.533.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -1065,7 +1065,7 @@
         siteStateSync();
         twRefresh();                        // the widget goes or comes back now, not at the next load
         dbg('site toggled', { host: host, list: cfg.siteList, enabledHere: siteEnabled() });
-        toast('Hover Zoom ' + (siteEnabled() ? 'enabled' : 'disabled') + ' for ' + host, 3000);
+        toast('Hover Zoom ' + (siteEnabled() ? 'enabled' : 'disabled') + ' for ' + host + (!siteEnabled() && dlqBusyHere() ? ' · its downloads carry on' : ''), 3000);
     }
 
     function version() {
@@ -22399,7 +22399,7 @@
         if (galPreLog) { galPreLog.end(why); galPreLog = null; }
     }
 
-    // The site list changed: turned off here, everything stops and every mark goes at once; turned back on, they come back.
+    // The site list changed: turned off here, everything but the ⤓ queue stops and every mark goes at once; turned back on, they come back.
     let siteWasOn = null, siteHalted = false;
     setTimeout(function () { if (siteWasOn === null) siteWasOn = siteEnabled(); }, 0);
     function siteStateSync() {
@@ -22427,6 +22427,7 @@
         if (placed) unplace();
         cancel();
         plReset();
+        hoverResume('site off');           // a hover's pause on the ⤓ queue: its preview will never come
     }
 
     // ---- the next page of galleries: near the bottom of a page the user is going through, its first galleries load ahead

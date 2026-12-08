@@ -1035,6 +1035,11 @@ A queue that ends clean is still a pointer toast (`dlqEndSay`).
 - Buttons act on mousedown through `__act` (`dlEat`), and every press stops there. Dragging the title lays a
   full-viewport cover in the host's shadow root and `cancel()`s: without it the drag crossed pictures and opened
   previews and text selection under the window. Position is kept for the page only (`dlWinPos`), not stored.
+- **Turning the site off leaves the queue running** (user 2026-12-08). `siteStateSync` stops everything else but
+  never `dlqHalt`; the queue's keys are `STORE_FREE_PREFIX` (`hzDl`), so `hzSet` still reaches the disk; its saves
+  own their tokens (`netJob(…, 'save')`), so the halt's cuts miss them; it calls `hoverResume` so a hover's pause on
+  the queue does not wait out its 16 s backstop. The `toggleSite` toast says so. Saved ticks on an off site stay in
+  the tab (`recording()`), so a later ⤓ there queues them again.
 - Doors' rings exist only on doors carrying a ▦ chip (the chip's pill is where they go); a gallery queued from a
   door without one has no door ring.
 
