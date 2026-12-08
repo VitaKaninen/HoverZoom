@@ -672,11 +672,14 @@ Turn Endless back on afterwards.
      - **Expect:** "Last picture of this gallery", then one wait later the next gallery opens and it plays on. It stops
        only at the last picture of the last gallery. With Endless off it stops at the gallery's end. **Not checked by Claude.**
 11b.10 **Picture change.** Browse a few pictures; then set Settings → Browse → *Picture change* to *Fade through the
-     background*, then *None*. **Expect:** a half-second cross-fade, then a dip, then an instant swap. Holding → runs
+     background*, then *None*. **Expect:** a half-second cross-fade; then the old picture fading to the window's
+     colour and the new one rising out of it, with no flash and never both at once; then an instant swap. Holding → runs
      through with no fades.
 11b.11 **Fullscreen fade.** In a fullscreen gallery with a fullscreen preview, keep the pointer still 2 s off the
      corner picture. **Expect:** the corner picture and strip (and the page widget, outside a gallery) fade out; a
-     move brings them back over the preview; resting on them keeps them.
+     move brings them back over the preview; resting on them keeps them. With the settings panel open over the
+     preview, moving on the panel changes nothing (bar and widgets stay as they were); nor does moving over the
+     browser while another program is the active window.
 
 ---
 

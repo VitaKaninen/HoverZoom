@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.528.0
+// @version      0.529.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -278,6 +278,8 @@
         picFade: 'fade',            // a step's change of picture: 'fade' (cross-fade) | 'dip' (through the background) | 'off'
         picFadeSec: 0.5,
         fsIdleSec: 2,               // fullscreen: the widgets fade once the pointer rests this long; 0 = never
+        fsFadeInSec: 0.15,          // their fade back in on a move
+        fsFadeOutSec: 0.4,          // their fade out
         barRestFade: true,          // the status bar fades once the pointer rests off it
         barRestSec: 0.5,
         barFadeSec: 0.25,
@@ -4029,8 +4031,8 @@
     // Stroked, not filled: a slash through a solid triangle reads as a triangle. Outlining both
     // is the only version that says "no" at 12 px.
     const ICON_NOPLAY = ['M8 5.5v13l10-6.5z', 'M4.5 19.5l15-15'];
-    const ICON_PREV = 'M15 5l-8 7 8 7V5z';
-    const ICON_NEXT = 'M9 5l8 7-8 7V5z';
+    const ICON_PREV = 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z';      // chevrons: only ▶ play is a solid triangle (user v0.529.0); same paths in Forum Stumbler
+    const ICON_NEXT = 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z';
     const ICON_WHEEL = 'M7 3l-4 5h3v13h2V8h3L7 3zm10 18l4-5h-3V3h-2v13h-3l4 5z';
     const ICON_CLOSE = 'M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z';
     const ICON_RETRY = 'M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z';
@@ -9416,13 +9418,13 @@
         pointer.x = e.clientX;
         pointer.y = e.clientY;
         if (emojiEl) emojiPlace();
-        twNear(e.clientX, e.clientY);
+        if (ptrOnScene(e)) twNear(e.clientX, e.clientY);
         if (placed) thruSync(e.clientX, e.clientY);
         if (active && !placed && !galOwns(active) && playerArrived(active)) return;
         if (spinEl && spinEl.classList.contains('on')) moveSpinner();
         syncSavedMark();
         const over = !!view && !!box && box.classList.contains('on') &&
-            pointInPreview(e.clientX, e.clientY);
+            pointInPreview(e.clientX, e.clientY) && ptrOnScene(e) && e.target === host;     // the settings panel over it, or the browser not the active window: the bar stays as it is (user v0.529.0)
         // Leaving is a one-shot: showBar() once on the way out arms the fade, where calling it on
         // every move outside would push the fade back on any movement anywhere on screen.
         if (over) showBar();
@@ -11852,23 +11854,34 @@
         const r = imgEl.getBoundingClientRect(), b = box.getBoundingClientRect();
         if (!(r.width > 0 && r.height > 0 && b.width > 0)) return;
         const w = document.createElement('div'), c = imgEl.cloneNode(false);
+        const bs = getComputedStyle(box), bg = bs.backgroundColor === 'rgba(0, 0, 0, 0)' || bs.backgroundColor === 'transparent' ? '#1e1e2e' : bs.backgroundColor;
         w.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483647;left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px;' +
-            'border-radius:' + getComputedStyle(box).borderRadius + ';opacity:1;transition:opacity ' + (dip ? ms / 2 : ms) + 'ms ease';
+            'border-radius:' + bs.borderRadius + ';opacity:1;transition:opacity ' + (dip ? ms / 2 + 'ms ease ' + ms / 2 + 'ms' : ms + 'ms ease') + (dip ? ';background:' + bg : '');     // dip: an opaque layer the old picture fades into, then it fades off the new (the new one is painted on coverEl first: never animate imgEl)
         c.removeAttribute('id');
         c.removeAttribute('class');
-        c.style.cssText = 'position:absolute;display:block;margin:0;max-width:none;max-height:none;transform:none;left:' + (r.left - b.left) + 'px;top:' + (r.top - b.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+        c.style.cssText = 'position:absolute;display:block;margin:0;max-width:none;max-height:none;transform:none;left:' + (r.left - b.left) + 'px;top:' + (r.top - b.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px' +
+            (dip ? ';opacity:1;transition:opacity ' + ms / 2 + 'ms ease' : '');
         w.appendChild(c);
         root.appendChild(w);
         xfadeEl = w;
         void w.getBoundingClientRect();
         w.style.opacity = '0';
-        if (dip) imgEl.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: ms, easing: 'ease' });
+        if (dip) c.style.opacity = '0';
         setTimeout(function () { w.remove(); if (xfadeEl === w) xfadeEl = null; }, ms + 50);
     }
 
     // ---- fullscreen: the page widget, the gallery's corner picture and its strip fade out once the pointer rests (fsIdleSec); over one of them, they stay.
-    const FS_FADE_MS = 400;
     let fsIdleT = 0, fsAsleep = false;
+
+    // A move the preview and its widgets react to: the browser is the active window and no other window of ours (settings, Downloads, a note) is under the pointer.
+    function ptrOnScene(e) {
+        if (!document.hasFocus()) return false;
+        const t = e && e.target;
+        if (!t || t.nodeType !== 1) return true;
+        if (t === host || (tw && t === tw.host) || t === galFlyHost || t === galTopHost || t === galHost) return true;
+        return !t.hasAttribute('data-hz-top');
+    }
+    function fsMs(k, d) { const v = +cfg[k]; return Math.round((v >= 0 ? v : d) * 1000); }
     const fsPt = { x: -1, y: -1 };
     function fsIdleEls() { return [tw && tw.host, galFlyHost, galSt && galSt.el].filter(function (e) { return e && e.isConnected; }); }
     function fsOver() {
@@ -11879,12 +11892,12 @@
         return rs.some(function (r) { return r.right > r.left && holds(r, fsPt.x, fsPt.y); });
     }
     function fsWake(e) {
-        if (e && e.clientX !== undefined) { if (e.clientX === fsPt.x && e.clientY === fsPt.y) return; fsPt.x = e.clientX; fsPt.y = e.clientY; }
+        if (e && e.clientX !== undefined) { if ((e.clientX === fsPt.x && e.clientY === fsPt.y) || !ptrOnScene(e)) return; fsPt.x = e.clientX; fsPt.y = e.clientY; }
         clearTimeout(fsIdleT);
         fsIdleT = 0;
         if (fsAsleep) {
             fsAsleep = false;
-            fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + FS_FADE_MS / 2 + 'ms'; el.style.opacity = ''; });
+            fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + fsMs('fsFadeInSec', 0.15) + 'ms'; el.style.opacity = ''; });
             if (galFly) galFlyZ();
         }
         if (screenFull() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
@@ -11893,7 +11906,8 @@
         fsIdleT = 0;
         if (!screenFull() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
         fsAsleep = true;
-        fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + FS_FADE_MS + 'ms'; el.style.opacity = '0'; });
+        if (!document.hasFocus()) return;
+        fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + fsMs('fsFadeOutSec', 0.4) + 'ms'; el.style.opacity = '0'; });
         if (galFly) galFlyZ();
     }
     if (isTopFrame) document.addEventListener('mousemove', fsWake, { capture: true, passive: true });
@@ -16131,6 +16145,7 @@
             '.strip .r{display:flex;align-items:center;justify-content:space-between;gap:4px;height:24px}' +
             '.strip.one .r.pg{display:none}.strip .b[hidden]{display:none}' +
             '.strip.out{width:max-content}.strip.out .t{padding:0 6px}' +
+            '.strip .b svg{width:16px;height:16px;fill:currentColor}' +
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
             '.strip .b.busy,.strip .b.busy:hover{background:#11111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.8);color:var(--hzacc,#89b4fa);cursor:progress}' +
             '.strip .b:hover{background:var(--btnHover)}.strip .b.faint{opacity:.35;cursor:default}.strip .b.faint:hover{background:var(--btn)}' +
@@ -16884,7 +16899,8 @@
             const btn = function (text, dir) {      // no tips on ◀ ▶ (user)
                 const b = document.createElement('span');
                 b.className = 'b';
-                b.textContent = text;
+                b.appendChild(mkIcon(dir < 0 ? ICON_PREV : ICON_NEXT));
+                void text;
                 b.addEventListener('mousedown', function (e) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -23771,6 +23787,10 @@
                 ['hover', 'Once pinned'],
                 ['always', 'Always'],
                 ['off', 'Hidden']]);
+        check('barRestFade', 'Status bar fades',
+            'The status bar under the preview fades away once the pointer rests off it, and comes back when the pointer moves.');
+        num('barRestSec', 'Status bar: seconds before it fades', 'How long the pointer rests before the bar fades. 0 fades it as soon as the pointer is off it. Default 0.5.', 0, 30, 0.1);
+        num('barFadeSec', 'Status bar: seconds the fade takes', 'Both ways, out and back in. Default 0.25.', 0, 5, 0.05);
         const bw = document.createElement('span');
         bw.className = 'inl';
         bw.appendChild(numBox('borderWidth', 0, 20, 1));
@@ -23800,6 +23820,11 @@
                 ['dip', 'Fade through the background'],
                 ['off', 'None']]);
         num('picFadeSec', 'Picture change: seconds', 'How long the fade takes. Default 0.5.', 0.05, 5, 0.05);
+        num('fsIdleSec', 'Fullscreen: seconds before the widgets fade',
+            'In fullscreen the ‹ › widget and a gallery’s corner picture and strip fade away once the pointer rests this long, and come back when it moves. ' +
+            'They stay while the pointer is on them. 0 keeps them up. Default 2.', 0, 60, 0.5);
+        num('fsFadeInSec', 'Fullscreen: seconds the widgets take to come back', 'Default 0.15.', 0, 3, 0.05);
+        num('fsFadeOutSec', 'Fullscreen: seconds the widgets take to fade out', 'Default 0.4.', 0, 5, 0.05);
         check('tourKeyStart', 'Arrow keys start browsing',
             'With no preview open, the right and left arrow keys start browsing at the first or last picture, like ▶ and ◀ on the widget. ' +
             'A page that uses the arrow keys itself keeps them.');
@@ -24269,13 +24294,6 @@
             'It may forget up to an hour more than you pick. Your settings and lists are kept. Other open tabs keep nothing more until reloaded.', fg);
 
         tab('advanced', 'Advanced');
-        check('barRestFade', 'Status bar fades',
-            'The status bar under the preview fades away once the pointer rests off it, and comes back when the pointer moves.');
-        num('barRestSec', 'Status bar: seconds before it fades', 'How long the pointer rests before the bar fades. 0 fades it as soon as the pointer is off it. Default 0.5.', 0, 30, 0.1);
-        num('barFadeSec', 'Status bar: seconds the fade takes', 'Both ways, out and back in. Default 0.25.', 0, 5, 0.05);
-        num('fsIdleSec', 'Fullscreen: seconds before the widgets fade',
-            'In fullscreen the ◀ ▶ widget and a gallery’s corner picture and strip fade away once the pointer rests this long, and come back when it moves. ' +
-            'They stay while the pointer is on them. 0 keeps them up. Default 2.', 0, 60, 0.5);
         check('debug', 'Debug mode',
             'For tracking down problems. Writes one line per hover in the console (F12), and a picture that could not be found says why, with ↻ to try again.');
         check('showPostEnd', 'Draw where browsing stops',

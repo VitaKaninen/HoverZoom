@@ -1261,8 +1261,11 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
   a download. The tip names the pace when the line slowed it.
 
 - **Picture change** (`xfadeOut()` from `tourGo`, not on a held run or `tour.fast`): `picFade` 'fade' lays a copy
-  of the old picture (clipped to the old frame) over the new and fades it out over `picFadeSec` (0.5); 'dip' fades
-  it out in half the time and the new one in over the second half; 'off'. Pictures only (a clip swaps at once).
+  of the old picture (clipped to the old frame) over the new and fades it out over `picFadeSec` (0.5); 'dip' gives
+  that copy an opaque layer of the frame's colour: the copy fades into it over the first half, the layer off the new
+  picture over the second; 'off'. **Never animate `imgEl` for it**: a step paints the new picture on `coverEl` first
+  and shows `imgEl` only after its decode, so v0.528.0's fade-in of `imgEl` showed the new picture at full under the
+  old one, then a dark flash at the handover (user's recording). Pictures only (a clip swaps at once).
   User v0.528.0: no slide-in or grow-from-edge effects.
 
 ### Pace from the line (`sp*`, `playPace`)

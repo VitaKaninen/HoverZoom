@@ -1502,5 +1502,8 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   ✕, in fullscreen too, where the bar is hidden. It and the bar's ⛶ set `playKeepAt`, so the fullscreen change they
   make leaves a slideshow running (user: toggle without pausing); `onBoxDown` does not pause on either. In
   `isBoxControl()`.
+- **The bar reacts only to the preview under the pointer** (`onMove`: `ptrOnScene(e) && e.target === host`): the
+  settings panel over the window, or the browser not the focused window, leaves the bar as it is (user v0.529.0:
+  test a setting without the window reacting under the panel). Its fade settings sit in the Preview tab.
 - **The bar's buttons and zoom cluster move left of the page widget** as well as the gallery's corner picture and
   strip (`barFlyShift`; user: on a normal page they went under the widget and could not be reached).

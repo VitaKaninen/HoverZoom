@@ -9,10 +9,11 @@ layouts (one long scroll, an Advanced fold, a "How it works" button) where they 
 
 - **Tabs:** Preview (with a "The preview window" section; the Window tab merged into it, user
   v0.504.0) · Browse (`playDelay`, the slideshow's seconds per picture, also typed by right-clicking ▶; `picFade`/`picFadeSec`,
-  the picture change — TOUR.md §20) · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record
+  the picture change — TOUR.md §20; `fsIdleSec`/`fsFadeInSec`/`fsFadeOutSec`, the fullscreen widget fade — GALLERY.md).
+  Preview also holds `barRestFade`/`barRestSec`/`barFadeSec` under `barMode` (the bar's fade, back as settings in
+  v0.528.0 after living as constants 500/250 ms; `barMode` 'always' migrates to no fade, as it was) · Galleries · Saving · Sites · Privacy (v0.506.0: privacy mode, the record
   kinds `galleryTicks` / `learnSites` / `predictLog`, stored data, Forget — reasons in
-  [`PRIVACY.md`](PRIVACY.md)) · Advanced (v0.528.0 first: `barRestFade`/`barRestSec`/`barFadeSec` — the status bar's fade, back as settings after
-  living as constants 500/250 ms; `barMode` 'always' migrates to no fade, as it was — and `fsIdleSec`, GALLERY.md), plus **?** in the
+  [`PRIVACY.md`](PRIVACY.md)) · Advanced, plus **?** in the
   title bar for the help pane (a second press returns to the tab it came from, `panelHelpFrom`).
   The open tab is `panelTab`, kept in the per-tab panel state, so a re-render or reload stays on it.
   Built by `tab(id, title)` in `openPanel()`; everything after a `tab()` call mounts into its pane.
