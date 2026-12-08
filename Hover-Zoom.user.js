@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.526.0
+// @version      0.527.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -274,6 +274,7 @@
         tourButtons: true,          // the widget: ◀ ▶ and the counter, in its own box
         widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
         tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
+        playDelay: 5,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
 
         // placed mode
         displayScale: 1,            // the OS display scaling, divided back out of the readout
@@ -331,7 +332,7 @@
     const FORGOT_KEY = 'hoverZoomForgot';     // the time of the last Forget or delete; a tab that sees it change keeps nothing more
     const UNDO_KEY = 'hoverZoomUndo';           // {key: [{t, v} | {t, last, n} | {t, cfg}]}: a store before its first write in each hour
     const PRIV_WARN_MS = 30000, PRIV_UNDO_MS = 26 * 3600000, PRIV_LATER_MS = 30 * 60000;
-    const STORE_FREE = [KEY, PRIV_KEY, UNDO_KEY, FORGOT_KEY];
+    const STORE_FREE = [KEY, PRIV_KEY, UNDO_KEY, FORGOT_KEY, 'hzSpeed'];     // hzSpeed: line speed per file format, no sites or URLs
     const STORE_FREE_PREFIX = ['hzDl', 'hzHeldDisk:'];      // the download queue works across tabs; dropped once its tab is gone
     const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom'];
     const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'ruleHealth',
@@ -3017,6 +3018,60 @@
         return null;
     }
 
+    // ---- line speed: each original's share of the line, per file format; paces the slideshow (TOUR.md §20)
+    const SPEED_KEY = 'hzSpeed';        // { fmt: {n, x, y, xx, xy} }: megapixels against ms of line time, the last ~SPEED_N weighted
+    const SPEED_N = 300, SPEED_CACHED_MS = 15;
+    let spV = 0, spAt = 0, spLive = 0, spStats = null, spSaveT = 0;
+    // The line clock: 1/n ms per ms while n originals load, so a download's share of it is its own line time.
+    function spTick() { const now = performance.now(); if (spLive > 0) spV += (now - spAt) / spLive; spAt = now; }
+    function spFmt(url) {
+        const m = /\.(jpe?g|png|webp|gif|avif|bmp)(?:[?#]|$)/i.exec(String(url || '').replace(/^blob:.*/, ''));
+        return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'other';
+    }
+    // One sample into a stats record, older ones weighted down so the last n count. Pure.
+    function spAdd(s, x, y, n) {
+        const k = 1 - 1 / n;
+        s = s || { n: 0, x: 0, y: 0, xx: 0, xy: 0 };
+        return { n: s.n * k + 1, x: s.x * k + x, y: s.y * k + y, xx: s.xx * k + x * x, xy: s.xy * k + x * y };
+    }
+    // ms of line time for a picture of x megapixels (a fixed cost per file plus a cost per pixel), or -1 with too few samples. Pure.
+    function spPredict(s, x) {
+        if (!s || s.n < 3) return -1;
+        const d = s.n * s.xx - s.x * s.x;
+        let b = d > 1e-9 * s.n * s.n ? (s.n * s.xy - s.x * s.y) / d : -1, a;
+        if (b < 0) { b = s.x > 0 ? s.y / s.x : 0; a = 0; } else a = Math.max(0, (s.y - b * s.x) / s.n);
+        return a + b * x;
+    }
+    function spLoad() {
+        if (!spStats) { try { spStats = JSON.parse(hzGet(SPEED_KEY, '{}')) || {}; } catch (e) { spStats = {}; } }
+        return spStats;
+    }
+    function spRecord(url, x, ms) {
+        const st = spLoad(), f = spFmt(url);
+        st[f] = spAdd(st[f], x, ms, SPEED_N);
+        st.all = spAdd(st.all, x, ms, SPEED_N);
+        if (!spSaveT) spSaveT = setTimeout(function () { spSaveT = 0; hzSet(SPEED_KEY, JSON.stringify(spStats)); }, 5000);
+    }
+    // Expected ms of line time for this file at w × h, or -1 while unlearned.
+    function spEstimate(url, w, h) {
+        if (!(w > 0 && h > 0)) return -1;
+        const st = spLoad(), x = w * h / 1e6, ms = spPredict(st[spFmt(url)], x);
+        return ms >= 0 ? ms : spPredict(st.all, x);
+    }
+    // Time a picture probe on the line clock; a cache answer (under SPEED_CACHED_MS) teaches nothing.
+    function spTimed(url, p) {
+        spTick();
+        spLive++;
+        const v0 = spV, t0 = performance.now();
+        const fin = function (dim) {
+            spTick();
+            spLive--;
+            if (dim && dim.w > 0 && dim.h > 0 && !dim.video && performance.now() - t0 >= SPEED_CACHED_MS) spRecord(url, dim.w * dim.h / 1e6, spV - v0);
+        };
+        p.then(fin, function () { fin(null); });
+        return p;
+    }
+
     const probeMiss = new Set();    // URLs whose cached promise settled as a failure
 
     // owner: who wants it (a background job {bg, it}, cuttable; a hover's token or none, never cut). See PRELOAD.md "direct actions".
@@ -3030,7 +3085,7 @@
         netCut.delete(url);
         const live = { abort: null, owners: new Set([owner || null]) };
         netLive.set(url, live);
-        const p = isVideoUrl(url) ? probeVideo(url) : probeImage(url);
+        const p = isVideoUrl(url) ? probeVideo(url) : spTimed(url, probeImage(url));
         probeCache.set(url, p);
         p.then(function (dim) {
             if (netLive.get(url) === live) netLive.delete(url);
@@ -3924,7 +3979,7 @@
     const midSaved = new Map(); // url -> when pressed, or Infinity once saved; this page address only
     let midSavedHref = '';
     const MID_RETRY_MS = 60000; // a save that never reported back may be pressed again after this
-    let seamNoteEl = null, seamNoteTimer = 0;
+    let seamNoteEl = null, seamNoteTimer = 0, playSplashEl = null;
     let fsEl = null;            // the bar's fullscreen button
     let vctlEl = null, vgrpEl = null, vplayEl = null, vtimeEl = null, vseekEl = null,
         vrateEl = null, vmuteEl = null, vsoundEl = null, vvolEl = null, vvolInEl = null,
@@ -4335,6 +4390,9 @@
             'pointer-events:none;white-space:nowrap;color:#fff;font:600 22px/1.2 system-ui,sans-serif;',
             'text-shadow:0 0 3px #000,0 1px 8px rgba(0,0,0,.85);opacity:0;transition:opacity .5s ease}',
             '.seamnote.on{opacity:.9;transition:none}',
+            '.playsplash{position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px 0 0 -55px;z-index:50;pointer-events:none;',
+            'fill:#fff;filter:drop-shadow(0 0 6px rgba(0,0,0,.8));opacity:0;transition:opacity .5s ease}',
+            '.playsplash.on{opacity:.5;transition:none}',
             '.bigchip{position:fixed;z-index:3;display:none;width:28px;height:28px;box-sizing:border-box;align-items:center;justify-content:center;' +
                 'border-radius:8px;background:#1e1e2e;border:1px solid #45475a;cursor:pointer;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.6)}',
             '.bigchip.on{display:flex}.bigchip:hover{background:#313244}.bigchip svg{width:16px;height:16px;fill:var(--hzacc,#89b4fa)}',
@@ -4374,6 +4432,11 @@
         seamNoteEl = document.createElement('div');
         seamNoteEl.className = 'seamnote';
         box.appendChild(seamNoteEl);
+        playSplashEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        playSplashEl.setAttribute('viewBox', '0 0 24 24');
+        playSplashEl.setAttribute('class', 'playsplash');
+        playSplashEl.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+        box.appendChild(playSplashEl);
 
         imgEl = document.createElement('img');
         imgEl.draggable = false;
@@ -4382,6 +4445,8 @@
         vidEl = document.createElement('video');
         vidEl.muted = true;
         vidEl.loop = true;
+        vidEl.addEventListener('timeupdate', playClipTime);
+        vidEl.addEventListener('ended', playClipTime);
         vidEl.autoplay = true;
         vidEl.playsInline = true;
         vidEl.draggable = false;
@@ -6801,6 +6866,7 @@
     // the window rather than only the image.
     function restoreFull() {
         if (!fullPrev) return;
+        playStop('left fullscreen');
         const p = fullPrev;
         fullPrev = null;
         fullReq = null;
@@ -7610,6 +7676,7 @@
         }
         if (e.detail !== 2) return;
         if (tapPaused) { togglePlay(); tapPaused = false; }
+        if (playTapPaused) { playResume(); playTapPaused = false; }
         if (tapZoomed) { picZoomOn = picZoomOn === view.url ? '' : view.url; tapZoomed = false; }     // click 2 of a double-click undoes click 1's toggle
         toggleFull();
     }
@@ -7624,6 +7691,7 @@
             return;
         }
         if (e.detail <= 1) tapPaused = false;
+        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
         if (isBoxControl(e.target)) return;
         closePops();                // a press anywhere else puts an open menu away
         if (e.button !== 0 && e.button !== 2) return;
@@ -7713,6 +7781,7 @@
     function capOwns(e) {
         if (!e || !e.composedPath) return false;
         const path = e.composedPath();
+        if (playAskEl && path.indexOf(playAskEl) !== -1) return true;
         if (zinEl && !zinEl.hidden && path.indexOf(zinEl) !== -1) return true;
         if (rateInEl && rateMenuOpen() && path.indexOf(rateInEl) !== -1) return true;
         if (teachInEl && isOpen(teachPopEl) && path.indexOf(teachInEl) !== -1) return true;
@@ -7753,16 +7822,16 @@
         let handled = true;
         switch (e.key) {
             case 'Escape': unplace(); break;
-            case ' ': if (mediaEl === vidEl) togglePlay(); else handled = false; break;
+            case ' ': if (e.repeat) break; if (play || (tour && mediaEl !== vidEl)) playToggle('Space'); else if (mediaEl === vidEl) togglePlay(); else handled = false; break;
             case 'm': case 'M': if (mediaEl === vidEl) toggleMute(); else handled = false; break;
             // ← → [ ] step; ↑ ↓ turn the page (screens, or a gallery's pages); the keyboard never pans.
             case 'ArrowLeft': case '[': tourNav(-1, e.repeat, true); break;
             case 'ArrowRight': case ']': tourNav(1, e.repeat, true); break;
             case 'ArrowUp': if (!e.repeat) twPageBtn(-1); break;
             case 'ArrowDown': if (!e.repeat) twPageBtn(1); break;
-            case '+': case '=': zoomCentre(view.scale * KEY_ZOOM); break;
-            case '-': case '_': zoomCentre(view.scale / KEY_ZOOM); break;
-            case '0': zoomCentre(view.fitScale); break;
+            case '+': case '=': playPause('zoom'); zoomCentre(view.scale * KEY_ZOOM); break;
+            case '-': case '_': playPause('zoom'); zoomCentre(view.scale / KEY_ZOOM); break;
+            case '0': playPause('zoom'); zoomCentre(view.fitScale); break;
             default: handled = false;
         }
         if (handled) { e.preventDefault(); e.stopPropagation(); }
@@ -7776,6 +7845,7 @@
         e.preventDefault();
         e.stopPropagation();
         const f = 1 + WHEEL_ZOOM_STEP / 100;
+        playPause('zoom');
         zoomAt(view.scale * (e.deltaY < 0 ? f : 1 / f), e.clientX, e.clientY);
     }
 
@@ -7904,6 +7974,7 @@
         if (galFlyHost && node === galFlyHost) return true;
         if (dlHost && node === dlHost) return true;
         if (dlNoteEl && node === dlNoteEl) return true;
+        if (playAskHost && node === playAskHost) return true;
         return !!host && (node === host || (host.contains && host.contains(node)));
     }
 
@@ -11415,6 +11486,7 @@
     }
 
     function tourEnd() {
+        playStop('browsing closed');
         clearTimeout(tourRestTimer);
         seamDir = 0;
         if (seamNoteEl) seamNoteEl.classList.remove('on');
@@ -11423,6 +11495,310 @@
         crossReset();
         excSpent = false;       // a fresh tour asks the page again; it may have grown since
         twRefresh();
+    }
+
+    // ---- the slideshow: ▶ beside the widget's ▶ presses next every playDelay s, once the next original is in. TOUR.md §20.
+    const PLAY_SHARE = 0.9;            // the slideshow takes at most this share of what the line delivers, so the buffer grows
+    const PLAY_EASE_MS = 500;          // the learned pace moves at most this much per picture
+    const PLAY_AHEAD = 10;             // pictures ahead whose known sizes set the pace
+    const PLAY_WAIT_MAX_MS = 60000;    // a next original that never arrives is stepped to anyway
+    const PLAY_SPLASH_MS = 600;
+    let play = null;            // { on, t0, pace, learn, due, timer, waitT, clipDone, clipLast, clipSrc, steps }
+    let playBtns = [];          // the ▶ ❚❚ buttons: the widget's and the gallery strip's
+    let playTapPaused = false;  // click 1 of a double-click paused: click 2 resumes
+    let playAskHost = null, playAskEl = null;
+
+    function playDelayMs() { return Math.max(500, (+cfg.playDelay || 5) * 1000); }
+
+    // ▶ / ❚❚: start (from idle: at the widget's number), pause, resume.
+    async function playToggle(why) {
+        hideTip();
+        if (play) { if (play.on) playPause(why || 'the button'); else playResume(); return; }
+        if (placed && view) {
+            if (!tour) tourStart();
+            tourTurnOn();
+            tourSync();
+            twSync();
+        } else {
+            await tourFromStart(1, true);
+            if (!placed || !view || !tour) return;
+        }
+        play = { on: true, learn: null, steps: 0 };
+        dbg('slideshow: started', { delay: playDelayMs() / 1000 + ' s' });
+        playArm();
+        playSplash(true);
+    }
+
+    // Pause; true if it was playing.
+    function playPause(why) {
+        if (!play || !play.on) return false;
+        play.on = false;
+        play.due = false;
+        clearTimeout(play.timer);
+        clearTimeout(play.waitT);
+        dbg('slideshow: paused — ' + why);
+        playSplash(false);
+        playSync();
+        return true;
+    }
+
+    function playResume() {
+        if (!play || play.on) return;
+        if (!placed || !view || !tour) { playStop('nothing open'); return; }
+        play.on = true;
+        dbg('slideshow: resumed');
+        playArm();
+        playSplash(true);
+    }
+
+    function playStop(why) {
+        if (!play) return;
+        clearTimeout(play.timer);
+        clearTimeout(play.waitT);
+        play = null;
+        dbg('slideshow: stopped — ' + why);
+        playSync();
+    }
+
+    // This picture's wait begins: the pace, then the next original, then (a clip) one full play.
+    function playArm() {
+        if (!play || !play.on) return;
+        clearTimeout(play.timer);
+        clearTimeout(play.waitT);
+        play.t0 = Date.now();
+        play.due = false;
+        play.clipDone = false;
+        play.clipLast = null;
+        play.pace = playPace();
+        play.timer = setTimeout(function () { if (play) { play.due = true; playTry(); } }, play.pace);
+        playSync(true);
+    }
+
+    // Every step lands here, the user's too: the wait starts again from the new picture.
+    function playStepped() {
+        if (!play) return;
+        play.steps++;
+        if (play.on) playArm();
+    }
+
+    // The next original is in, a clip finished, or the safety wait ran out: try the step.
+    function playPoke() { if (play && play.on && play.due) playTry(); }
+
+    function playTry() {
+        if (!play || !play.on || !play.due) return;
+        if (!placed || !view || !tour) { playStop('the window closed'); return; }
+        if (wallBusy) { playWait(1000); return; }
+        const late = Date.now() - play.t0 - play.pace;
+        if (mediaEl === vidEl && vidEl && !play.clipDone) {
+            const d = isFinite(vidEl.duration) ? vidEl.duration * 1500 : 0;
+            if (late < Math.max(PLAY_WAIT_MAX_MS, d)) { playWait(Math.max(PLAY_WAIT_MAX_MS, d) - late); return; }
+        }
+        const list = tourEntries();
+        const to = tourTarget(list, 1);
+        if (to >= 0 && !playReady(list[to]) && late < PLAY_WAIT_MAX_MS) { playWait(PLAY_WAIT_MAX_MS - late); return; }
+        if (to >= 0 && late >= PLAY_WAIT_MAX_MS) dbg('slideshow: the next original did not arrive in ' + PLAY_WAIT_MAX_MS / 1000 + ' s — stepping anyway');
+        const was = play.steps;
+        play.due = false;
+        tourNav(1, false, true);
+        if (play && play.on && play.steps === was && !wallBusy) playArm();     // held at a seam, or a step too soon after the user's: wait again
+    }
+
+    // Due but waiting: the ring spins; a backstop tries again when the longest wait runs out.
+    function playWait(ms) {
+        clearTimeout(play.waitT);
+        play.waitT = setTimeout(playPoke, Math.max(50, ms));
+        playSync();
+    }
+
+    // The entry's original is loaded (or answered: nothing bigger to load).
+    function playReady(entry) {
+        const el = entry && entry.el;
+        if (!el) return true;
+        if (galOwns(el) && el.__hzItem) { const it = el.__hzItem; return !!(it.hqTried && it.hit); }
+        return preFits(plGet(el), sizeOf(el)) || plHas(el);
+    }
+
+    // { url, w, h } of an entry's original when it is known, else null.
+    function playKnown(entry) {
+        const el = entry && entry.el;
+        if (!el) return null;
+        if (galOwns(el) && el.__hzItem) { const h = el.__hzItem.hit; return h && h.w > 0 ? h : null; }
+        const pre = plGet(el);
+        return pre && pre.res && pre.res.w > 0 ? pre.res : null;
+    }
+
+    // ms until the next step: the delay, or the line's time for the pictures ahead over PLAY_SHARE, eased PLAY_EASE_MS a picture.
+    function playPace() {
+        const base = playDelayMs();
+        let sum = 0, k = 0;
+        try {
+            const list = tourEntries(), at = tourAt(list);
+            for (let i = Math.max(0, at); i < list.length && i <= at + PLAY_AHEAD; i++) {
+                const r = playKnown(list[i]);
+                const ms = r ? spEstimate(r.url, r.w, r.h) : -1;
+                if (ms > 0) { sum += ms; k++; }
+            }
+        } catch (e) { /* no list: the delay alone */ }
+        if (k) {
+            const target = sum / k / PLAY_SHARE;
+            play.learn = play.learn == null ? target : play.learn + Math.max(-PLAY_EASE_MS, Math.min(PLAY_EASE_MS, target - play.learn));
+        }
+        const pace = Math.max(base, play.learn || 0);
+        if (pace > base + 50) dbg('slideshow: the line sets the pace', { delay: base / 1000 + ' s', pace: (pace / 1000).toFixed(1) + ' s', from: k + ' pictures ahead' });
+        return pace;
+    }
+
+    // A clip on screen finished one play: currentTime jumped back (it loops), or it ended.
+    function playClipTime(e) {
+        if (!play || !vidEl) return;
+        const src = vidEl.currentSrc || vidEl.src || '', t = vidEl.currentTime || 0;
+        if (src !== play.clipSrc) { play.clipSrc = src; play.clipLast = null; }
+        if (e.type === 'ended' || (play.clipLast != null && t < play.clipLast - 0.25)) { play.clipDone = true; playPoke(); }
+        play.clipLast = t;
+    }
+
+    // The big faded ❚❚ or ▶ over the middle of the window, gone in PLAY_SPLASH_MS.
+    function playSplash(on) {
+        if (!playSplashEl) return;
+        playSplashEl.firstChild.setAttribute('d', on ? ICON_PLAY : ICON_PAUSE);
+        playSplashEl.classList.remove('on');
+        void playSplashEl.getBoundingClientRect();
+        playSplashEl.classList.add('on');
+        clearTimeout(playSplashEl.__t);
+        playSplashEl.__t = setTimeout(function () { playSplashEl.classList.remove('on'); }, PLAY_SPLASH_MS);
+    }
+
+    // The buttons: ▶ or ❚❚, lit while a slideshow is up; the ring fills over the wait, spins while it waits on a download.
+    function playSync(restart) {
+        const s = Math.round(playDelayMs() / 100) / 10;
+        playBtns.forEach(function (b) {
+            b.__icon.setAttribute('d', play && play.on ? ICON_PAUSE : ICON_PLAY);
+            b.classList.toggle('on', !!play);
+            b.classList.toggle('wait', !!(play && play.on && play.due));
+            const ring = b.__ring;
+            if (!play || !play.on || restart) {
+                ring.style.transition = 'none';
+                ring.setAttribute('stroke-dasharray', '0 100');
+                void ring.getBoundingClientRect();
+            }
+            if (play && play.on && restart) {
+                ring.style.transition = 'stroke-dasharray ' + play.pace + 'ms linear';
+                ring.setAttribute('stroke-dasharray', '100 100');
+            }
+            const slow = play && play.pace > playDelayMs() + 50 ? ' — ' + (play.pace / 1000).toFixed(1) + ' s for this connection' : '';
+            setTip(b, (play && play.on ? 'Pause the slideshow' : play ? 'Resume the slideshow' : 'Slideshow') +
+                ': the next picture every ' + s + ' s' + slow + '\nWaits for each full-size picture · Space pauses · right-click: change the time');
+        });
+    }
+
+    // A ▶ button with its ring, for the widget (vbtn) or the gallery strip (b).
+    function playBtnMake(cls) {
+        const NS = 'http://www.w3.org/2000/svg', b = document.createElement('span');
+        b.className = cls + ' playb';
+        const rs = document.createElementNS(NS, 'svg');
+        rs.setAttribute('viewBox', '0 0 24 24');
+        rs.setAttribute('class', 'pring');
+        const circ = function (stroke) {
+            const c = document.createElementNS(NS, 'circle');
+            c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '10.5');
+            c.setAttribute('fill', 'none'); c.setAttribute('stroke-width', '2'); c.setAttribute('pathLength', '100');
+            c.setAttribute('transform', 'rotate(-90 12 12)');
+            c.style.stroke = stroke;
+            rs.appendChild(c);
+            return c;
+        };
+        circ('rgba(166,173,200,.25)');
+        b.__ring = circ('var(--accent,var(--hzacc,#89b4fa))');
+        b.__ring.setAttribute('stroke-dasharray', '0 100');
+        const is = document.createElementNS(NS, 'svg');
+        is.setAttribute('viewBox', '0 0 24 24');
+        is.setAttribute('class', 'picon');
+        b.__icon = document.createElementNS(NS, 'path');
+        b.__icon.setAttribute('d', ICON_PLAY);
+        is.appendChild(b.__icon);
+        b.appendChild(rs);
+        b.appendChild(is);
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playToggle(); }, true);
+        b.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); hideTip(); playAsk(b); });
+        playBtns.push(b);
+        playSync();
+        return b;
+    }
+
+    const PLAY_CSS = '.tw .vbtn.playb,.strip .b.playb{position:relative;width:24px}.playb svg{position:absolute!important;left:50%;top:50%}' +
+        '.playb .pring{width:22px!important;height:22px!important;margin:-11px 0 0 -11px!important;fill:none!important}' +
+        '.playb .picon{width:10px!important;height:10px!important;margin:-5px 0 0 -5px!important;fill:currentColor!important}' +
+        '.playb.on{color:var(--accent,var(--hzacc,#89b4fa))}' +
+        '.playb.wait .pring{animation:hzplayspin 1s linear infinite}.playb.wait .pring circle:last-child{stroke-dasharray:25 75}' +
+        '@keyframes hzplayspin{to{transform:rotate(360deg)}}';
+
+    // Right-click on ▶: a small box to type the time between pictures. ✕, Enter or Esc close it; a press outside only closes it.
+    function playAsk(btn) {
+        playAskClose();
+        const h = playAskHost = topHost(document.createElement('div'));
+        h.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
+        const sr = hzShadow(h);
+        const st = document.createElement('style');
+        st.textContent = '.veil{position:fixed;inset:0}' +
+            '.box{position:fixed;display:flex;align-items:center;gap:6px;padding:8px 10px;background:#1e1e2e;border:1px solid #45475a;' +
+            'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.6);font:13px/16px system-ui,sans-serif;color:#cdd6f4;white-space:nowrap}' +
+            'input{width:4.5em;padding:2px 4px;font:inherit;color:#cdd6f4;background:#313244;border:1px solid #89b4fa;border-radius:4px;outline:none;text-align:center}' +
+            '.x{cursor:pointer;padding:0 4px;color:#a6adc8;font-size:14px}.x:hover{color:#f38ba8}';
+        sr.appendChild(st);
+        const veil = document.createElement('div');
+        veil.className = 'veil';
+        ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (ty) {
+            veil.addEventListener(ty, function (e) { e.preventDefault(); e.stopPropagation(); if (ty === 'mousedown' || ty === 'contextmenu') playAskClose(); }, { passive: false });
+        });
+        const box = document.createElement('div');
+        box.className = 'box';
+        const a = document.createElement('span');
+        a.textContent = 'Slideshow: next picture every';
+        const inp = playAskEl = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0.5'; inp.max = '600'; inp.step = '0.5';
+        inp.value = String(+cfg.playDelay || 5);
+        const b = document.createElement('span');
+        b.textContent = 'seconds';
+        const x = document.createElement('span');
+        x.className = 'x';
+        x.textContent = '✕';
+        setTip(x, 'Close');
+        const keep = function () {
+            const v = parseFloat(inp.value);
+            if (!(v >= 0.5 && v <= 600)) return;
+            cfg.playDelay = Math.round(v * 10) / 10;
+            saveSettings();
+            playSync();
+        };
+        inp.addEventListener('input', keep);
+        inp.addEventListener('keydown', function (e) {
+            e.stopPropagation();
+            if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); keep(); playAskClose(); }
+        });
+        x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); playAskClose(); });
+        box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        box.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
+        [a, inp, b, x].forEach(function (n) { box.appendChild(n); });
+        sr.appendChild(veil);
+        sr.appendChild(box);
+        document.body.appendChild(h);
+        const r = btn.getBoundingClientRect(), br = box.getBoundingClientRect(), vw = vpW();
+        let left = Math.max(4, Math.min(vw - br.width - 4, r.left + r.width / 2 - br.width / 2));
+        let top = r.top - br.height - 8;
+        if (top < 4) top = r.bottom + 8;
+        box.style.left = left + 'px';
+        box.style.top = top + 'px';
+        inp.focus();
+        inp.select();
+    }
+
+    function playAskClose() {
+        if (!playAskHost) return;
+        playAskHost.remove();
+        playAskHost = playAskEl = null;
+        hideTip();
     }
 
     // ---- the widget: ◀ n / N ▶ in its own fixed box, placed by the shared dock. See TOUR.md.
@@ -11525,6 +11901,7 @@
         const next = mkVBtn(ICON_NEXT, null, function () { if (!twHeld) twPress(1); });
         twHoldOn(prev, -1);
         twHoldOn(next, 1);
+        const playB = playBtnMake('vbtn');
         const wheel = mkVBtn(ICON_WHEEL, 'Start / stop browsing', twWheelClick);
         wheel.classList.add('wheel');
         const load = document.createElement('span');
@@ -11534,6 +11911,7 @@
         row.appendChild(prev);
         row.appendChild(count);
         row.appendChild(next);
+        row.appendChild(playB);
         row.appendChild(wheel);
         const dlb = document.createElement('span'), dlRingEl = dlRing();
         dlb.className = 'vbtn dlb';
@@ -11745,6 +12123,7 @@
             '.tw .vbtn.faint:hover{background:var(--btn)}',
             '.tw .vbtn.wheel.armed,.tw .vbtn.wheel.armed:hover{background:var(--accent);border-color:var(--accent);color:var(--bg)}',
             '.tw .vbtn.dlb{display:none}.tw .vbtn.dlb.on{display:flex}.tw .vbtn.dlb svg{width:18px;height:18px;fill:none}',
+            PLAY_CSS,
         ]).join('');
     }
 
@@ -12851,6 +13230,7 @@
         // Refill BEFORE the wall, so the page loads more while there are still pictures to look at.
         if (list.length - 1 - to < TOUR_AHEAD) tourGrow(dir, false);
         tourShow();
+        playStepped();
     }
 
     // Put the anchor in the window at once: its loaded original, else the page's own picture, else
@@ -13691,6 +14071,7 @@
             seamDir = dir;
             seamHoldUntil = Date.now() + SEAM_HOLD_MS;
             seamNote(dir > 0 ? 'Last picture' : 'First picture');
+            if (dir > 0) playStop('the last picture');
             return;
         }
         seamDir = 0;
@@ -13866,6 +14247,7 @@
 
     function plDoneOne() {
         plRunning--;
+        setTimeout(playPoke, 0);
         plPump();
         twLoadLater();
         if (!plL1.live && !plQueue.some(function (j) { return j.l1; })) ahPump();     // M1: the page's counts and rounds were waiting for L1
@@ -15655,6 +16037,7 @@
             '.strip .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:24px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border);cursor:pointer;font-size:11px}' +
             '.strip .b.busy,.strip .b.busy:hover{background:#11111b;box-shadow:inset 0 2px 4px rgba(0,0,0,.8);color:var(--hzacc,#89b4fa);cursor:progress}' +
             '.strip .b:hover{background:var(--btnHover)}.strip .b.faint{opacity:.35;cursor:default}.strip .b.faint:hover{background:var(--btn)}' +
+            PLAY_CSS +
             '.strip .no,.strip .b.gx{color:#f38ba8}' +
             '.strip .lt{color:#f9e2af}.strip .gr{color:#6c7086;font-weight:400}' +
             '.strip .sg{display:inline-block;padding:0 6px;line-height:18px;border:1px solid var(--border);background:var(--btn);opacity:.7;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}' +
@@ -16436,6 +16819,8 @@
         };
         row('pg', 'pgP', 'pgT', 'pgN', galRowStep);
         row('pn', 'picP', 'picT', 'picN', galStep);
+        s.play = playBtnMake('b');
+        el.lastChild.appendChild(s.play);
         s.picT.addEventListener('click', function () { twAsk('pic', s.picT); });
         s.pgT.addEventListener('click', function (e) {     // endless: a click on P: or G: presses it; on the pressed one, types a number
             if (!(s.nums && s.nums.gal)) { twAsk('page', s.pgT); return; }
@@ -16964,13 +17349,14 @@
         if (!c || !galCur || !tour || !tour.gal) return false;
         if (c.land) return true;
         if (c.hrefs[c.at] !== galCur.href) return false;
-        if (dir > 0 && galLast) { seamDir = 0; seamNote('End of this gallery: stopped (Last)'); return true; }
+        if (dir > 0 && galLast) { seamDir = 0; seamNote('End of this gallery: stopped (Last)'); playStop('Last'); return true; }
         if (dir > 0 && c.at === c.hrefs.length - 1) galChainExtend(c);
         const stop = user;
         if (dir > 0 ? c.at >= c.hrefs.length - 1 : c.at <= 0) {
             seamDir = 0;
             if (dir > 0) galChainFollow(c);
             if (stop) seamNote(dir > 0 ? 'Last picture of the last gallery' : 'First picture of the first gallery');
+            if (dir > 0) playStop('the last gallery');
             return true;
         }
         if (stop && seamDir !== dir) {
@@ -18100,7 +18486,7 @@
                     galResolve(img, own).then(function (hit) {
                         galOrigNote(it, hit, own);
                         ahT('orig', galOrigEv(tag, (img.__hzItem && img.__hzItem.thumb) || img.src, t0, hit, own, it), job);
-                        if (hit && !tok.cancelled && img.__hzItem) img.__hzItem.hqTried = img.__hzItem.predOr = true;     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
+                        if (hit && !tok.cancelled && img.__hzItem) { img.__hzItem.hqTried = img.__hzItem.predOr = true; setTimeout(playPoke, 0); }     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
                         if (hit) { got++; if (!hit.video) { plKeepImage(hit, img.__hzItem); ahFiles.add(hit.url); } size(hit); nextWarmSeen(hit.url, performance.now() - t0); }
                         if (hit && hit.video && !own.cutNow) galClipQueue(set, img, tag, job);
                         if (r) r.done({ status: hit ? 200 : 0 });
@@ -23282,6 +23668,10 @@
         wcBtn.textContent = 'Change…';
         wcBtn.addEventListener('click', widgetColorsEditor);
         row('Widget colours', 'The colours of the ◀ ▶ widget and of a gallery’s widget, set apart for dark and light pages.', wcBtn);
+        num('playDelay', 'Slideshow: seconds per picture',
+            'The ▶ beside the widget’s arrows starts a slideshow: it moves to the next picture this often, but only once that picture’s ' +
+            'full size has loaded, and slower if your connection cannot keep up (learned as you browse). Space or ▶ pauses it; ' +
+            'pressing the preview window pauses it too. Right-click ▶ to change this. Default 5.', 0.5, 600, 0.5);
         check('tourKeyStart', 'Arrow keys start browsing',
             'With no preview open, the right and left arrow keys start browsing at the first or last picture, like ▶ and ◀ on the widget. ' +
             'A page that uses the arrow keys itself keeps them.');

@@ -644,6 +644,31 @@ Turn Endless back on afterwards.
 
 ---
 
+## 11b. The slideshow (v0.527.0)
+
+11b.1 **Start and pace.** On a page of pictures, press ▶ beside the widget's ▶ (the third button).
+     - **Expect:** browsing opens at the widget's number, a large faded ▶ flashes, and a new picture comes every
+       5 s. The ring round the button fills over each wait; the button shows ❚❚ while playing.
+11b.2 **Pause.** Press Space, then Space again; then click the picture.
+     - **Expect:** each pause flashes ❚❚ and nothing moves until resumed (Space or the button); a resume flashes ▶.
+       A double-click on the picture still goes fullscreen and the slideshow keeps playing.
+11b.3 **Waits for the full size.** On a slow site (or a throttled connection), watch the ring.
+     - **Expect:** when 5 s is up and the next original is not loaded, the ring spins instead of stepping; the next
+       picture appears already sharp. With debug on, `slideshow: the line sets the pace` shows when it slowed.
+11b.4 **The end.** Let it run to the last picture of a page with no more to load.
+     - **Expect:** "Last picture", the slideshow stops (▶ again), and it does not wrap to the first.
+11b.5 **Stops on close.** Start it fullscreen, then press Esc. **Expect:** the window closes and ▶ is back.
+11b.6 **Time box.** Right-click ▶, type 2, then click anywhere outside the box.
+     - **Expect:** the box closes, that click does nothing else (the preview stays), and pictures now come every 2 s.
+       Settings → Browse → *Slideshow: seconds per picture* shows 2.
+11b.7 **A clip.** In a gallery with a clip longer than 5 s, let the slideshow reach it.
+     - **Expect:** the clip plays once to its end, then the next picture comes.
+11b.8 **The gallery strip.** Open a gallery and press ▶ on its strip (right of the picture ◀ ▶).
+     - **Expect:** as 11b.1, stepping the gallery's pictures. **Not checked by Claude** (the fixture would not open a
+       gallery from the Browser pane).
+
+---
+
 ## 12. What to send when something fails
 
 - The test number.

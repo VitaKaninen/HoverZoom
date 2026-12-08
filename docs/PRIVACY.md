@@ -23,7 +23,7 @@ should not run it (user's words). Download and browsing history are the browser'
   the list page) and a tab that held anything keeps nothing until closed (else a later write would carry the
   held items to disk). No `GM_getTab` (other managers) → per page. Forget clears it (`tabHeldClear`).
   `heldOnly(key, item)`: a list item not in the disk copy — such ticks draw in `PRIV_TINT` (mauve #cba6f7). Exceptions that always reach the disk: `STORE_FREE` (settings, the
-  privacy timer, Forget's copies), the download queue (`hzDl*`, `hzHeldDisk:`), a clear (`''`, `[]`,
+  privacy timer, Forget's copies, `hzSpeed` — line speed per file format, no sites or URLs), the download queue (`hzDl*`, `hzHeldDisk:`), a clear (`''`, `[]`,
   `{}`), every `hzDel`, and the user's own single deletions (`diskEdit`: hpRow and doorRow Forget,
   clearing a gallery mark) — without `diskEdit` a Forget pressed in privacy mode would undo itself.
 - **Learned data inside the settings** (`CFG_LEARN`: the area stores, `videoDelays`, `siteAudio`):

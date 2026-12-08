@@ -1488,6 +1488,24 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
         { w: 22, h: 22, order: M.GAL_SAVED_ORDER, rel: { i: 0, side: 'below' } }]);
     eq('marks: no room below the chip, the disc takes a free corner', [low[1].left, low[1].top], [74, 14]);
 }
+// The slideshow's line-speed model: per format, a fixed cost per file plus a cost per megapixel.
+{
+    const a = src.indexOf('    function spFmt(url)');
+    const b = src.indexOf('    function spLoad()');
+    if (a < 0 || b < 0) { console.error('spFmt/spLoad markers not found'); process.exit(1); }
+    const S = new Function(src.slice(a, b) + '\nreturn {spFmt, spAdd, spPredict};')();
+    eq('speed: format from the extension', [S.spFmt('https://x/a.JPEG?w=1'), S.spFmt('/b.webp'), S.spFmt('/c'), S.spFmt('blob:https://x/1.png')], ['jpg', 'webp', 'other', 'other']);
+    eq('speed: unlearned under 3 samples', S.spPredict(S.spAdd(null, 1, 100, 300), 1), -1);
+    let s = null;
+    for (let i = 0; i < 40; i++) { const x = 0.5 + (i % 8) * 0.5; s = S.spAdd(s, x, 200 + 300 * x, 300); }
+    eq('speed: 200 ms a file + 300 ms a megapixel is recovered', Math.round(S.spPredict(s, 4)), 1400);
+    let o = null;
+    for (let i = 0; i < 10; i++) o = S.spAdd(o, 2, 600, 300);
+    eq('speed: one size only falls back to ms per megapixel', Math.round(S.spPredict(o, 3)), 900);
+    let d = null;
+    for (let i = 0; i < 600; i++) d = S.spAdd(d, 1, i < 300 ? 100 : 1000, 50);
+    eq('speed: old samples fade (n = 50)', S.spPredict(d, 1) > 990, true);
+}
 // The widget's pages: screens of whole pictures, and whether the page row is worth showing.
 {
     const a = src.indexOf('    // Pure: entries {y, h} in reading order');

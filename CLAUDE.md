@@ -30,7 +30,7 @@ point**; if a task genuinely spans two, read two.
 | the settings panel, stored settings, the manager's menu | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
 | anything stored, privacy mode, Forget, the stored-data window | [`docs/PRIVACY.md`](docs/PRIVACY.md) |
 | the test page, the `debug` log, the Browser pane's many lies | [`docs/TESTING.md`](docs/TESTING.md) |
-| the browse (`tour` in the code) and the ◀ ▶ widget that starts it | [`docs/TOUR.md`](docs/TOUR.md) — its first lines give the user's two words, *browse* and *widget*; §1a is the scope — what a browse leaves out that a hover would show |
+| browsing (`tour` in the code), the ◀ ▶ widget that starts it, and the timed slideshow (▶ ❚❚, `play*`, §20) | [`docs/TOUR.md`](docs/TOUR.md) — its first lines give the user's two words, *browse* and *widget*; §1a is the scope — what a browse leaves out that a hover would show |
 | any banner-gate threshold | [`banner-test-sites.md`](banner-test-sites.md) — ~40 live pages measured in two browsers; every number in the gate sits next to a row |
 | the widget's position, or any floating widget shared with Forum Stumbler / RNFP | [`docs/WIDGET-DOCK.md`](docs/WIDGET-DOCK.md) — the shared `dock/us-dock.js`; never edit a synced copy |
 | which link is the next page, or whether a link is a pager control — shared with Forum Stumbler / Open Links in New Tab | [`docs/NEXT-PAGE.md`](docs/NEXT-PAGE.md) — the shared `shared/us-next.js`; never edit a synced copy |

@@ -1228,3 +1228,48 @@ screen size. The user rejected that; do not bring resolution back into it.
   for the tab, cleared when `pageHost()` changes. Top frame only; under `smallBelow` not counted.
 - The tooltip points at the settings panel's rule-health box when that box has entries (RESOLVER.md
   "Rule health").
+
+## 20. The slideshow — BUILT, v0.527.0 (user, 2026-12-08)
+
+The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`; IDs `S27`, `T44`, `T45`, `E81`.
+
+- **It is exactly a press of ▶ every `playDelay` s (default 5)**: `playTry()` calls `tourNav(1, false, true)`, so every
+  rule of a user step holds — the once-per-end hold, Endless crossing, Last, post end. Nothing else about browsing
+  changes (user: "everything else stays exactly the way it is now").
+- **The one button** is ▶/❚❚ (`playBtnMake`): on the widget after ▶, and on the gallery strip's picture row (the
+  widget hides in a gallery). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
+  status-bar button, no button on the clicked picture (user). Space toggles it while a preview is pinned (a clip with no
+  slideshow keeps Space as its own play/pause). Right-click ▶: `playAsk()`, a box to type the seconds; its host is in
+  `ours()` (or the preview's press-off-closes eats the outside press) and its input in `capOwns()` (or 0 - + zoom).
+- **Every step restarts the wait** (`playStepped()` at the end of `tourGo`), the user's too. A step that went
+  nowhere (a seam hold, `STEP_GAP_MS` after a user press) re-arms.
+- **Never steps to a picture whose original is not in** (`playReady`: gallery `hqTried && hit`; else `preFits(plGet)`
+  or `plHas`, an answer of "nothing bigger"). Checked when due, then again on each landing (`playPoke` from
+  `plDoneOne` and the gallery HQ landing) — no polling. `PLAY_WAIT_MAX_MS` (60 s) steps anyway: a gallery miss leaves
+  `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always.
+- **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
+- **Stops:** the last picture (the `Last picture` note, no wrap — `tourSeam`), Last / the queue's end (`galSeam`),
+  `tourEnd` (any close), `restoreFull` (leaving fullscreen; leaving it closes the window anyway, `T34`).
+  **Pauses** (with the ❚❚ splash): a press on the window except ⛶ (`onBoxDown`; click 2 of a double-click resumes,
+  so double-click still fills the screen and keeps playing), wheel or key zoom. A wheel flip in fullscreen or a
+  gallery is a step, not a pause.
+- **The ring** around ▶ fills over the wait (one CSS transition per step, no frames); it spins while due and waiting on
+  a download. The tip names the pace when the line slowed it.
+
+### Pace from the line (`sp*`, `playPace`)
+
+User's model: learn ms per pixel per file format while browsing normally; the pace then follows the sizes of the
+pictures coming up. Built as:
+- **Line time, not wall time.** `spTimed` wraps every picture `probe()` (not clips: those load metadata only). A
+  line clock `spV` advances 1/n ms per ms while n probes are in flight, so a file's share is its own line time:
+  6 parallel downloads do not read as 6× slow, and an idle preloader (buffer full) does not read as a slow line —
+  the naive pictures-per-second count did both. Under `SPEED_CACHED_MS` (15 ms wall) is a cache answer: skipped.
+- **Per format, a fixed cost per file plus a cost per megapixel** (`spAdd`/`spPredict`, a least-squares line,
+  samples weighted down so the last `SPEED_N` 300 count; one size only → ms per MP through zero). `all` pools the
+  formats for one not learned yet. Pure, asserted in `test-resolver.js`.
+- **Stored** as `hzSpeed` in `STORE_FREE`: no sites, no URLs (user: nothing sensitive), so privacy mode does not hold it.
+- **Pace** = max(delay, mean estimate of the shown picture and the next `PLAY_AHEAD` 10 with a known size ÷
+  `PLAY_SHARE` 0.9), moved at most `PLAY_EASE_MS` 0.5 s a picture (user: no sudden jolt at a gallery of bigger files).
+  Taking 90 % of what the line delivers is what makes the buffer grow, so a later skip is instant.
+- **Not built, on purpose:** the user's "drop clip samples when a clip page is skipped after ≤ 5" — clips are never
+  sampled, and each format has its own line, so clips cannot slow the pictures.

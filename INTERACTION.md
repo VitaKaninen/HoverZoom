@@ -61,6 +61,7 @@ v0.126.0. See the 2026-09-04 rows in `## Changes`.
 | `S24` | volume column showing, placed (clip only) | placed | the pointer leaving it, after a delay |
 | `S25` | browse — placed, stepping through a queue of the page's pictures | placed | nothing |
 | `S26` | scrubbing — an arrow held, the counter running | transient | the held key |
+| `S27` | slideshow — browsing that presses ▶ by itself every `playDelay` s once the next original is in; playing or paused | placed | nothing |
 | `S16` | suppressed | gone | — |
 | `S17` | fading out | gone | — |
 
@@ -501,6 +502,8 @@ inert.
 | `T42` | `S10`/`S25` | The magnifier, then paste or drop the original's address | The window upgrades to it in place, and the pattern from the small address to the big one is kept for that image host (`E75`) |
 | `T40` | `S10`/`S25` | Drag a pinned window and let go (Ctrl held: no snapping) | It snaps to the window's corners and edge middles (16 px) and centre (40 px) on the axes the drag moved, and stays where it is dropped. A drop is kept for the tab (`sessionStorage`; for good under `position: remember`) and holds the axes moved — but only on an axis moved 40 px or more with 80 px (10%) of room to spare; otherwise nothing is remembered (`E64`) |
 | `T43` | `S05`/`S06`/`S10`/`S25` | Middle-click the window | The original (`view.url`) saves to the browser's download folder with no dialog; the window is left as it was — a hover preview is not pinned (`E76`) |
+| `T44` | any / `S25` | ▶ beside the widget's ▶ (or on the gallery strip), or Space on a pinned picture | `S27`, from the widget's number if nothing was open; again: paused, again: playing. A large faded ❚❚ / ▶ flashes over the window. Right-click ▶: type the seconds |
+| `T45` | `S27` | A press on the window (not ⛶), wheel or key zoom | `S27` paused, ❚❚ flashes; click 2 of a double-click resumes it (fullscreen goes on playing) |
 | `T25` | — | *Retired in v0.34.0.* Moving the window used to freeze its size as a ceiling; it no longer touches the size at all (`E22`) |
 
 ---
@@ -584,6 +587,7 @@ this table is a table.
 | `E76` | Middle-click on the window saves the original to the default download folder (`GM_download`, no dialog) | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E79` | **A middle press on the hovered thumbnail saves its original** (v0.343.0): shown → saved at once; still loading → the press is held (`saveOnShow`) and the load is not cancelled, and it saves the moment it paints. The link never opens a tab. Before, it cancelled the load and went through to the link | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E80` | **The preview is above everything the page has** (v0.525.0): it and every host of ours after it in the tree live in the browser's top layer, re-shown in tree order (`topRestack`), so a site's popover, modal dialog or own z-index never covers it, while the widget, the settings panel, the gallery's top layer, Downloads and tips stay above it. Other userscripts' docked widgets now sit under it. The page's own fullscreen still covers us | [`docs/VIEWER.md`](docs/VIEWER.md) |
+| `E81` | The slideshow is a timed press of ▶: every step rule holds; it stops at the last picture (no wrap), on any close or leaving fullscreen; it never steps to an original not yet loaded, and the line's learned speed per format can only slow it, eased 0.5 s a picture | [`docs/TOUR.md`](docs/TOUR.md) §20 |
 | `E77` | **Fullscreen on a site that scrolls along with the browse does not set `overflow:hidden`** (v0.273.0) — only `scrollbar-width:none`, which is what frees the strip there (`E42`). The lock stopped the page loading more: the walk reached the bottom, nothing came, and leaving fullscreen loaded the batch | [`docs/TOUR.md`](docs/TOUR.md) §9 |
 | `E78` | **A press or wheel on the gallery's top layer never reaches a preview under it** (v0.331.0): `pointInPreview` is a coordinate test, so the clicked picture over a preview saved it on a middle press instead of closing the gallery. `galTopAt` excludes the clicked picture, its strip, its menu and the download strip | [`docs/GALLERY.md`](docs/GALLERY.md) |
 | `E10` | The status bar fades itself out | [`docs/VIEWER.md`](docs/VIEWER.md) |
