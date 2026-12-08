@@ -87,7 +87,8 @@ without; d7 (10 in HTML) "needed now" at once. The step-past jump is not live-te
 **Built (v0.459.0):** L10 order — `hwOrder`: outward from the hovered picture in page order (after before before),
 spliced ahead of the first `page` job (M2 line 2 before M1). L8's L1 — `nextSingles`: before the lists, the fetched
 page's first N `galPick` items (covers included) via `galResolve`, tag `next`; N = this page's pictures within its
-first 2 screens (assumption: no layout on a fetched page, so this page's count stands in). M10 — `galL17First`: with
+first 2 screens (user 2026-12-08: at a page's end, load the next 2 screens of full size; no layout on a fetched page,
+so this page's count stands in). M10 — `galL17First`: with
 G: pressed `galWantN` adds no page ahead until `ahG.first` = the next gallery (set by `ahGalAhead` when its first
 gallery's L17 is done, then `galFeed`); `galShow` builds one page, not two. Checked: `hwOrder` in node; live
 in the pane, not isolable (L1 had already loaded the on-screen pictures); L8 and M10 not live-tested (TEST-PLAN 7.12j–l).
