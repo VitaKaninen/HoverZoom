@@ -6,7 +6,8 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
+None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0. The user said the **full-buffer topic**
+(how far ahead/back pictures are kept loaded) is to be taken up in a new chat; wait for them to raise it.
 
 ## Open bugs
 
@@ -17,6 +18,12 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
 - girlstop gallery hover shows the thumbnail itself (AVIF bytes path failed). v0.520.0 added `typedBlob()` (candidate)
   and the debug line `gallery preview: only the thumbnail itself {tries}`. User to retest with debug on; the `tries`
   give the cause.
+- Gallery: a click on ⛶ closed the gallery (user, v0.527.0) — not reproduced.
+- Gallery corner picture can't be resized, and portrait pictures drop to one row, mostly on Win7 (user) — not
+  reproduced. Suspects: handles stacked under the picture, a stale `galGridM` with n=1. v0.528.0 logs
+  `gallery: corner picture pressed {corner, hit, rows, ...}` under debug; ask the user for that line.
+- Chip preview slow after switching back from another app — unverified; suspect the browser dropping decoded
+  pictures while covered. "Show all the thumbnails at once" was offered as a fix, not answered.
 - Unexplained: one FS release run had a single test failure near `page-walk`'s learned-address cases; 25 reruns
   never repeated it.
 
@@ -35,6 +42,10 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0.
   (`E21` vs `growBox`). Waits on a yes.
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)
+
+- v0.528.0–v0.529.0 slideshow round (TEST-PLAN 11b.1–11b.11): the picture fade and the "dip" fade (the pane is
+  hidden, so CSS transitions never ran); fullscreen widget fade-in/out timing; `ptrOnScene` gating with another
+  app on top; the gallery strip's chevrons were not looked at.
 
 - v0.525.0 top layer (VIEWER.md `E80`): our own fullscreen (preview and gallery) restacking over `<html>` — the pane
   would not pin from synthetic clicks; a page's own fullscreen (YouTube) still covering the widget; the gallery's
