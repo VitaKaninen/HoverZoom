@@ -10,7 +10,13 @@ the sections below (open items only) instead of keeping them as history.
   ways before the fix; the fix (GALLERY.md "galFlyZ moves") covers the gallery's corner picture only. If they still
   see none, ask: gallery open or not, and which browser.
 - **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
-  words, and remove each as it is decided. (The video-pages one was answered by v0.531.0.)
+  words, and remove each as it is decided. Answered 2026-12-08: video pages (→ v0.531.0 "Browsing includes"), L8's
+  two screens (kept), split downloads (→ v0.532.0). **Last asked, not answered yet:** "when you turn Hover Zoom off
+  for a site, should its queued gallery downloads stop too?" (the Downloads-queue half of "Galleries per site").
+- **Handoff 2026-12-08 (session hit 339k):** built v0.530.0 (fullscreen widget fade survives the corner picture's
+  restack), v0.531.0 (videoMode = what the browse takes; hover always plays; Loading… on the thumbnail; yellow
+  skip count; hover streak L27), v0.532.0 (split video saves). Not live-tested: TEST-PLAN 11b.11's slow-fade step,
+  11c.1–11c.4, 9b.5g.
 - The **full-buffer topic** (how far ahead/back pictures are kept loaded): saved for later (user, 2026-12-08); wait
   for them to raise it.
 
