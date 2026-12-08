@@ -41,7 +41,6 @@ come back; nothing to do about them now.
 - Galleries per site (v0.523.0): per-page patterns / a manage list — not built, recommended waiting. The Downloads
   queue keeps running when a site is turned off (said so; no answer).
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail re-fetched as bytes.
-- Parallel ranged chunks to beat a per-download server cap — mentioned, not asked for (log first).
 - L24: a clip cell already shows the site's still, so L24 for clips is only the label (PRELOAD.md "Built (v0.449.0)").
 - Flickr album lists: covers are background `div`s with text, refused by `backgroundGate`; a look-through was tried
   and reverted (gained nothing).

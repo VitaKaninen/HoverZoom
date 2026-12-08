@@ -1038,6 +1038,29 @@ A queue that ends clean is still a pointer toast (`dlqEndSay`).
 - Doors' rings exist only on doors carrying a ▦ chip (the chip's pill is where they go); a gallery queued from a
   door without one has no door ring.
 
+## Split video saves (v0.532.0, user 2026-12-08)
+
+A video save (`SAVE_VIDEO_RE`, from `saveOriginal`: ⤓ queue and middle-click) goes through `splitSave` first: the
+file in `SPLIT_CHUNK` (4 MB) ranged pieces, `SPLIT_PAR` (4) at once by `GM_xmlhttpRequest`, joined into one Blob and
+saved by `saveBlob`. Why: some sites cap each download (~400 KB/s on pmatehunter, 9b.5e); pieces in parallel beat
+the cap. It returns false — and the old single `GM_download`, which streams to disk, runs — when:
+- the site's verdict in `hoverZoomSplit` (STORE_LEARN, keyed by `pageHost()`) is `no` or `off`;
+- the first piece comes back whole (200: no ranges → `no`) or refused (429/503 → push-back);
+- the file is over `SPLIT_MAX` (1.5 GB: the pieces are held in memory until joined);
+- a piece fails three times.
+
+**The test is the save itself, no separate log** (user: you know at once). Images are too small to show a cap, so
+the first video saved on a site decides: the first piece's speed alone vs. the rest's with 4 at once; under
+`SPLIT_GAIN` (1.5×) faster → `no` (single downloads; re-tried after `SPLIT_NO_DAYS` 30), else `yes`. Files with
+fewer than 4 pieces after the first decide nothing.
+
+**Push-back** (any piece after the first failing: 429, 403, 503, an error, a stall, or a 200 instead of the piece):
+the other workers stop after their piece, worker 0 finishes the file one piece at a time (2 s apart, the failed
+piece retried, 3 tries), and `splitPushed` rests the site: `off` for `SPLIT_OFF_DAYS` (1) or `SPLIT_OFF_VISITS` (5)
+page loads of the site (`splitVisit` at boot), whichever ends first; each push-back doubles both (`k`, cap ×32).
+This is back-off logic without a request log, against REQUEST-LOG.md's rule — the user asked for it directly.
+Test: `test-pages/split-save.html` (TESTING.md "Clips and videos fixture" for the `/big/` route).
+
 ## Endless (v0.359.0, user; INTERACTION.md `G12`)
 
 `cfg.galleryEndless` (remembered; ☐ Endless at the clicked picture's bottom-left (Show all galleries, `galleryEndlessViewed` / `galEndlessViewedSet`, only in the menu and Settings since v0.433.0 (user), tip `GAL_ALL_TIP`: the traffic it costs),

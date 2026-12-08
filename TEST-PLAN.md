@@ -577,6 +577,10 @@ Turn Endless back on afterwards.
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".
+9b.5g **Split video saves** (v0.532.0). On a site with a speed cap per download (pmatehunter), save a large video
+     (⤓ or middle-click) and watch its row in the Downloads window. **Expect:** after the first few MB the speed
+     roughly triples or quadruples; the file plays. Privacy → *Open…* lists "Sites that take videos saved in pieces"
+     with the site as `yes`. If the site refuses (`off`), the save still finishes at the old speed.
 9b.5c **Forget and stored data.** Privacy → *Open…* lists each record with its size; View shows it, Delete
      removes it, Close reloads the page. *Forget → Last hour* after looking through a gallery: its tick is gone
      after the reload, older ticks stay.

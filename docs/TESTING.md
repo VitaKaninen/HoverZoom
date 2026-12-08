@@ -362,6 +362,13 @@ the number grows a second after load. **`?slow=` works on ranged requests too** 
 ranges; the probe and the window's own load each wait. Chrome then reuses the probe's bytes, so for the label give
 the link a fresh `?slow=…&z<n>` before each hover. Set `videoMode` in `localStorage.hoverZoomSettings` and reload.
 
+`/big/<name>.mp4?mb=N&cap=K&one=1` (test-server.py): a real clip padded to N MB with a `free` box (it previews),
+each response capped at K KB/s, `one` = 429 while another request for that path is in flight.
+`test-pages/split-save.html` drives split saves: set `saveFolderAsked: true` (or `prompt()` kills the save), clear
+`localStorage.hoverZoomSplit`, hover a tile, dispatch a middle `mousedown`/`mouseup`/`auxclick` on its `<img>`; the
+blob lands in `window.__saved`. Measured v0.532.0: 24 MB at a 400 KB/s cap, 33 s in pieces (405 → 1012 KB/s; the
+pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s whole, bytes identical.
+
 ## Gallery fixtures — traps (2026-11-12)
 
 - **Fixture galleries other than `door-grow.html` have no script inside**, so their frames never report, and two of

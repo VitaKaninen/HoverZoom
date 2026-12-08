@@ -5,6 +5,9 @@
     /rotate.php        a forum's "random image" endpoint: what it returns depends on
                        the query, so dropping the query asks a different question
     Range: bytes=a-b   answered with 206, as an image CDN does (the duplicate check's ranged GET)
+    /big/<name>.mp4    letterbox.mp4 padded with a `free` box to ?mb=N (default 20) MB, Range-aware;
+                       ?cap=K caps each response at K KB/s (a per-download cap); ?one=1 answers 429
+                       while another request for the same path is in flight (a site refusing pieces)
 
 `python -m http.server` cannot stall a response, and without stalling one there is no
 way to see the resolve spinner locally: every probe against localhost finishes in
@@ -27,7 +30,9 @@ of a url the document already displays does not hit the network at all, no-store
 """
 
 import os
+import struct
 import sys
+import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -43,6 +48,10 @@ BANNER = "banner-1200x125.jpg"
 GENERAL = "sidebar-600x600.jpg"
 
 
+BIG_LOCK = threading.Lock()
+BIG_LIVE = {}
+
+
 class SlowHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if urlparse(self.path).path.startswith("/limited/"):
@@ -51,9 +60,63 @@ class SlowHandler(SimpleHTTPRequestHandler):
             return self.serve_rotating()
         if urlparse(self.path).path.startswith("/many/"):
             return self.serve_many()
+        if urlparse(self.path).path.startswith("/big/"):
+            return self.serve_big()
         if self.headers.get("Range", "").startswith("bytes="):
             return self.serve_range()
         return SimpleHTTPRequestHandler.do_GET(self)
+
+    def serve_big(self):
+        q = parse_qs(urlparse(self.path).query)
+        path = urlparse(self.path).path
+        mb = float(q.get("mb", ["20"])[0])
+        cap = float(q.get("cap", ["0"])[0]) * 1024
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-images", "letterbox.mp4"), "rb") as fh:
+            head = fh.read()
+        size = max(len(head) + 8, int(mb * 1048576))
+        pad = size - len(head)
+        body_head = head + struct.pack(">I", pad) + b"free"
+        with BIG_LOCK:
+            busy = BIG_LIVE.get(path, 0)
+            if q.get("one") and busy:
+                self.send_response(429)
+                self.send_header("Retry-After", "60")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            BIG_LIVE[path] = busy + 1
+        try:
+            start, end = 0, size - 1
+            rng = self.headers.get("Range", "")
+            if rng.startswith("bytes="):
+                a, _, b = rng[6:].partition("-")
+                start = int(a or 0)
+                end = min(int(b) if b else size - 1, size - 1)
+                self.send_response(206)
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            else:
+                self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.end_headers()
+            pos, step = start, 65536
+            while pos <= end:
+                n = min(step, end - pos + 1)
+                chunk = bytearray(n)
+                lo = max(pos, 0)
+                if lo < len(body_head):
+                    part = body_head[lo:min(len(body_head), pos + n)]
+                    chunk[0:len(part)] = part
+                self.wfile.write(bytes(chunk))
+                pos += n
+                if cap:
+                    time.sleep(n / cap)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        finally:
+            with BIG_LOCK:
+                BIG_LIVE[path] -= 1
 
     def serve_range(self):
         # A single "bytes=a-b" range answered with 206, as an image CDN does. ?slow= applies: a <video> only ever asks for ranges.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.531.0
+// @version      0.532.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -343,7 +343,7 @@
     const STORE_FREE = [KEY, PRIV_KEY, UNDO_KEY, FORGOT_KEY, 'hzSpeed'];     // hzSpeed: line speed per file format, no sites or URLs
     const STORE_FREE_PREFIX = ['hzDl', 'hzHeldDisk:'];      // the download queue works across tabs; dropped once its tab is gone
     const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom'];
-    const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'ruleHealth',
+    const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'hoverZoomSplit', 'ruleHealth',
         'hoverZoomPos', 'hoverZoomDock', 'hoverZoomGalleryAnchor', 'hoverZoomSaveCounts'];
     const CFG_LEARN = ['avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'badgeAreas', 'pagerAreas',
         'doorScanned', 'galleryHosts', 'videoDelays', 'siteAudio'];
@@ -634,7 +634,7 @@
         const names = { hoverZoomGallerySeen: 'Galleries you looked through', hoverZoomGalleryVisited: 'Gallery pages you opened',
             hoverZoomGallerySaved: 'Gallery pictures you saved', hoverZoomGallerySavedFrom: 'Galleries you saved from',
             hoverZoomHoverPattern: 'Where in galleries you look, per site', hoverZoomSizeTrust: 'Thumbnail size checks, per site',
-            hzHtmlWhole: 'Sites whose pages are read whole', hoverZoomNoRush: 'Sites that refused fast loading',
+            hzHtmlWhole: 'Sites whose pages are read whole', hoverZoomNoRush: 'Sites that refused fast loading', hoverZoomSplit: 'Sites that take videos saved in pieces',
             ruleHealth: 'Built-in rules that keep missing, per site', hoverZoomPos: 'Window places', hoverZoomDock: 'Widget places',
             hoverZoomGalleryAnchor: 'Gallery picture places, per site', hoverZoomSaveCounts: 'Save name counters',
             hoverZoomReqLog: 'Request log', hoverZoomPredict: 'Gallery prediction log', hoverZoomPressed: 'Gallery links being checked',
@@ -7281,6 +7281,116 @@
         });
     }
 
+    // ---- split video saves: SPLIT_PAR pieces at once where the site takes it and it is faster (GALLERY.md "Split video saves")
+    const SPLIT_KEY = 'hoverZoomSplit';
+    const SPLIT_CHUNK = 4194304, SPLIT_PAR = 4, SPLIT_MAX = 1610612736, SPLIT_GAIN = 1.5;
+    const SPLIT_OFF_DAYS = 1, SPLIT_OFF_VISITS = 5, SPLIT_OFF_CAP = 32, SPLIT_NO_DAYS = 30, SPLIT_DAY_MS = 86400000;
+
+    function splitAll() { try { return JSON.parse(hzGet(SPLIT_KEY, '') || '{}') || {}; } catch (e) { return {}; } }
+    function splitPut(h, v) {
+        const all = splitAll();
+        if (v) all[h] = v; else delete all[h];
+        try { hzSet(SPLIT_KEY, JSON.stringify(all)); } catch (e) { /* costs one more test, nothing else */ }
+    }
+    // This site's verdict: 'try' (unknown, or due a retry), 'yes', 'no' (no gain or no pieces) or 'off' (resting after a push-back).
+    function splitState(h) {
+        const e = splitAll()[h];
+        if (!e) return 'try';
+        if (e.s === 'off') return Date.now() >= e.until || e.left <= 0 ? 'try' : 'off';
+        if (e.s === 'no') return Date.now() - e.at > SPLIT_NO_DAYS * SPLIT_DAY_MS ? 'try' : 'no';
+        return e.s;
+    }
+    // A push-back: whole downloads here for SPLIT_OFF_DAYS or SPLIT_OFF_VISITS page loads, whichever ends first; doubled for each one.
+    function splitPushed(h, why) {
+        const e = splitAll()[h], k = Math.min(((e && e.k) || 0) + 1, 6), m = Math.min(Math.pow(2, k - 1), SPLIT_OFF_CAP);
+        splitPut(h, { s: 'off', k: k, at: Date.now(), until: Date.now() + m * SPLIT_OFF_DAYS * SPLIT_DAY_MS, left: m * SPLIT_OFF_VISITS });
+        dbg('video saves: the site pushed back on pieces; whole downloads for a while', { host: h, why: why, days: m * SPLIT_OFF_DAYS, visits: m * SPLIT_OFF_VISITS });
+    }
+    // A page load of a site resting from split saves counts one visit down.
+    function splitVisit() {
+        const h = pageHost(), e = h && splitAll()[h];
+        if (e && e.s === 'off' && e.left > 0) { e.left--; splitPut(h, e); }
+    }
+
+    // Bytes a..b of url by the manager: {ok, blob, total, type} on a 206; whole: the server sent the whole file instead.
+    function splitGet(url, hd, a, b, ctl, onProg) {
+        return new Promise(function (res) {
+            let settled = false, t = 0, x = null;
+            const fin = function (v) { if (!settled) { settled = true; clearTimeout(t); res(v); } };
+            const stop = function (v) { try { if (x) x.abort(); } catch (e) { /* settled */ } fin(v); };
+            const arm = function () { clearTimeout(t); t = setTimeout(function () { stop({ ok: false, why: 'no bytes for ' + SAVE_STALL_MS / 1000 + ' s' }); }, SAVE_STALL_MS); };
+            arm();
+            try {
+                x = saveCtlKeep(ctl, GM_xmlhttpRequest({
+                    method: 'GET', url: url, responseType: 'blob', headers: Object.assign({}, hd, { Range: 'bytes=' + a + '-' + b }),
+                    onreadystatechange: function (r) { if (r.readyState >= 2 && r.status === 200) stop({ ok: false, whole: true, status: 200, why: 'the server sent the whole file' }); },
+                    onprogress: function (p) { arm(); if (onProg) onProg(p.loaded || 0); },
+                    onload: function (r) {
+                        if (r.status !== 206) { fin({ ok: false, status: r.status, whole: r.status === 200, why: 'HTTP ' + r.status }); return; }
+                        const hs = r.responseHeaders || '', m = /^content-range:\s*bytes\s+\d+-\d+\/(\d+)/im.exec(hs), ty = /^content-type:\s*([^;\r\n]+)/im.exec(hs);
+                        fin({ ok: !!r.response, blob: r.response, total: m ? +m[1] : 0, type: ty ? ty[1].trim() : '', status: 206 });
+                    },
+                    onerror: function (r) { fin({ ok: false, status: (r && r.status) || 0, why: 'network error' }); },
+                    onabort: function () { fin({ ok: false, why: 'stopped' }); },
+                }));
+            } catch (e) { fin({ ok: false, why: String(e) }); }
+        });
+    }
+
+    // A video saved in pieces, SPLIT_PAR at once; false when this site or file does not take it (the caller downloads it whole).
+    async function splitSave(url, quiet, done, page, fail, ctl) {
+        const h = pageHost();
+        if (typeof GM_xmlhttpRequest !== 'function' || typeof GM_download !== 'function' || !h) return false;
+        const st = splitState(h);
+        if (st === 'no' || st === 'off') return false;
+        const hd = saveHeaders(page);
+        saveStage(ctl, 'Starting…');
+        const t0 = performance.now();
+        const first = await splitGet(url, hd, 0, SPLIT_CHUNK - 1, ctl, function (n) { saveProg(ctl, n, 0); });
+        if (ctl && ctl.cut) return true;
+        if (!first.ok) {
+            if (first.whole) splitPut(h, { s: 'no', at: Date.now(), k: (splitAll()[h] || {}).k || 0 });
+            else if (first.status === 429 || first.status === 503) splitPushed(h, first.why);
+            dbg('video save: not in pieces', { host: h, why: first.why });
+            return false;
+        }
+        const total = first.total || first.blob.size;
+        if (total > SPLIT_MAX) return false;
+        const t1 = performance.now(), one = first.blob.size / Math.max(1, t1 - t0);
+        const got = [first.blob], starts = [];
+        for (let a = SPLIT_CHUNK; a < total; a += SPLIT_CHUNK) starts.push(a);
+        const todo = starts.map(function (a, i) { return i + 1; }), tries = {}, live = new Map();
+        let loaded = first.blob.size, pushed = '', failed = '';
+        const prog = function () { let n = loaded; live.forEach(function (v) { n += v; }); saveProg(ctl, n, total); };
+        const worker = async function (id) {
+            while (todo.length && !failed && !(ctl && ctl.cut)) {
+                if (pushed && id > 0) return;
+                const i = todo.shift(), a = starts[i - 1], b = Math.min(total, a + SPLIT_CHUNK) - 1;
+                const r = await splitGet(url, hd, a, b, ctl, function (n) { live.set(i, n); prog(); });
+                live.delete(i);
+                if (ctl && ctl.cut) return;
+                if (r.ok && r.blob.size === b - a + 1) { got[i] = r.blob; loaded += r.blob.size; prog(); continue; }
+                todo.unshift(i);
+                tries[i] = (tries[i] || 0) + 1;
+                if (!pushed) { pushed = r.why || 'a piece failed'; splitPushed(h, pushed); }
+                if (tries[i] > 2) { failed = r.why || 'failed'; return; }
+                await sleep(2000);
+            }
+        };
+        await Promise.all(starts.slice(0, SPLIT_PAR).map(function (a, k) { return worker(k); }));
+        while (todo.length && !failed && !(ctl && ctl.cut)) await worker(0);     // a piece put back after the others stopped
+        if (ctl && ctl.cut) return true;
+        if (failed) { dbg('video save in pieces failed; downloading it whole', { host: h, why: failed }); return false; }
+        if (!pushed && starts.length >= SPLIT_PAR) {
+            const many = (total - first.blob.size) / Math.max(1, performance.now() - t1);
+            splitPut(h, { s: many >= one * SPLIT_GAIN ? 'yes' : 'no', at: Date.now(), k: (splitAll()[h] || {}).k || 0 });
+            dbg('video save in pieces', { host: h, oneKBs: Math.round(one * 1000 / 1024), manyKBs: Math.round(many * 1000 / 1024), verdict: many >= one * SPLIT_GAIN ? 'faster: keep splitting' : 'no faster: whole downloads here' });
+        }
+        saveStage(ctl, 'Saving…');
+        saveBlob(new Blob(got, { type: first.type || 'video/mp4' }), saveName(url, page), quiet, done, url, page, fail, ctl);
+        return true;
+    }
+
     // A save in flight that a hover may stop (the ⤓ queue's): its request handles, aborted at once if it was stopped first.
     function saveCtlKeep(ctl, h) {
         if (!ctl || !h || typeof h.abort !== 'function') return h;
@@ -7344,8 +7454,8 @@
         let held = heldBlobs.get(url);
         if (!held && quiet && !/^(data|blob):/.test(url)) { const b = await heldGet(url); if (b) { held = { blob: b }; dbg('saving kept bytes from disk', url); } }
         const asServed = function () { if (held) saveHeld(held.blob, url, quiet, done, page, fail, ctl); else saveAsServed(url, quiet, done, page, fail, ctl); };
+        if (!held && SAVE_VIDEO_RE.test(url) && !/^(data|blob):/.test(url)) { if (!(await splitSave(url, quiet, done, page, fail, ctl))) asServed(); return; }     // never converted
         if (cfg.saveConvert === 'off' || (!held && typeof GM_xmlhttpRequest !== 'function') || /^(data|blob):/.test(url)) { asServed(); return; }
-        if (!held && SAVE_VIDEO_RE.test(url)) { asServed(); return; }     // never converted: one download, no fetch first
         const row = !!(ctl && ctl.row);
         if (!fail && !row) toast('Saving…', 60000);
         let buf = null;
@@ -24511,6 +24621,7 @@
     }
 
     if (isTopFrame) setTimeout(areaAgeAll, 0);
+    if (isTopFrame) setTimeout(splitVisit, 0);
     if (isTopFrame) setTimeout(missArrive, 0);
     if (isTopFrame) setInterval(privTick, 1000);
     if (isTopFrame && typeof GM_addValueChangeListener === 'function') {

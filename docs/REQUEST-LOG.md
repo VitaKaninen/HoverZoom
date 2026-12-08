@@ -80,6 +80,8 @@ UTC as local, so local would be ambiguous).
 - `hardBlock()` adds a `norush set` row. `hzLog()` re-reads `cfg.logRequests` on every call
   (another tab may have changed it). HZ calls no `start()` since the gallery preload went (v0.291.0); its requests are per picture.
 - **Hover Zoom's one-at-a-time list has no undo** — nothing ever deletes from `hoverZoomNoRush`.
+- **Exception, user 2026-12-08: split video saves back off with no log** (`hoverZoomSplit`, GALLERY.md "Split video
+  saves") — the save's own first seconds are the measurement.
 - Settings → Diagnostics: the switch, the count, Copy for sharing / Show / Clear.
 - The test page stubs no `GM_xmlhttpRequest`, so `rangeGet` returns null and `diagnose()` can only
   answer `unknown` there. `test-server.py` refuses anything under `/limited/` with 429 +
