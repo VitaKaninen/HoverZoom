@@ -680,6 +680,8 @@ Turn Endless back on afterwards.
      move brings them back over the preview; resting on them keeps them. With the settings panel open over the
      preview, moving on the panel changes nothing (bar and widgets stay as they were); nor does moving over the
      browser while another program is the active window.
+     Set *seconds the widgets take to fade out* to 2 and *come back* to 1. **Expect:** both are slow, visible fades,
+     for the corner picture too — never a jump (v0.530.0).
 
 ---
 

@@ -6,10 +6,18 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0. The user said the **full-buffer topic**
-(how far ahead/back pictures are kept loaded) is to be taken up in a new chat; wait for them to raise it.
+- **Widget fade (v0.530.0)**: the user saw no fade either way. In Chrome the preview-fullscreen fade ran fine both
+  ways before the fix; the fix (GALLERY.md "galFlyZ moves") covers the gallery's corner picture only. If they still
+  see none, ask: gallery open or not, and which browser.
+- **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
+  words, and remove each as it is decided.
+- The **full-buffer topic** (how far ahead/back pictures are kept loaded): saved for later (user, 2026-12-08); wait
+  for them to raise it.
 
 ## Open bugs
+
+The user (2026-12-08): these mostly appear after the script has run a while and they switch tabs or programs and
+come back; nothing to do about them now.
 
 - Commons: each hover probes two non-pictures 4× each — the `File:` page link (`looksLikeImage` passes
   `/wiki/File:X.jpg`) and a `thumb.wikimedia.org` URL with `/thumb` dropped but `250px-` kept (some rule other than
@@ -23,7 +31,8 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0. The u
   reproduced. Suspects: handles stacked under the picture, a stale `galGridM` with n=1. v0.528.0 logs
   `gallery: corner picture pressed {corner, hit, rows, ...}` under debug; ask the user for that line.
 - Chip preview slow after switching back from another app — unverified; suspect the browser dropping decoded
-  pictures while covered. "Show all the thumbnails at once" was offered as a fix, not answered.
+  pictures while covered. "Show all the thumbnails at once" was rejected: it keeps the delay and hides the early
+  pictures. The user wants each picture to appear as soon as it can.
 - Unexplained: one FS release run had a single test failure near `page-walk`'s learned-address cases; 25 reruns
   never repeated it.
 
@@ -43,9 +52,8 @@ None open. The preload plan (PRELOAD.md "Plan") is built through v0.460.0. The u
 
 ## Not live-tested (TEST-PLAN ids; run on a real site when the area is touched)
 
-- v0.528.0–v0.529.0 slideshow round (TEST-PLAN 11b.1–11b.11): the picture fade and the "dip" fade (the pane is
-  hidden, so CSS transitions never ran); fullscreen widget fade-in/out timing; `ptrOnScene` gating with another
-  app on top; the gallery strip's chevrons were not looked at.
+- v0.528.0–v0.529.0 slideshow round (TEST-PLAN 11b.1–11b.11): `ptrOnScene` gating with another app on top; the
+  gallery strip's chevrons were not looked at. (Picture fades: user confirmed working.)
 
 - v0.525.0 top layer (VIEWER.md `E80`): our own fullscreen (preview and gallery) restacking over `<html>` — the pane
   would not pin from synthetic clicks; a page's own fullscreen (YouTube) still covering the widget; the gallery's

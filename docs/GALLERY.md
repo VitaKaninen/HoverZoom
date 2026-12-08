@@ -676,6 +676,8 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   the picture drops under the preview; a move wakes them (`fsWake`, document `mousemove`). 0 keeps them up. In
   `fsFadeInSec` 0.15, out `fsFadeOutSec` 0.4 (Browse tab). Only a move `ptrOnScene()` accepts counts: the browser the
   focused window, and not over another window of ours (settings, Downloads, a note) — user v0.529.0.
+  **`galFlyZ` moves `galFlyHost` in the tree, and a move kills a running fade** (v0.530.0): `fsSleep` fades first and
+  drops the picture once the fade-out has run (`fsZT`); `fsWake` moves it first and fades in a task later (`fsFade`).
 - **Under the preview unless the pointer is on it** (user, v0.336.0; a v0.335.0 fade was rejected):
   `.fly` and its corners live in `galFlyHost` (`galFlyLayer`), z max like the rest; at rest it sits
   between `galHost` and the preview's host in `<body>`, so tree order puts it over the cells and under

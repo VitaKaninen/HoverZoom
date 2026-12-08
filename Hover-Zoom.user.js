@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.529.0
+// @version      0.530.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -11871,7 +11871,7 @@
     }
 
     // ---- fullscreen: the page widget, the gallery's corner picture and its strip fade out once the pointer rests (fsIdleSec); over one of them, they stay.
-    let fsIdleT = 0, fsAsleep = false;
+    let fsIdleT = 0, fsAsleep = false, fsZT = 0;
 
     // A move the preview and its widgets react to: the browser is the active window and no other window of ours (settings, Downloads, a note) is under the pointer.
     function ptrOnScene(e) {
@@ -11897,8 +11897,9 @@
         fsIdleT = 0;
         if (fsAsleep) {
             fsAsleep = false;
-            fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + fsMs('fsFadeInSec', 0.15) + 'ms'; el.style.opacity = ''; });
-            if (galFly) galFlyZ();
+            clearTimeout(fsZT);
+            if (galFly) galFlyZ();      // moved while still invisible; a move kills a running fade
+            setTimeout(function () { if (!fsAsleep) fsFade(false); }, 0);
         }
         if (screenFull() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
     }
@@ -11907,8 +11908,18 @@
         if (!screenFull() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
         fsAsleep = true;
         if (!document.hasFocus()) return;
-        fsIdleEls().forEach(function (el) { el.style.transition = 'opacity ' + fsMs('fsFadeOutSec', 0.4) + 'ms'; el.style.opacity = '0'; });
-        if (galFly) galFlyZ();
+        const ms = fsFade(true);
+        if (galFly) fsZT = setTimeout(function () { if (fsAsleep && galFly) galFlyZ(); }, ms);
+    }
+    // Fade the fullscreen widgets out or back in; returns the time it takes.
+    function fsFade(out) {
+        const ms = out ? fsMs('fsFadeOutSec', 0.4) : fsMs('fsFadeInSec', 0.15);
+        fsIdleEls().forEach(function (el) {
+            void getComputedStyle(el).opacity;      // the start value, or a just-moved element jumps to the end
+            el.style.transition = 'opacity ' + ms + 'ms';
+            el.style.opacity = out ? '0' : '';
+        });
+        return ms;
     }
     if (isTopFrame) document.addEventListener('mousemove', fsWake, { capture: true, passive: true });
 
