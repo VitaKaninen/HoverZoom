@@ -34,6 +34,7 @@ Queues (each kind below names its own). They do not know about each other; all s
 | **On a hover (asked for, not ahead)** ||||
 | L9 | The hovered picture's full size | the pointer rests `hoverDelay`; in a gallery every AH line waits for it (`galPvWait`, ≤ `AH_PV_HOLD_MS` 8 s) | direct |
 | L10 | The section the hover is in: its on-screen pictures' full size, outward from the hovered one (`hwOrder`) | after a preview (`hwFill`), ahead of L1/L2; scrolled-away ones dropped | PL |
+| L27 | Hover streak: the next `HS_AHEAD` (6) clips/videos after the hovered one, buffered | `HS_AFTER` (3) clips/videos hovered on one page (`hsNote` after `showViewer`); ahead of L1/L2, kept by `hwFill` | PL `streak` |
 | L11 | Gallery preview: the hovered door's first page of thumbnails | door hovered 500 ms (`galLookOpen`) | direct |
 | **A gallery open (middle-click)** ||||
 | L12 | Thumbnails of the page on screen | at once, in list order (`galFeed`) | direct |

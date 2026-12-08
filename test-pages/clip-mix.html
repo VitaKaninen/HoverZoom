@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pictures, clips and videos</title>
+<!--
+  "Browsing includes" (videoMode) and the hover's Loading label. p1-p6 pictures; c1-c4 page clips;
+  s1-s3 thumbnails linking straight to an mp4 served 4 s late (clips: the window opens on the
+  thumbnail with "Loading..." pulsing); w1-w2 thumbnails linking to a watch page (videos).
+  Expect the widget's yellow (n): Pictures only -> 7 clips + 2 videos; clips -> 2 videos; all -> 0.
+-->
+<style>
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; }
+  .tile img, .tile video { width: 400px; height: 300px; display: block; object-fit: cover; }
+</style>
+<div class="grid">
+  <div class="tile"><img id="p1" src="/many/mix-p1.jpg?w=400&h=300"></div>
+  <div class="tile"><img id="p2" src="/many/mix-p2.jpg?w=400&h=300"></div>
+  <div class="tile"><img id="p3" src="/many/mix-p3.jpg?w=400&h=300"></div>
+  <div class="tile"><img id="p4" src="/many/mix-p4.jpg?w=400&h=300"></div>
+  <div class="tile"><img id="p5" src="/many/mix-p5.jpg?w=400&h=300"></div>
+  <div class="tile"><img id="p6" src="/many/mix-p6.jpg?w=400&h=300"></div>
+  <div class="tile"><video id="c1" autoplay muted loop playsinline src="/test-images/clip-2s.mp4?c1"></video></div>
+  <div class="tile"><video id="c2" autoplay muted loop playsinline src="/test-images/clip-2s.mp4?c2"></video></div>
+  <div class="tile"><video id="c3" autoplay muted loop playsinline src="/test-images/clip-2s.mp4?c3"></video></div>
+  <div class="tile"><video id="c4" autoplay muted loop playsinline src="/test-images/clip-2s.mp4?c4"></video></div>
+  <div class="tile"><a id="s1" href="/test-images/letterbox.mp4?slow=4&s1"><img src="/many/mix-s1.jpg?w=400&h=300"></a></div>
+  <div class="tile"><a id="s2" href="/test-images/letterbox.mp4?slow=4&s2"><img src="/many/mix-s2.jpg?w=400&h=300"></a></div>
+  <div class="tile"><a id="s3" href="/test-images/letterbox.mp4?slow=4&s3"><img src="/many/mix-s3.jpg?w=400&h=300"></a></div>
+  <div class="tile"><a id="w1" href="/watch?v=mix1"><img src="/many/mix-w1.jpg?w=400&h=300"></a></div>
+  <div class="tile"><a id="w2" href="/watch?v=mix2"><img src="/many/mix-w2.jpg?w=400&h=300"></a></div>
+</div>
+<script>
+  if (!localStorage.getItem('hoverZoomSettings'))
+    localStorage.setItem('hoverZoomSettings', JSON.stringify({ debug: true }));
+  var GM_getValue = function (key, dflt) {
+    var v = localStorage.getItem(key);
+    return v === null ? dflt : v;
+  };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  window.__saved = [];      // the download queue's saves, instead of files
+  window.__fail = null;     // a RegExp: saves whose URL matches it fail
+  var GM_download = function (d) { setTimeout(function () {
+    if (window.__fail && window.__fail.test(d.url)) { if (d.onerror) d.onerror({ error: 'not_succeeded' }); return; }
+    window.__saved.push(d.url); if (d.onload) d.onload(); }, 150); };
+  window.__xhr = [];        // GM_xmlhttpRequest calls: {url, range}; whole-file GETs are what a second download would be
+  var GM_xmlhttpRequest = function (o) {
+    var h = o.headers || {}, range = h.Range || h.range || '';
+    window.__xhr.push({ url: o.url, range: range });
+    fetch(o.url, { method: o.method || 'GET', headers: h }).then(function (r) {
+      var hs = ''; r.headers.forEach(function (v, k) { hs += k + ': ' + v + '\r\n'; });
+      var body = o.responseType === 'blob' ? r.blob() : o.responseType === 'arraybuffer' ? r.arrayBuffer() : r.text();
+      return body.then(function (b) {
+        if (o.onload) o.onload({ status: r.status, statusText: r.statusText, responseHeaders: hs, finalUrl: r.url,
+          response: b, responseText: typeof b === 'string' ? b : '' });
+      });
+    }, function (e) { if (o.onerror) o.onerror({ error: String(e) }); });
+    return { abort: function () {} };
+  };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+</script>
+<script src="../Hover-Zoom.user.js"></script>

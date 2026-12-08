@@ -628,9 +628,9 @@ be answered differently. They are different questions — the full argument is i
 [`GATES.md`](GATES.md) `E31`, including which half of the underlying test is robust and which
 will break. What the panel shows:
 
-- **Video to play in a preview** — a `pick()`, not a checkbox, because the answers are a ladder
-  rather than a yes/no: *Looping clips only* (default) ⊂ *Clips and videos* ⊂ *No video at all*.
-  Stored as `videoMode`: `'clips'` | `'all'` | `'none'`.
+- **Browsing includes** (Browse tab, v0.531.0) — a `pick()`: *Pictures only* ⊂ *Pictures and looping clips*
+  (default) ⊂ *Pictures, clips and full videos*. Stored as `videoMode`: `'none'` | `'clips'` | `'all'` (keys kept, no
+  migration). See "videoMode is the browse's scope" below; until v0.530.0 this row was *Play* on the Preview tab.
 - ~~**Preview on top of a video player**~~ — `previewOverPlayer`, added here and **removed in
   v0.62.0**. It could not do what its label promised: a real player is refused by
   `eligibleDirect()` before the setting is read, so ticking it only un-gated posters and
@@ -672,9 +672,24 @@ a WebP's `ANMF` chunk) on every candidate. **Not done, and not obviously wanted*
 is a picture, and previewing pictures is the entire purpose of the script. The label tells the
 truth instead, and the hint says so outright.
 
-**`videoMode: 'none'` and the ▶ are the same switch**, one stored and one per-tab:
-`videoPreviewsOn()` is `playVideos && cfg.videoMode !== 'none'`. Keeping them as one function is
-what stops a candidate being probed under one and displayed under the other.
+### videoMode is the browse's scope, not the hover's (user v0.531.0, reversing v0.59.0–v0.530.0)
+
+The user: the setting was always meant to say what the browse (widget, ◀ ▶, slideshow) steps through, never what a
+hover may play. Old reason it gated hovers: "video thumbnails previewing" was a complaint (`E31`), and `none` held
+animated GIFs still (`E32`). Answer now: a hover plays any clip or video, under every value; **the bar's ▶ (per tab,
+`playVideos`) is the one remaining stop**, and `videoPreviewsOn()` is `playVideos` alone, so the `E32` sniff runs only
+when it is off. A dormant or learned site player still refuses (`E61`, `videoLinkRefused`).
+
+- `mediaKind(el)`: a `<video>` or a link straight to a video file is a `'clip'`; a teaser card, a `VIDEO_LINK_RE`
+  link or a page read as a video page (`doorIsVideo`) is a `'video'`; the rest `'pic'`. `browseTakes(kind)` reads
+  `videoMode`. `tourPics()` drops what it refuses and counts it in `tourSkipped` — every list and every
+  loading-ahead line built on `tourPics` (browse, widget, L1/L2, L10) follows the setting with no code of its own.
+- The widget's yellow `(n)` adds the left-out clips and videos to the duplicates; its tip names both counts.
+- A hovered thumbnail of a clip or video with nothing found after `VLOAD_STILL_MS` (250) opens the window on the
+  thumbnail itself (`res.still`) with a pulsing "Loading…" (`vloadEl`, `vloadSync`); the video then gets the
+  thumbnail as `poster`, and the label stays until it can play (and on `waiting`).
+- The hover streak (L27, `hsNote`): `HS_AFTER` (3) clips or videos hovered on one page queue the next `HS_AHEAD` (6)
+  after the last one, whatever the setting, and buffer them (`plWarmVideo`, kept past `plVidsAhead`).
 
 **Migration is deliberately not faithful on the second control.** `migrate()` converts
 `previewVideos` → `videoMode` (`true` → `'all'`, `false` → `'clips'`), which is the question that

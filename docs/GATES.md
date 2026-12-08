@@ -60,13 +60,12 @@ questions with different right answers, and there is a third one underneath both
 |---|---|---|
 | Is the thing under the pointer an animated picture, or a player? | the media itself | `gifLike()` — no setting |
 | Am I standing on a player that is already on this page? | where I am | nothing — always refused |
-| Does this thumbnail lead away to a video page? | where it goes | `videoMode`, default **`clips`** |
+| Does this thumbnail lead away to a video page? | where it goes | the bar's ▶ only, since v0.531.0 (`videoMode` is the browse's, SETTINGS.md) |
 
-`videoMode` is a ladder: `none` (nothing animated reaches the frame — video files by URL, and
-animated GIF/WebP/APNG by sniffing the bytes, see [`RESOLVER.md`](RESOLVER.md) `E32`) ⊂ `clips`
-(animated clips, the default) ⊂ `all` (also a still that links to a video page). `none` is the
-stored form of the bar's play button — `videoPreviewsOn()` is `playVideos && videoMode !== 'none'`
-and is the single test every video *candidate* passes through, so the two cannot disagree.
+Until v0.531.0 `videoMode` was this ladder for hovers: `none` (nothing animated) ⊂ `clips` ⊂ `all` (also a still
+that links to a video page). Since then a hover acts as `all` always and `videoMode` only scopes the browse
+(SETTINGS.md "videoMode is the browse's scope"). `videoPreviewsOn()` is `playVideos` — the bar's ▶ — and is the
+single test every video *candidate* passes through. Where the paragraphs below say "under `clips`", read "with ▶ off".
 
 **The decomposition is what makes the imgur / gifwow / angryduck family work without naming
 them.** All three are a wall of short muted clips whose item page is another short muted clip;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.530.0
+// @version      0.531.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -263,7 +263,7 @@
         smallAvatars: true,         // a small, square picture whose original is big
         smallEmoji: true,           // an emoji: a plain enlargement beside the pointer at EMOJI_SIZE
         sizeGate: false,            // only preview when the original is bigger than what is drawn
-        videoMode: 'clips',         // 'none' | 'clips' (animated clips) | 'all' (+ links to a video page)
+        videoMode: 'clips',         // what the browse takes: 'none' pictures | 'clips' + clips | 'all' + full videos (browseTakes)
         skipFurniture: true,        // never preview the page's own furniture: its background, a
         siteMode: 'blacklist',      // 'blacklist' | 'whitelist'
         siteList: [],               // hostnames, matched by suffix
@@ -725,10 +725,10 @@
 
     let cfg = Object.assign({}, DEFAULTS, readSettings());
 
-    let playVideos = true;      // the tab's own copy of videoMode 'none', from the bar's play button
+    let playVideos = true;      // the bar's play button: off stops every clip and video in this tab
 
     // Anything that moves: the stored setting and the per-tab button ask the same question.
-    function videoPreviewsOn() { return playVideos && cfg.videoMode !== 'none'; }
+    function videoPreviewsOn() { return playVideos; }     // a hover plays anything; videoMode only shapes the browse (browseTakes)
 
     // What this page learned about sites is left out of the save while it records nothing (`recording`).
     function saveSettings() {
@@ -1188,6 +1188,7 @@
         L11: 'Hovered gallery\'s p1 thumbs', L12: 'Thumbs, page on screen', L13: 'Rest of gallery list (slow)', L14: 'HQ, rest of gallery',
         L16: 'HQ of clicked picture (corner)', L17: 'Next galleries\' thumbs p1–2', L18: 'Next gallery\'s p1 HQ', L19: 'Browse HQ',
         L20: 'Thumbs, next page', L21: 'Thumbs, page after that', L22: 'HQ ±3 around hovered gallery img', L23: 'HQ, page on screen', UC: 'Upgrade clips on the page on screen', L25: 'Full clips', L26: 'HQ of the places you usually look (learned)',
+        L27: 'Next clips/videos after hovering several',
     };
     const ACT_GAL = 'L12 L16 L20 UC:A L26:P L21 L23:A L14:A L25:A L17:E L18:EA L13', ACT_STEP = 'L12 L20 UC:A L26:P L21 L23:A L17:E L14:A L18:EA L13', ACT_PAGE = 'L1 L3 L4r1 L5r1 r2 r3 L2 L7';
     const ACT_M = {
@@ -3262,17 +3263,9 @@
         return { url: u.href, urls: urls, poster: p && looksLikeImage(p) ? p : null };
     }
 
-    // This site's pictures lead to galleries: a learned door area here, or a door area read as galleries this visit.
-    function siteHasGalleries() {
-        const e = (cfg.doorAreas || {})[pageHost()];
-        if (e && e.rules && e.rules.length) return true;
-        for (const k of galKindDone.values()) if (k === 'gallery') return true;
-        return false;
-    }
-
     // A link already read as a video page whose video a preview would play: never skipped unread.
     function videoPagePlays(href) {
-        return doorIsVideo(href) && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries());
+        return doorIsVideo(href) && videoPreviewsOn();
     }
 
     // ---- teaser clips: a card's own short clip of a longer video on the page it links to
@@ -3316,10 +3309,10 @@
         });
     }
 
-    // The card around el under videoMode 'all': the link that wraps its own clip (a <video> playing a plain file), or null.
+    // The card around el: the link that wraps its own clip (a <video> playing a plain file), or null.
     function teaserCard(el) {
         const a = el && closestAcross(el, 'a[href]');
-        if (!a || !videoPreviewsOn() || cfg.videoMode !== 'all') return null;
+        if (!a || !videoPreviewsOn()) return null;
         const v = a.querySelector('video');
         if (!v || a.querySelectorAll('img').length > 1) return null;
         const s = v.getAttribute('src') ? v : v.querySelector('source[src]');
@@ -3468,7 +3461,7 @@
             try { og = { url: new URL(vid, pageUrl.href).href }; } catch (e) { /* fall through */ }
         }
         const mv = !og && pageMainVideo(doc, pageUrl.href);
-        if (mv && videoPreviewsOn() && (cfg.videoMode === 'all' || siteHasGalleries())) og = { url: mv.url, mainVideo: true };     // a video page's one video
+        if (mv && videoPreviewsOn()) og = { url: mv.url, mainVideo: true };     // a video page's one video
         if (!og) {
             const img = metaContent(doc, ['og:image:secure_url', 'og:image', 'twitter:image:src',
                 'twitter:image']);
@@ -3990,6 +3983,9 @@
     let midSavedHref = '';
     const MID_RETRY_MS = 60000; // a save that never reported back may be pressed again after this
     let seamNoteEl = null, seamNoteTimer = 0, playSplashEl = null;
+    let vloadEl = null;         // "Loading…" over a clip or video's thumbnail until it plays
+    let vloadStill = false;     // the window shows the thumbnail while its clip or video loads
+    const VLOAD_STILL_MS = 250; // a clip not found by then: the window opens on its thumbnail
     let fsEl = null;            // the bar's fullscreen button
     let vctlEl = null, vgrpEl = null, vplayEl = null, vtimeEl = null, vseekEl = null,
         vrateEl = null, vmuteEl = null, vsoundEl = null, vvolEl = null, vvolInEl = null,
@@ -4397,6 +4393,11 @@
             // Docked: the bar sits BELOW the picture rather than on it, so it must be opaque —
             // a spilling image runs on under it and would otherwise show through.
             '.box.bardock .cap{background:#1e1e2e}',
+            '.vload{position:absolute;right:10px;bottom:' + (BAR_MIN_H + 2 * VCTL_GAP + VCTL_H) + 'px;z-index:40;padding:2px 9px;',
+            'border-radius:6px;background:rgba(17,17,27,.6);font:12px/18px system-ui,sans-serif;color:#cdd6f4;pointer-events:none;',
+            'animation:hzvload 1.4s ease-in-out infinite alternate}',
+            '.vload[hidden]{display:none}',
+            '@keyframes hzvload{from{opacity:.2}to{opacity:1}}',
             '.seamnote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;',
             'pointer-events:none;white-space:nowrap;color:#fff;font:600 22px/1.2 system-ui,sans-serif;',
             'text-shadow:0 0 3px #000,0 1px 8px rgba(0,0,0,.85);opacity:0;transition:opacity .5s ease}',
@@ -4576,6 +4577,15 @@
 
         box.appendChild(imgEl);
         box.appendChild(vidEl);
+        vloadEl = document.createElement('div');
+        vloadEl.className = 'vload';
+        vloadEl.textContent = 'Loading…';
+        vloadEl.hidden = true;
+        box.appendChild(vloadEl);
+        vidEl.addEventListener('playing', vloadSync);
+        vidEl.addEventListener('canplay', vloadSync);
+        vidEl.addEventListener('waiting', vloadSync);
+        vidEl.addEventListener('emptied', vloadSync);
         coverEl = document.createElement('canvas');
         coverEl.className = 'cover';
         coverEl.hidden = true;
@@ -5882,6 +5892,7 @@
         const seq = ++swapSeq;
         dropCover();
         if (blanked) unblank();
+        vloadStill = !!res.still;
         const wantsVideo = !!res.video;
         mediaEl = wantsVideo ? vidEl : imgEl;
         const idle = wantsVideo ? imgEl : vidEl;
@@ -5892,6 +5903,7 @@
         if (!wantsVideo && noReferrerHere()) imgEl.referrerPolicy = 'no-referrer';
         const want = res.display || res.url, was = imgEl.getAttribute('src');
         imgEl.style.visibility = '';
+        if (wantsVideo) { const pu = vidPosterFor(); if (pu) vidEl.poster = pu; else vidEl.removeAttribute('poster'); }
         mediaEl.src = want;   // a CSP-refused picture displays from bytes. See E49.
         revokeFlush();
         if (stage && !wantsVideo && was && was !== want) stageCover(want, seq);
@@ -5910,11 +5922,28 @@
             playVideo();
             syncVideoCtl();
         }
+        vloadSync();
+    }
+
+    // The page's thumbnail of what the preview is loading, as the video's poster; '' when there is none.
+    function vidPosterFor() {
+        const el = active || (tour && tour.el);
+        if (!el || !el.tagName) return '';
+        const u = el.tagName === 'VIDEO' ? el.poster : el.tagName === 'IMG' ? (el.currentSrc || el.src) : '';
+        return u && !/^blob:/.test(u) ? u : '';
+    }
+
+    // "Loading…" shows while the clip on screen has no frames to play.
+    function vloadSync(e) {
+        if (!vloadEl) return;
+        if (mediaEl !== vidEl) { vloadEl.hidden = !(vloadStill && mediaEl); return; }
+        const vid = !vidEl.hidden && !!vidEl.getAttribute('src');
+        vloadEl.hidden = !vid || (e && e.type === 'playing') || (vidEl.readyState >= 3 && !(e && e.type === 'waiting'));
     }
 
     function clearMedia(el) {
         if (!el) return;
-        if (el === vidEl) { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); }
+        if (el === vidEl) { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.removeAttribute('poster'); vidEl.load(); }
         else el.removeAttribute('src');
         revokeFlush();
     }
@@ -8216,7 +8245,7 @@
     function videoLinkRefused(el) {
         const why = videoLinkReason(el);
         if (!why) return null;
-        if (cfg.videoMode !== 'all') return why;
+        if (!videoPreviewsOn()) return why;
         if (dormantPlayer()) return why + ' — and this page holds a dormant player';
         return areaRule('ownPlayerAreas', domChain(el), pagePath()) ? why + ' — the site\'s own player has landed on thumbnails like this' : null;
     }
@@ -8385,7 +8414,7 @@
     // A video-link thumbnail we refused: watch whether the site's own player lands on it. Under a rule,
     // a full watch with no player is a strike. The pointer leaving is no evidence.
     function opWatch(el) {
-        if (opWatchEl === el || el.tagName === 'VIDEO' || cfg.videoMode !== 'all' || !videoLinkReason(el)) return;
+        if (opWatchEl === el || el.tagName === 'VIDEO' || !videoPreviewsOn() || !videoLinkReason(el)) return;
         opStop();
         opWatchEl = el;
         const rect = el.getBoundingClientRect(), chain = domChain(el), path = pagePath(), t0 = Date.now();
@@ -9136,7 +9165,7 @@
     function refusal(el) {
         let why;
         if (el.tagName === 'VIDEO') {
-            if (!videoPreviewsOn()) return 'a <video>, and video previews are off (videoMode: ' + cfg.videoMode + ')';
+            if (!videoPreviewsOn()) return 'a <video>, and playing is stopped in this tab (the bar\'s play button)';
             if (teaserFor(el)) return 'a card\'s teaser clip: its picture previews the full video';
             if (!gifLike(el)) return 'a <video> that is not a clip — ' + notGifBecause(el);
             if ((why = playerSurfaceReason(el))) return 'playerGate: ' + why;
@@ -9549,7 +9578,7 @@
         let resolving = false;  // the resolve has started; the ring belongs to it, not to the wait
         function paint(hit) {
             if (view && box.classList.contains('on')) upgradeViewer(hit);
-            else { showViewer(hit, pointer); dockSpinner(); hwStart(el); }
+            else { showViewer(hit, pointer); dockSpinner(); hwStart(el); hsNote(el); }
             if (pinOnShow === el) { pinOnShow = null; place(); }
             if (saveOnShow === el && view && view.url) { saveOnShow = null; midSaveUrl(view.url); }
         }
@@ -9570,6 +9599,11 @@
             if (sheet) { dbg('spriteGate: ' + sheet); dismiss(); return; }
             resolving = true;
             if (!holding) showSpinner();
+            const stillT = videoPreviewsOn() && el.tagName === 'IMG' && el.naturalWidth && activeShown && mediaKind(el) !== 'pic' ? setTimeout(function () {
+                if (got || holding || myToken.cancelled || active !== el || (view && box.classList.contains('on'))) return;
+                hideSpinner();
+                paint({ url: activeShown, w: el.naturalWidth, h: el.naturalHeight, still: true });
+            }, VLOAD_STILL_MS) : 0;
             if (!plGet(el)) { actMoment('M2', true); actLineSet('L9', 'run'); hoverFirst('a hover came first'); }     // M2: its own original before anything loading ahead
             const hh = hoverHold, rt = hoverRun(myToken);     // rt: the lookup goes on when the pointer leaves (user 2026-11-27)
             let got = false, last = null;
@@ -9598,6 +9632,8 @@
                 if (!got && !myToken.cancelled && active === el && myToken.failure)
                     await showFallback(el, myToken, myToken.failure);
             } finally {
+                clearTimeout(stillT);
+                if (vloadStill && active === el) { vloadStill = false; vloadSync(); }     // nothing better came: the thumbnail stays, not loading
                 if (!myToken.cancelled && !holding) hideSpinner();
             }
         }, keyed ? 0 : cfg.hoverDelay);
@@ -11012,18 +11048,39 @@
         return passRect(el).top + (window.scrollY || 0) < BANNER_TOP;
     }
 
+    // What a page element previews as: a 'pic', a 'clip' (a looping <video>), or a full 'video' its thumbnail leads to.
+    function mediaKind(el) {
+        if (el.tagName === 'VIDEO') return 'clip';
+        const a = closestAcross(el, 'a[href]');
+        if (a && isVideoUrl(a.href) && !doorIsVideo(a.href)) return 'clip';     // a video file itself: it plays like a clip
+        return teaserFor(el) || videoLinkReason(el) || (a && doorIsVideo(a.href)) ? 'video' : 'pic';
+    }
+
+    // Whether the browse (and its loading ahead) takes this kind, by videoMode.
+    function browseTakes(k) {
+        return k === 'pic' || cfg.videoMode === 'all' || (k === 'clip' && cfg.videoMode === 'clips');
+    }
+
     // Reused while the page key holds, like tourEntries(): one step asks several times. See TOUR.md §3.
     let picsMemo = null;
-    function tourPics(floor) {
+    let tourSkipped = { clip: 0, video: 0 };     // left out of the browse by videoMode, at the last read
+    // The page's browsable pictures; `every`: clips and videos the setting leaves out too.
+    function tourPics(floor, every) {
         const key = pageKey() + '|' + floor;
         const m = picsMemo;
-        if (m && m.key === key && m.cfg === cfg && Date.now() - m.t < TOUR_LIST_MS &&
-            m.pics.every(function (p) { return p.isConnected; })) return m.pics.slice();
+        if (m && m.key === key && m.cfg === cfg && m.mode === cfg.videoMode && Date.now() - m.t < TOUR_LIST_MS &&
+            m.every.every(function (p) { return p.isConnected; })) { tourSkipped = m.skipped; return (every ? m.every : m.pics).slice(); }
         const all = document.querySelectorAll('img,video');
-        const pics = [];
-        for (let i = 0; i < all.length; i++) if (tourWorthy(all[i], floor)) pics.push(all[i]);
-        picsMemo = { key: key, cfg: cfg, t: Date.now(), pics: pics };
-        return pics.slice();
+        const pics = [], any = [], skipped = { clip: 0, video: 0 };
+        for (let i = 0; i < all.length; i++) {
+            if (!tourWorthy(all[i], floor)) continue;
+            any.push(all[i]);
+            const k = mediaKind(all[i]);
+            if (browseTakes(k)) pics.push(all[i]); else skipped[k]++;
+        }
+        picsMemo = { key: key, cfg: cfg, mode: cfg.videoMode, t: Date.now(), pics: pics, every: any, skipped: skipped };
+        tourSkipped = skipped;
+        return (every ? any : pics).slice();
     }
 
     function countIn(node, pics) {
@@ -11155,9 +11212,9 @@
         if (m && m.key === key && m.tour === tour && Date.now() - m.t < TOUR_LIST_MS &&
             (!tour || (m.scope === tour.scope && m.level === tour.level && m.postOnly === tour.postOnly &&
                 m.mainOnly === tour.mainOnly)) &&
-            m.cfg === cfg && m.list.every(function (e) { return !e.el || e.el.ownerDocument !== document || e.el.isConnected; })) return tourDedupe(tourRoll(m.list.slice()), true);
+            m.cfg === cfg && m.mode === cfg.videoMode && m.list.every(function (e) { return !e.el || e.el.ownerDocument !== document || e.el.isConnected; })) return tourDedupe(tourRoll(m.list.slice()), true);
         const list = inPass(tourEntriesNow);
-        tourListMemo = { key: key, tour: tour, cfg: cfg, t: Date.now(), list: list, scope: tour && tour.scope,
+        tourListMemo = { key: key, tour: tour, cfg: cfg, mode: cfg.videoMode, t: Date.now(), list: list, scope: tour && tour.scope,
             level: tour && tour.level, postOnly: tour && tour.postOnly, mainOnly: tour && tour.mainOnly };
         return tourDedupe(tourRoll(list.slice()), true);
     }
@@ -12426,12 +12483,16 @@
         const at = on ? tour.index : twTotal > 0 ? twStartAt : -1, n = on ? tour.total : twTotal;
         tw.num.nodeValue = (at >= 0 ? at + 1 : '–') + ' / ' + (n >= 0 ? n : '–');
         const dupes = tour ? tourDupes : widgetDupes;
-        tw.dup.textContent = dupes ? '(' + dupes + ')' : '';
+        const sk = tour && tour.gal ? { clip: 0, video: 0 } : tourSkipped, left = sk.clip + sk.video;
+        tw.dup.textContent = dupes + left ? '(' + (dupes + left) + ')' : '';
+        const plural = function (k, one) { return k + ' ' + one + (k === 1 ? '' : 's'); };
+        const leftOut = [sk.clip ? plural(sk.clip, 'clip') : '', sk.video ? plural(sk.video, 'video') : ''].filter(Boolean).join(' and ');
         const dl = deadLinkSite();
         tw.dead.textContent = dl ? '⚠' : '';
         tw.count.__tip = (dl ? '⚠ Links to the full-size picture failed for ' + dl.dead + ' of ' + dl.of +
                 ' pictures on this site' + (brokenRules().length ? ' — the settings panel names the rule' : '') + '\n' : '') +
-            (dupes ? 'Skipped ' + dupes + ' duplicate' + (dupes === 1 ? '' : 's') + '\n' : '') + TW_HELP;
+            (dupes ? 'Skipped ' + plural(dupes, 'duplicate') + '\n' : '') +
+            (left ? 'Skipped ' + leftOut + ' — Settings → Browse → Browsing includes. Hovering still plays them.\n' : '') + TW_HELP;
         tw.prev.classList.toggle('faint', !n);      // faint only with nothing to show; at either end a press wraps
         tw.next.classList.toggle('faint', !n);
         tw.wheel.classList.toggle('faint', !n);
@@ -12829,10 +12890,10 @@
     function idlePics(floor) {
         const key = pageKey() + '|' + floor;
         const m = idleMemo;
-        if (m && m.key === key && m.cfg === cfg && Date.now() - m.t < TOUR_LIST_MS &&
+        if (m && m.key === key && m.cfg === cfg && m.mode === cfg.videoMode && Date.now() - m.t < TOUR_LIST_MS &&
             m.pics.every(function (p) { return p.isConnected; })) return m.pics.slice();
         const pics = inPass(function () { return postPics(mainPics(tourPics(floor))); });
-        idleMemo = { key: key, cfg: cfg, t: Date.now(), pics: pics };
+        idleMemo = { key: key, cfg: cfg, mode: cfg.videoMode, t: Date.now(), pics: pics };
         return pics.slice();
     }
 
@@ -14409,14 +14470,14 @@
         if (job.gen !== plGen || token.cancelled) return;
         plSet(job.el, { res: hit, displayed: displayed, sig: candSig(job.el, PL_GUESSES), warm: plWarmGen });
         job.told = true;
-        actKid(job.aj, !!hit, (hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : 'for browsing, ' + job.dist + ' ahead')));
+        actKid(job.aj, !!hit, (hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : job.streak ? 'the clips and videos after the ones hovered' : 'for browsing, ' + job.dist + ' ahead')));
         dbg('preloaded', { ahead: job.dist, buffered: plDone.size, queued: plQueue.length,
             workers: plWorkers(), got: hit ? hit.w + '×' + hit.h + ' ' + hit.url.slice(-48)
                                           : 'nothing (the full search runs on arrival)' });
         if (!hit) return;
         // Probing an image leaves it in the HTTP cache; probing a clip does not, because
         // probeVideo() aborts the fetch the moment it has the dimensions.
-        if (hit.video) { if (!job.hover && job.dist <= plVidsAhead) plWarmVideo(hit.url); }
+        if (hit.video) { if (job.streak || (!job.hover && job.dist <= plVidsAhead)) plWarmVideo(hit.url); }
         else { plKeepImage(hit); fpTake(job.el, hit); }
     }
 
@@ -14614,7 +14675,7 @@
         v.muted = true;
         v.src = url;
         plVids.push(v);
-        while (plVids.length > plVidsAhead) {
+        while (plVids.length > Math.max(plVidsAhead, hsPage === pageKey() && hsSeen.size >= HS_AFTER ? HS_AHEAD : 0)) {
             const old = plVids.shift();
             old.removeAttribute('src');
             old.load();
@@ -14662,8 +14723,8 @@
             return hwScope.contains(p) && onScreen(p);
         });
         const want = new Set(pics);
-        const gone = plQueue.filter(function (j) { return !(!j.hover || j.page || want.has(j.el)); });
-        plQueue = plQueue.filter(function (j) { return !j.hover || j.page || want.has(j.el); });
+        const gone = plQueue.filter(function (j) { return !(!j.hover || j.page || j.streak || want.has(j.el)); });
+        plQueue = plQueue.filter(function (j) { return !j.hover || j.page || j.streak || want.has(j.el); });
         gone.forEach(plActLeft);
         const kept = new Map();
         plQueue = plQueue.filter(function (j) {
@@ -14683,6 +14744,41 @@
         const at = plQueue.findIndex(function (j) { return j.page; });
         plQueue.splice(at < 0 ? plQueue.length : at, 0, ...mine);     // M2: L10 ahead of the page's own lines
         if (added) dbg('warming ' + added + ' more in the section', { queued: plQueue.length });
+        plPump();
+    }
+
+    // ---- a hover streak: HS_AFTER clips or videos hovered on one page load the next HS_AHEAD after the last one (L27)
+    const HS_AFTER = 3, HS_AHEAD = 6;
+    let hsPage = '', hsSeen = new Set(), hsAct = null;
+
+    // A hover preview opened on el: count it, and past HS_AFTER queue and buffer the clips and videos after it.
+    function hsNote(el) {
+        if (!videoPreviewsOn() || !el || !el.isConnected || mediaKind(el) === 'pic') return;
+        if (hsPage !== pageKey()) { hsPage = pageKey(); hsSeen = new Set(); }
+        hsSeen.add(plKey(el));
+        if (hsSeen.size < HS_AFTER) return;
+        const all = tourPics(idleFloor(), true);
+        let i = all.indexOf(el);
+        if (i < 0) i = all.findIndex(function (p) { return p.contains(el) || el.contains(p); });
+        if (i < 0) return;
+        const jobs = [];
+        for (let k = i + 1, d = 1; k < all.length && d <= HS_AHEAD; k++) {
+            const p = all[k];
+            if (mediaKind(p) === 'pic') continue;
+            const pre = plDone.get(plKey(p));
+            if (pre) { if (pre.res && pre.res.video) plWarmVideo(pre.res.url); d++; continue; }
+            const q = plQueue.find(function (j) { return j.el === p; });
+            if (q) { q.streak = true; d++; continue; }
+            if (plLive.some(function (t) { return t.it === p; })) { d++; continue; }     // loading already
+            jobs.push({ el: p, dist: d++, gen: plGen, hover: true, streak: true });
+        }
+        if (!jobs.length) return;
+        if (!hsAct || hsAct.state !== 'run') hsAct = actJob('Hovering clips in a row: the next ' + HS_AHEAD + ' clips and videos after the last one', 0, 'L27');
+        actTotal(hsAct, hsAct.total + jobs.length);
+        jobs.forEach(function (j) { j.aj = hsAct; });
+        const at = plQueue.findIndex(function (j) { return j.page; });
+        plQueue.splice(at < 0 ? plQueue.length : at, 0, ...jobs);
+        dbg('hover streak: loading ' + jobs.length + ' clips/videos ahead', { hovered: hsSeen.size, queued: plQueue.length });
         plPump();
     }
 
@@ -23543,7 +23639,7 @@
         // The widget colour editor: two sample widgets over a sample preview, a picker for each colour, light and dark pages apart.
         const WC_LABELS = [
             ['bg', 'Background'], ['border', 'Edge and button edges'], ['btn', 'Buttons'], ['btnHover', 'Button under the pointer'],
-            ['text', 'Numbers and arrows'], ['accent', 'Highlight (typing box, running ⇅)'], ['dup', 'Duplicates skipped (2)'],
+            ['text', 'Numbers and arrows'], ['accent', 'Highlight (typing box, running ⇅)'], ['dup', 'Skipped: duplicates, clips or videos left out (2)'],
             ['dead', 'Broken links ⚠'], ['muted', 'Pictures loaded (debug mode)'], ['done', 'All loaded (debug mode)']];
         function widgetColorsEditor() {
             const old = sr.querySelector('.wcwrap');
@@ -23753,12 +23849,6 @@
         num('hoverDelay', 'Delay (ms)',
             'How long the pointer has to rest on a picture before its preview starts loading. ' +
             'Lower opens quicker; higher opens fewer by accident. Default 120.', 0, 3000, 10);
-        pick('videoMode', 'Play',
-            'What a preview may play. A clip is short, muted and looping, like a GIF; a video is a full video that a thumbnail links to. ' +
-            'A page’s own video player is never covered by a preview.', [
-                ['clips', 'Looping clips'],
-                ['all', 'Clips and videos'],
-                ['none', 'Nothing that moves']]);
         const allPics = document.createElement('input');
         allPics.type = 'checkbox';
         allPics.checked = !cfg.sizeGate;
@@ -23817,6 +23907,13 @@
         check('tourButtons', 'Show the ◀ ▶ widget',
             'The widget is a small box with ◀ ▶ and a picture count that floats on pages with pictures. ▶ starts browsing, which steps ' +
             'through the page’s pictures one at a time in the preview window. Drag the widget to move it; hold Ctrl to stop it snapping.');
+        pick('videoMode', 'Browsing includes',
+            'What browsing steps through and loads ahead. A clip is short and looping, like a GIF; a video is a full video that a ' +
+            'thumbnail links to. What this leaves out is counted in yellow beside the widget’s count. Hovering plays any clip or ' +
+            'video whatever this says: it loads when hovered, and after three in a row on a page the next ' + HS_AHEAD + ' load ahead.', [
+                ['none', 'Pictures only'],
+                ['clips', 'Pictures and looping clips'],
+                ['all', 'Pictures, clips and full videos']]);
         const wcBtn = document.createElement('button');
         wcBtn.textContent = 'Change…';
         wcBtn.addEventListener('click', widgetColorsEditor);

@@ -683,6 +683,20 @@ Turn Endless back on afterwards.
      Set *seconds the widgets take to fade out* to 2 and *come back* to 1. **Expect:** both are slow, visible fades,
      for the corner picture too — never a jump (v0.530.0).
 
+## 11c. Browsing includes (v0.531.0)
+
+11c.1 **Left out, counted.** On a page with pictures and clips, set Settings → Browse → *Browsing includes* to
+     *Pictures only*. **Expect:** the widget's count drops by the clips, a small yellow number appears beside it, and
+     hovering that number says how many clips and videos were skipped. *Pictures, clips and full videos* → no
+     yellow number (unless duplicates).
+11c.2 **Hover still plays.** With *Pictures only*, hover a clip and a thumbnail that links to a video page.
+     **Expect:** both play. The bar's play button off stops them.
+11c.3 **Loading.** Hover a clip or video that has not loaded yet (a slow site). **Expect:** within a moment the window
+     opens on its thumbnail with "Loading…" fading in and out at the bottom right; the clip replaces it when it can
+     play, and the label goes.
+11c.4 **A streak.** Hover three clips or videos on one page, one after another. **Expect:** the next six after the
+     last one load in the background (activity window: "Hovering clips in a row"), and hovering them plays at once.
+
 ---
 
 ## 12. What to send when something fails

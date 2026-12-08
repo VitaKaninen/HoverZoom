@@ -207,9 +207,8 @@ the search** — the candidate loop breaks the moment `trusted` is set. It does 
 - **A page's one main video counts as declared** (`pageMainVideo`, v0.495.0, pmatehunter `-video/` pages: no `og:`
   at all, one `<video>` with a `source` on `cdn.` of the same site, the rest of the page a related-galleries slider).
   Only its one `<video>` whose file is on the page's own site (last two host labels; an ad's is elsewhere). It plays
-  under `'all'`, and under `'clips'` on a site whose pictures lead to galleries (`siteHasGalleries`: a `doorAreas`
-  rule for the host, or an area read as galleries this visit) — user v0.496.0: there a poster in a preview window is
-  useless, play the video. Elsewhere under `'clips'`, and always under `'none'`, its `poster` is declared instead.
+  on every hover since v0.531.0 (v0.496.0 had it play only under `'all'` or on gallery sites); with the bar's ▶ off
+  its `poster` is declared instead.
   A link already read as a video page (`doorIsVideo`) whose video would play (`videoPagePlays`) is never skipped by a
   `linkAreas` rule (v0.497.0: pmatehunter's home had learned "links here never hold the original", so the page was
   never read and the guessed `_masonry_800` still showed). Its video counts as `named` (passes `sameShape`: a 16:9
@@ -526,10 +525,7 @@ the frame grew a second face.
   dimensions, first probed is what shows.
 - **`videoPreviewsOn()` is checked in `collectCandidates`' `add()`**, so a video candidate is not
   merely unusable but never *probed*; it would otherwise spend one of `MAX_PROBES`. It is
-  `playVideos && cfg.videoMode !== 'none'` — the bar's play button and the stored setting asking one
-  question, so they cannot disagree (`E27`, `E31`). Do not confuse it with the *gates*:
-  **`videoMode`/`previewOverPlayer` decide what on the page may be hovered, `videoPreviewsOn()` what
-  the frame may display.**
+  `playVideos` — the bar's play button (v0.531.0: `videoMode` no longer takes part; it scopes the browse).
 - **Our own `<video>` cannot poison the video gates.** `videoSurfaces()` uses
   `document.getElementsByTagName('video')`, which does not cross a shadow boundary. It would read as
   `gifLike` anyway — a second, independent reason it is harmless.
@@ -707,7 +703,7 @@ issue authenticated GraphQL calls carrying `fb_dtsg` and hardcoded `doc_id` cons
   a plausible URL that 404s, which is the over-match failure this file opens with.
 - **ytimg `hqdefault.jpg` → `maxresdefault.jpg`.** Correct as a transform, near-useless here: an
   embedded YouTube thumbnail sits inside a link to a video page, so `videoLinkReason()` refuses it
-  before the resolver runs unless `videoMode` is `all`. Revisit only if that gate changes.
+  before the resolver ran unless `videoMode` was `all`. Since v0.531.0 that gate is open on every hover: worth a look.
 
 ### The inline-JSON scan was measured before building it, and it does not pay · v0.87.0
 
@@ -875,8 +871,8 @@ Verified against gifwow's real tiles: 6 of 6 animated, the static logo not.
   file is blocked — measured: `gifpit.com` sends no CORS headers, and the media is nearly always
   on a different origin from the page. `mode: 'no-cors'` returns an opaque body, and the canvas
   route taints. There is no same-origin-only version of this that fixes the reported case.
-- **Only at `videoMode: 'none'`, and only for `.gif`/`.webp`/`.png`/`.apng`.** It is one extra
-  request per candidate, paid only by the mode that asked for stillness. The panel hint says so.
+- **Only with the bar's ▶ off (`videoMode: 'none'` until v0.531.0), and only for `.gif`/`.webp`/`.png`/`.apng`.** It
+  is one extra request per candidate, paid only when stillness was asked for. The panel hint says so.
 - **A missing grant degrades to "not animated"**, so the test page — whose GM shim has no
   `GM_xmlhttpRequest` — cannot exercise this. `sniffAnimated()` is pure and asserted over
   synthetic headers instead.

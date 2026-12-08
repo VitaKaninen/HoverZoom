@@ -220,8 +220,9 @@ list length changes under you.
 ### Membership
 
 An entry is eligible if `eligibleDirect(el)` returns it. That guarantees the list can
-only hold things that would preview if hovered, and it inherits every existing gate — `videoMode`,
-the block list, banner/furniture rules — with no new code. Clips and images share one list.
+only hold things that would preview if hovered, and it inherits every existing gate — the block list,
+banner/furniture rules — with no new code. Clips and images share one list, and `videoMode` (*Browsing includes*)
+leaves clips or full videos out of it in `tourPics()` (`browseTakes`, SETTINGS.md "videoMode is the browse's scope").
 
 **A picture a learned late-player rule covers is out too** (`latePlayerArea()`, v0.192.0 — GATES.md
 `E62`). Hovering it plays the page's own clip and our preview withdraws, so the browse must show

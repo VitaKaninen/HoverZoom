@@ -4,7 +4,7 @@ A single-purpose replacement for the Hover Zoom+ browser extension. **Pictures o
 galleries, downloads, or action keys, by design. A preview may be a muted looping clip (many
 animated posts have no image form) with **our own** control strip — a native one cannot be told
 apart from the picture under it. **This does not preview a video *player***: a page with a real
-player refuses previews, and `videoMode` decides what may play at all. Inherits the shared rules
+player refuses previews, the bar's ▶ decides whether anything plays, and `videoMode` only what the browse takes. Inherits the shared rules
 in `../CLAUDE.md` (version bumps, commit+push, no `innerHTML`, `#89b4fa` checkboxes).
 
 > **[`INTERACTION.md`](INTERACTION.md) is the ID vocabulary for the preview window** — every

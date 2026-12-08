@@ -10,7 +10,7 @@ the sections below (open items only) instead of keeping them as history.
   ways before the fix; the fix (GALLERY.md "galFlyZ moves") covers the gallery's corner picture only. If they still
   see none, ask: gallery open or not, and which browser.
 - **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
-  words, and remove each as it is decided.
+  words, and remove each as it is decided. (The video-pages one was answered by v0.531.0.)
 - The **full-buffer topic** (how far ahead/back pictures are kept loaded): saved for later (user, 2026-12-08); wait
   for them to raise it.
 
@@ -40,7 +40,6 @@ come back; nothing to do about them now.
 
 - Galleries per site (v0.523.0): per-page patterns / a manage list — not built, recommended waiting. The Downloads
   queue keeps running when a site is turned off (said so; no answer).
-- Video pages (v0.495.0): make the `.mp4` play under "Looping clips only" too (one line) — offered, not answered.
 - Colour as a hover-pattern key (GALLERY.md "Hover patterns"): needs each thumbnail re-fetched as bytes.
 - Parallel ranged chunks to beat a per-download server cap — mentioned, not asked for (log first).
 - L8 takes as many of the fetched page's pictures as this page shows in its first 2 screens (v0.459.0) — right number?

@@ -56,7 +56,8 @@ class SlowHandler(SimpleHTTPRequestHandler):
         return SimpleHTTPRequestHandler.do_GET(self)
 
     def serve_range(self):
-        # A single "bytes=a-b" range answered with 206, as an image CDN does.
+        # A single "bytes=a-b" range answered with 206, as an image CDN does. ?slow= applies: a <video> only ever asks for ranges.
+        self.delay()
         path = self.translate_path(self.path)
         if not os.path.isfile(path):
             return SimpleHTTPRequestHandler.do_GET(self)
@@ -151,14 +152,17 @@ class SlowHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         # translate_path() already drops the query, so the delay is purely advisory
         # and the same file can be served fast and slow from the one fixture.
+        self.delay()
+        return SimpleHTTPRequestHandler.send_head(self)
+
+    def delay(self):
         params = parse_qs(urlparse(self.path).query)
         try:
-            delay = min(float(params.get("slow", ["0"])[0]), 20.0)
+            d = min(float(params.get("slow", ["0"])[0]), 20.0)
         except ValueError:
-            delay = 0.0
-        if delay > 0:
-            time.sleep(delay)
-        return SimpleHTTPRequestHandler.send_head(self)
+            d = 0.0
+        if d > 0:
+            time.sleep(d)
 
     def log_message(self, fmt, *args):
         pass

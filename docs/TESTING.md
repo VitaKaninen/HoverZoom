@@ -354,6 +354,14 @@ logs `retrying` ×3 — an artefact of the stub, not of the manager. The pane wo
   measuring anything geometric, and never use `requestAnimationFrame` for something that must
   animate. More of these in [`docs/TESTING.md`](docs/TESTING.md).
 
+## Clips and videos fixture
+
+`test-pages/clip-mix.html`: 6 pictures, 4 page clips, 3 thumbnails linking to a `?slow=4` mp4, 2 to a watch page; its
+comment gives the yellow `(n)` per `videoMode`. The page clips count only once their duration loads (`gifLike`), so
+the number grows a second after load. **`?slow=` works on ranged requests too** — a `<video>` only ever asks for
+ranges; the probe and the window's own load each wait. Chrome then reuses the probe's bytes, so for the label give
+the link a fresh `?slow=…&z<n>` before each hover. Set `videoMode` in `localStorage.hoverZoomSettings` and reload.
+
 ## Gallery fixtures — traps (2026-11-12)
 
 - **Fixture galleries other than `door-grow.html` have no script inside**, so their frames never report, and two of
