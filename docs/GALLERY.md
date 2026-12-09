@@ -1176,8 +1176,8 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   two jobs moved out from under the pointer when it left fullscreen; v0.539.0: the top ⛶ it then got went for the
   double click). The two fullscreens never cross (user): `galScreenToggle` on → `galScreenOn` (the document is
   already fullscreen under a fullscreen preview: only the flag); off under a fullscreen preview → `galScreenDone`
-  (flag only, the preview keeps the screen); else `galScreenLeave`. ⛶ (`galFullStart`) is now a switch (v0.540.0, user: a
-  preference, it does nothing to what is open): `cfg.galleryOpenFull`, `.on` while lit; `place()` calls `enterFull` for a
+  (flag only, the preview keeps the screen); else `galScreenLeave`. ⛶ (`galFullStart`) is now a switch (v0.540.0, user; since v0.549.0, user,
+  flipping it also switches an open preview: on → `enterFull`, off → `leaveFull`): `cfg.galleryOpenFull`, `.on` while lit; `place()` calls `enterFull` for a
   gallery preview while it is on (a pin's click, or the picture's click → `tourFromStart`). Before, it acted:
   `fullActive()` → `leaveFull`, else `galDocFull()` asks the document fullscreen inside the press (a later
   `enterFull` has no user activation), then a browse from `galFullAt` and `enterFull`; no browse → `galDocFullDrop`.

@@ -541,7 +541,7 @@ Turn Endless back on afterwards.
      it lights and "Previews open fullscreen" shows 3 s; nothing else happens. Pin a picture: it goes fullscreen.
      Click the clicked picture: the preview closes; click again: it opens fullscreen. Double-click the clicked picture
      while it is up: the gallery's fullscreen comes on under it; close the preview: still fullscreen. Press ⛶ again:
-     unlit; pins open in the window. Reload: the switch is as you left it (v0.540.0). Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
+     unlit, and the open fullscreen preview goes back to the window (v0.549.0); press it again: that preview goes fullscreen; pins open in the window while unlit. Reload: the switch is as you left it (v0.540.0). Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
      NOT fullscreen once it closes. With a fullscreen browse up, ✕ on the clicked picture once: **Expect** everything
      closes, back on the page of galleries. `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.

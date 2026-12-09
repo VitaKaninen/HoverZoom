@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.548.0
+// @version      0.549.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -18118,6 +18118,10 @@
     function galFullStart() {
         cfg.galleryOpenFull = !cfg.galleryOpenFull;
         saveSettings();
+        if (view && box && box.classList.contains('on')) {     // the open preview follows the switch (user v0.549.0)
+            if (cfg.galleryOpenFull && !fullActive()) enterFull();
+            else if (!cfg.galleryOpenFull && fullActive()) leaveFull();
+        }
         galFullSync();
         if (galFullBtn) flash(galFullBtn, cfg.galleryOpenFull ? 'Previews open fullscreen' : 'Previews open in the window', 3000);
     }
@@ -18158,7 +18162,7 @@
         const on = !!cfg.galleryOpenFull, p = b.__hzPath;
         if (p) p.setAttribute('d', 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
         b.classList.toggle('on', on);
-        setTip(b, on ? 'Previews open fullscreen (on) · click: open them in the window' : 'Previews open in the window · click: open them fullscreen');
+        setTip(b, on ? 'Previews open fullscreen (on) · click: this one and the next in the window' : 'Previews open in the window · click: this one and the next fullscreen');
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -18215,7 +18219,7 @@
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
             ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
-            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · (bottom ⛶) a switch: while it is lit, previews pinned or opened here go fullscreen · close the gallery and everything over it'],
+            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · (bottom ⛶) a switch: while it is lit, previews pinned or opened here go fullscreen; flipping it switches the open one too · close the gallery and everything over it'],
             ['↗', 'open the gallery\'s page in a new tab'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
