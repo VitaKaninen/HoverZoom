@@ -588,6 +588,17 @@ Turn Endless back on afterwards.
      pictures: no preview opens. Make one fail (offline): a note bottom-right with "Open downloads" for 8 s.
      Mid-queue, manager menu → Disable for this site (v0.533.0). **Expect:** the toast ends "· its downloads carry
      on"; the widget goes, the menu still says "Downloads (saving)", and every picture still saves.
+9b.5h **Downloads manager** (v0.558.0). Press a gallery picture's ⤓. **Expect:** the Downloads window opens with its
+     Download button under the pointer; ticks Gallery images, Gallery videos (on) and Everything else on the page
+     (off), remembered after a reload; with no gallery open the two gallery ticks are grey. Untick Gallery videos,
+     Download on a gallery with clips: the clips end as "left out". Tick only Everything else on the page on a page
+     with pictures and a video: a "Page: …" entry saves them all, banners and the gallery's own left out. Mid-run:
+     Pause → Resume holds and goes on (nothing saves while paused); Cancel (no question) strikes the name red,
+     Resume goes on. A finished entry says "100 % · N pictures" in green; one with failures: click it to list
+     them; right-click a failed one → address, file name (click copies) and gallery page (click opens). A
+     middle-click save stays listed after it ends. Newest on top; Clear history empties all but running/paused.
+     In privacy mode: entries go when privacy mode ends, and Forget clears them. The widget's ⤓ ring is always
+     there and turns once per saved picture.
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

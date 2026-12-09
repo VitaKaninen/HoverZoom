@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.557.0
+// @version      0.558.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -253,6 +253,9 @@
         galleryMiddle: false,       // a middle-click on a result opens its gallery (else the ▦ chip's click does)
         galleryRowHides: true,      // the pointer on the gallery widget's page row hides the preview
         galleryOpenFull: false,     // a preview pinned or opened in a gallery goes fullscreen (the clicked picture's ⛶ switch)
+        dlGalImages: true,          // the Downloads window's ticks: a gallery's pictures, its videos, everything else on the page
+        dlGalVideos: true,
+        dlPageAll: false,
         galleryEndless: true,       // at a gallery's end the next one on the page opens (☐ Endless on the clicked picture)
         galleryLoadAll: true,
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
@@ -587,6 +590,7 @@
             GM_setValue(UNDO_KEY, JSON.stringify(u));
         }
         GM_setValue(KEY, JSON.stringify(disk));
+        try { dlForget(since ? since - 3600000 : 0); } catch (e) { /* the queue is not built yet */ }
         forgetTell();
     }
     function forgetTell() { try { GM_setValue(FORGOT_KEY, Date.now()); } catch (e) { /* storage unavailable */ } }
@@ -7698,9 +7702,8 @@
 
     // ---- save rows (user v0.513.0): a middle-click save's stage, bar, size, speed and time left, with ✕ to stop it; in the downloads window (v0.515.0)
     const svRows = new Set();           // rows in the window: in flight, and failed ones until ✕
-    const SV_KEEP_MS = 4000;
     // A row for a save: ctl.row; ✕ stops it (onStop runs after), or clears it once it ended.
-    function saveRowStart(ctl, name, onStop) {
+    function saveRowStart(ctl, name, onStop, url, page) {
         dlWinBuild();
         const el = document.createElement('div'), top = document.createElement('div'), n = document.createElement('span'), x = document.createElement('span');
         const bar = document.createElement('div'), fill = document.createElement('i'), t = document.createElement('div');
@@ -7710,11 +7713,10 @@
         setTip(x, 'Stop this download');
         bar.appendChild(fill); top.appendChild(n); top.appendChild(x);
         el.appendChild(top); el.appendChild(bar); el.appendChild(t);
-        dlWin.saves.appendChild(el);
-        const row = ctl.row = { el: el, bar: bar, fill: fill, t: t, x: x, s: [], end: false, how: '', frac: 0, name: name };
+        const row = ctl.row = { el: el, bar: bar, fill: fill, t: t, x: x, s: [], end: false, how: '', frac: 0, name: name, url: url || '', page: page || '', made: Date.now() };
         svRows.add(row);
         x.__act = function () {
-            if (row.end) { saveRowDrop(row); return; }
+            if (row.end) return;
             saveCtlCut(ctl);
             saveRowEnd(ctl, 'stopped');
             if (onStop) onStop();
@@ -7760,13 +7762,10 @@
         if (!row || row.end) return;
         row.end = true;
         row.how = how;
-        row.bar.classList.remove('wait');
-        row.el.classList.add(how === 'saved' ? 'ok' : 'bad');
-        row.t.textContent = how === 'saved' ? 'Saved' : how === 'stopped' ? 'Stopped' : 'Failed' + (why ? ': ' + why : '');
-        setTip(row.x, how === 'failed' ? 'Clear this line' : '');
-        if (how !== 'failed') setTimeout(function () { saveRowDrop(row); }, how === 'stopped' ? 1500 : SV_KEEP_MS);
-        else dlNote('Saving “' + row.name + '” failed' + (why ? ': ' + why : ''));
-        dlPaint();
+        dlOnePut({ id: row.made.toString(36) + Math.random().toString(36).slice(2, 6), name: row.name, url: row.url, page: row.page, made: row.made, how: how, why: why || '', priv: privacyOn() || undefined });
+        if (how === 'saved') dlSpin();
+        if (how === 'failed') dlNote('Saving “' + row.name + '” failed' + (why ? ': ' + why : ''));
+        saveRowDrop(row);       // its history entry takes its place
     }
 
     // The file fetched by the manager with the page's Referer; refused (a cancelled dialog aside), fetched by us and saved from memory once.
@@ -10171,7 +10170,7 @@
         if (gImg && galCur) { const k = galCur.pics.findIndex(function (p) { return p.img === gImg; }); if (k >= 0) predNote('save', { g: predGal(gHref), i: k + 1, p: galPageOf(galCur, k) + 1, on: (galCur.page || 0) + 1 }); }
         dbg('middle press: saving', url);
         const ctl = { cut: false, h: [], wake: null }, page = savePage(active);
-        saveRowStart(ctl, saveName(url, page), function () { midSaved.delete(url); });
+        saveRowStart(ctl, saveName(url, page), function () { midSaved.delete(url); }, url, page);
         toast('Saving…', 1200);
         saveOriginal(url, true, function () { dbg('middle press: saved', url); saveRowEnd(ctl, 'saved'); midSaved.set(url, Infinity); syncSavedMark(); if (gImg) galSaved(gImg, gHref); }, page, undefined, ctl);
     }
@@ -12603,7 +12602,7 @@
         dlb.className = 'vbtn dlb';
         dlb.appendChild(dlRingEl);
         dlb.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        dlb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hideTip(); dlWinToggle(); }, true);
+        dlb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hideTip(); dlWinToggle(e); }, true);
         row.appendChild(dlb);
         row.appendChild(load);
         const pageRow = document.createElement('div');
@@ -12825,7 +12824,7 @@
             '.tw .vbtn{box-sizing:border-box;height:24px;border-radius:5px;color:var(--text);background:var(--btn);border:1px solid var(--border)}',
             '.tw .vbtn:hover{background:var(--btnHover)}',
             '.tw .vbtn.faint:hover{background:var(--btn)}',
-            '.tw .vbtn.dlb{display:none}.tw .vbtn.dlb.on{display:flex}.tw .vbtn.dlb svg{width:18px;height:18px;fill:none}',
+            '.tw .vbtn.dlb svg{width:18px;height:18px;fill:none}',
             PLAY_CSS,
         ]).join('');
     }
@@ -19657,6 +19656,7 @@
     // ---- the clicked picture's tools: download all, open the gallery's page
     let galDlBtn = null;                // {href, btn}: the ⤓ on screen
 
+    let galDlAt = null;     // the press on a picture tool, for where the Downloads window opens
     function galToolsBuild(pw, href) {
         const bar = document.createElement('div');
         bar.className = 'tools';
@@ -19668,6 +19668,7 @@
             b.addEventListener('mousedown', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
+                galDlAt = e;
                 if (e.button === 0) act(b);
             });
             ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) {
@@ -19677,7 +19678,7 @@
             return b;
         };
         const dl = tool('', 'Download this gallery\nSet the folder and file names in Settings → Saving',
-            function () { galDownloadAll(href); }, null, true);
+            function () { dlWinShow(galDlAt, href); }, null, true);
         galIcon(dl, ICON_SAVE);
         dl.__dn = dl.appendChild(document.createElement('b'));
         dl.__dn.className = 'dn';
@@ -19692,13 +19693,13 @@
         const g = galDlBtn, b = g && g.btn;
         if (!b || !b.isConnected) return;
         jobs = jobs || dlqJobs();
-        const job = jobs.find(function (j) { return j.href === g.href && dlqLeft(dlqStates(j)) > 0; });
+        const job = jobs.find(function (j) { return j.href === g.href && dlqActive(j); });
         const wait = !job && !(galLists.get(g.href) || []).length;
         if (job) {
             const st = dlqStates(job);
             b.__dn.textContent = (st.length - dlqLeft(st)) + ' / ' + st.length + (dlqGrowing(job) ? '+' : '');
         } else b.__dn.textContent = wait ? (galLists.get(g.href) || []).length + '…' : '';
-        b.__tip = job ? 'Downloading this gallery\nClick: see its progress' : wait ? 'Download this gallery — ready once its page has been read' : 'Download this gallery\nSet the folder and file names in Settings → Saving';
+        b.__tip = job ? 'Downloading this gallery\nClick: see its progress' : wait ? 'Download this gallery — ready once its page has been read' : 'Download this gallery: choose pictures, videos or both\nSet the folder and file names in Settings → Saving';
         b.style.color = wait ? '#6c7086' : '';     // greyed by colour: opacity is the hover fade's
         b.style.cursor = wait ? 'not-allowed' : '';
         if (b.parentNode) b.parentNode.classList.toggle('busy', !!job);
@@ -19706,6 +19707,7 @@
 
     // The best file for one listed picture, as the gallery's own preview finds it.
     function galBestOf(item, tok) {
+        if (item.direct) return Promise.resolve({ url: item.direct, video: !!item.video });     // a page's own video: its file is the one
         galBytesHosts(item);
         return galResolve({ __hzItem: item, naturalWidth: 0, naturalHeight: 0, src: item.thumb, currentSrc: item.thumb }, tok);
     }
@@ -19738,12 +19740,11 @@
     }
 
     // ⤓: queue the whole gallery once its page has been read to the end, or (asked first) stop its download.
-    function galDownloadAll(href) {
-        const btn = galDlBtn && galDlBtn.href === href && galDlBtn.btn.isConnected ? galDlBtn.btn : null;
-        const say = function (t) { if (btn) flash(btn, t, 3000); else toast(t, 3000); };
+    // The manager's Download for a gallery: queue its pictures of the ticked kinds ({img, vid}); `say` answers.
+    function galDownloadAll(href, kinds, say) {
         const jobs = dlqJobs();
-        const mine = jobs.find(function (j) { return j.href === href && dlqLeft(dlqStates(j)) > 0; });
-        if (mine) { dlWinShow(); return; }
+        const mine = jobs.find(function (j) { return j.href === href && dlqActive(j); });
+        if (mine) { say('This gallery is downloading already'); return; }
         const list = galLists.get(href) || [];
         if (!list.length) { say('No pictures found in this gallery yet'); return; }
         if (!galGrown.has(href)) galGrow(href);       // no-op while it reads; where frames are refused it ends at once
@@ -19759,15 +19760,64 @@
         saveFolderAsk();
         jobs.forEach(function (j) { if (j.href === href) dlqDrop(j.id); });     // one kept for its failures: they are in this one
         const info = pageInfos.get(href.split('#')[0]) || {};
-        const job = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), href: href, origin: origin,
+        const job = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), href: href, origin: origin, kinds: kinds, priv: privacyOn() || undefined,
             made: Date.now(), items: list.slice(), read: 'queued', again: again, title: info.title || '', site: info.site || '', growing: growing,
             note: why === 'html' ? 'read from the page\'s HTML; pictures it adds as it scrolls may be missing'
                 : !growing && !galGrown.has(href) && why ? 'reading the page stopped before its end (' + why + '); later pictures may be missing' : '' };
         const n = dlqQueued(job);
         if (n) heldQueue(job);
-        say(n ? 'Added ' + n + ' to the queue' + (growing ? ', more as the page is read' : '') + (job.skipped ? ' · ' + job.skipped + ' saved already' : '') + (job.note ? ' · ' + job.note : '')
+        say(n ? 'Added ' + n + ' from the gallery' + (kinds.img && kinds.vid ? '' : kinds.img ? ' (pictures only)' : ' (videos only)') + (growing ? ', more as the page is read' : '') + (job.skipped ? ' · ' + job.skipped + ' saved already' : '') + (job.note ? ' · ' + job.note : '')
             : list.length ? 'Every picture of this gallery is saved already' : 'No pictures found in this gallery');
         dlqTick();
+    }
+
+    // Every picture and video on this page but banners, tiny ones and the gallery's own (`skip`: thumbnails), as queue items.
+    function dlPageItems(skip) { return inPass(function () { return dlPageItemsNow(skip); }); }
+    function dlPageItemsNow(skip) {
+        const out = [], seen = new Set(), base = location.href;
+        const els = Array.prototype.slice.call(document.images).concat(Array.prototype.slice.call(document.getElementsByTagName('video')));
+        els.forEach(function (el) {
+            const r = el.getBoundingClientRect();
+            if (r.width < MIN_DISPLAYED || r.height < MIN_DISPLAYED) return;
+            let u = el.tagName === 'VIDEO' ? el.currentSrc || el.src || (el.querySelector('source[src]') || {}).src : el.currentSrc || el.src;
+            if (el.tagName === 'IMG' && !/^https?:/.test(u || '')) { try { u = new URL(el.getAttribute('data-src') || '', base).href; } catch (e) { u = ''; } }     // lazy, not loaded yet
+            if (!u || !/^https?:/.test(u) || seen.has(u) || (skip && skip.has(u)) || blocked(u)) return;
+            try { if (bannerReason(el)) return; } catch (e) { /* no layout: kept */ }
+            seen.add(u);
+            if (el.tagName === 'VIDEO') { out.push({ thumb: u, base: base, direct: u, video: true }); return; }
+            const it = galItem(el, u, base), a = el.closest && el.closest('a[href]');
+            it.links = [];
+            it.link = a && looksLikeImage(a.href) ? a.href : '';      // the page's own link to a file; never the page a picture opens
+            out.push(it);
+        });
+        return out;
+    }
+
+    // The manager's Download for this page: everything else on it as one job; `say` answers.
+    function dlPageAll(skipHref, say) {
+        const skip = new Set(((skipHref && galLists.get(skipHref)) || []).map(function (it) { try { return new URL(it.thumb, it.base).href; } catch (e) { return it.thumb; } }));
+        const href = location.href.split('#')[0];
+        if (dlqJobs().some(function (j) { return j.href === href && j.page && dlqActive(j); })) { say('This page is downloading already'); return; }
+        const items = dlPageItems(skip);
+        if (!items.length) { say('No other pictures or videos on this page'); return; }
+        saveFolderAsk();
+        dlqJobs().forEach(function (j) { if (j.href === href && j.page) dlqDrop(j.id); });
+        const job = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), href: href, origin: location.origin, page: true, priv: privacyOn() || undefined,
+            made: Date.now(), items: items, read: 'queued', again: true, title: document.title || '', site: '', growing: false, note: '' };
+        const n = dlqQueued(job);
+        say(n ? 'Added ' + n + ' from the page' : 'Nothing to add from this page');
+        dlqTick();
+    }
+
+    // A download landed: the rings showing it turn once (user: the rate shows as spins).
+    function dlSpin() {
+        const rings = [];
+        if (tw && tw.dlRing) rings.push(tw.dlRing);
+        galPillMarks(GAL_DOOR_MARK).forEach(function (chip) { const m = chip.parentNode && chip.parentNode.querySelector('[' + DL_DOOR_MARK + '] svg'); if (m) rings.push(m); });
+        rings.forEach(function (r) {
+            if (r.__spin && r.__spin.playState === 'running') return;
+            try { r.__spin = r.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 600, easing: 'ease-in-out' }); } catch (e) { /* no Web Animations */ }
+        });
     }
 
     // ---- the download queue: kept in the manager's storage so it outlives the page; one tab per site works it
@@ -19785,6 +19835,8 @@
     const DLQ_GAP_MAX = 1200;
     const DLQ_LOCK_MS = 75000;          // a lock or tab not renewed this long is gone (a background tab's timers may run once a minute)
     const DLQ_TICK_MS = 2000;
+    const DL_ONE = 'hzDlOne:';          // + id: {id, name, url, page, made, how, why, priv}: a single save's entry in the downloads history
+    const DL_KEEP_MS = 30 * 86400000;   // history entries go after this (user)
     const dlqTab = Math.random().toString(36).slice(2, 10);
     let dlqRun = null;                  // this tab's work: {origin, owned, dl, nextAt}
     let dlqNavAt = 0;                   // a press on a link to another page of this site: leaving for it pauses nothing
@@ -19830,8 +19882,7 @@
             const st = dlqStates(j);
             if (dlqLeft(st)) return;
             const failed = dlqFailed(st).length;
-            if (!failed) dlqDrop(j.id);
-            dlqEndSay((st.match(/2/g) || []).length, st.length, failed, j.note);
+            if (!j.halt) { dlqEnded(j.id); dlqEndSay((st.match(/2/g) || []).length, st.length, failed, j.note); }
         });
         dlqTick();
     }
@@ -19849,6 +19900,8 @@
         try { s = String(hzGet(DLQ_ST + job.id, '') || ''); } catch (e) { s = ''; }
         return s.length === job.items.length ? s : s.slice(0, job.items.length) + '0'.repeat(Math.max(0, job.items.length - s.length));
     }
+    // A job with pictures left that is neither paused nor cancelled.
+    function dlqActive(j) { return !j.halt && dlqLeft(dlqStates(j)) > 0; }
     function dlqLeft(st) { let n = 0; for (let i = 0; i < st.length; i++) if (st[i] === '0' || st[i] === '1') n++; return n; }
     function dlqFailed(st) { const o = []; for (let i = 0; i < st.length; i++) if (st[i] === '3') o.push(i); return o; }
     function dlqRetrying(job, st) { const e = dlqErrs(job.id); return Object.keys(e).map(Number).filter(function (i) { return st[i] === '0' || st[i] === '1'; }); }
@@ -19859,17 +19912,62 @@
         try { [DLQ_JOB, DLQ_ST, DLQ_ERR, DLQ_RETRY].forEach(function (p) { hzDel(p + id); }); } catch (e) { /* storage unavailable */ }
     }
 
-    function dlqCancel(id) {
-        dlqDrop(id);
-        if (dlqRun && dlqRun.dl && dlqRun.dl.id === id) dlqRun.dl.stop();
+    function dlqJob(id) { try { return JSON.parse(hzGet(DLQ_JOB + id, 'null')); } catch (e) { return null; } }
+
+    // Pause or cancel a job ('paused' | 'cancelled'), or go on with it (''); it stays listed either way.
+    function dlqSetHalt(id, how) {
+        const j = dlqJob(id);
+        if (!j) return;
+        j.halt = how;
+        if (!how) delete j.ended;
+        dlqPut(j);
+        if (how && dlqRun && dlqRun.dl && dlqRun.dl.id === id) dlqRun.dl.stop();
         dlqTick();
     }
 
-    // ✕ or a second ⤓ asks first, so a misclick cannot throw a queue away.
-    function dlqAsk(job) {
-        const st = dlqStates(job), n = st.length, left = dlqLeft(st), failed = dlqFailed(st).length;
-        return window.confirm(left ? 'Stop downloading this gallery? ' + (n - left - failed) + ' of ' + n + ' are saved; the other ' + left + ' will not be.'
-            : 'Clear the list of ' + failed + ' pictures of this gallery that failed to download?');
+    // A job with nothing left: kept as history from now (user: entries stay DL_KEEP_MS).
+    function dlqEnded(id) {
+        const j = dlqJob(id);
+        if (!j || j.ended) return;
+        j.ended = Date.now();
+        dlqPut(j);
+    }
+
+    // History past DL_KEEP_MS goes, and entries made in privacy mode once it is off.
+    function dlPrune(jobs) {
+        const now = Date.now(), priv = jobs.some(function (j) { return j.priv; }) || dlOnes().some(function (o) { return o.priv; }) ? privacyOn() : true;
+        jobs.forEach(function (j) {
+            if (dlqActive(j)) return;
+            if (now - j.made > DL_KEEP_MS || (j.priv && !priv)) dlqDrop(j.id);
+        });
+        dlOnes().forEach(function (o) { if (now - o.made > DL_KEEP_MS || (o.priv && !priv)) hzDel(DL_ONE + o.id); });
+    }
+
+    // The single saves' entries, every tab's.
+    function dlOnes() {
+        if (typeof GM_listValues !== 'function') return [];
+        const out = [];
+        try {
+            GM_listValues().forEach(function (k) {
+                if (k.indexOf(DL_ONE) !== 0) return;
+                try { const o = JSON.parse(hzGet(k, 'null')); if (o && o.id) out.push(o); } catch (e) { /* unreadable: skipped */ }
+            });
+        } catch (e) { return []; }
+        return out;
+    }
+    function dlOnePut(o) { try { hzSet(DL_ONE + o.id, JSON.stringify(o)); } catch (e) { /* storage unavailable */ } }
+
+    // Clear history: every entry with nothing left to do; running and paused ones stay.
+    function dlClearHistory() {
+        dlqJobs().forEach(function (j) { if (j.halt === 'cancelled' || !dlqLeft(dlqStates(j))) dlqDrop(j.id); });
+        dlOnes().forEach(function (o) { hzDel(DL_ONE + o.id); });
+        dlPaint();
+    }
+
+    // Forget: the history made since `since` (all of it at 0) goes; downloads still running stay.
+    function dlForget(since) {
+        dlqJobs().forEach(function (j) { if (!dlqActive(j) && j.halt !== 'paused' && j.made >= since) dlqDrop(j.id); });
+        dlOnes().forEach(function (o) { if (o.made >= since) hzDel(DL_ONE + o.id); });
     }
 
     // Try failed pictures again: asked from any tab, done by the one working the site's queue.
@@ -19958,9 +20056,11 @@
             });
         } catch (e) { return; }
         dlqJobs().forEach(function (j) {
-            if (live[j.origin] || (here && j.origin === location.origin) || Date.now() - j.made < DLQ_LOCK_MS) return;
-            dlqDrop(j.id);
-            dbg('download queue: no tab carries it any more, dropped', { href: j.href });
+            if (!dlqActive(j) || live[j.origin] || (here && j.origin === location.origin) || Date.now() - j.made < DLQ_LOCK_MS) return;
+            j.halt = 'cancelled';
+            j.why = 'its tab was closed';
+            dlqPut(j);
+            dbg('download queue: no tab carries it any more, cancelled', { href: j.href });
         });
     }
 
@@ -19981,7 +20081,7 @@
     }
 
     function dlqBusyHere() {
-        return dlqJobs().some(function (j) { return j.origin === location.origin && dlqLeft(dlqStates(j)) > 0; });
+        return dlqJobs().some(function (j) { return j.origin === location.origin && dlqActive(j); });
     }
 
     // The site's last tab with downloads left: the browser asks whether to leave (they pause).
@@ -20015,23 +20115,25 @@
         let jobs = dlqJobs();
         jobs.forEach(function (j) { if (j.read !== 'queued') { dbg('download queue: dropped a gallery an older version was still reading', { href: j.href }); dlqDrop(j.id); } });
         jobs = jobs.filter(function (j) { return j.read === 'queued'; });
-        const here = jobs.filter(function (j) { return j.origin === location.origin; });
+        dlPrune(jobs);
+        const kept = function (j) { return j.halt !== 'cancelled' && dlqLeft(dlqStates(j)) > 0; };
+        const here = jobs.filter(function (j) { return j.origin === location.origin && dlqActive(j); });
         dlqOrphans(jobs);
-        dlqPresence(here.length > 0);
-        heldDiskSync(here.some(function (j) { return dlqLeft(dlqStates(j)) > 0; }));
-        dlPaint(jobs);
-        galDlShow(jobs);
+        dlqPresence(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
+        heldDiskSync(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
+        dlPaint();
+        galDlShow();
         if (!here.length) { dlqHalt(); return; }
         if (dlqLockHeld(location.origin)) { if (dlqRun && dlqRun.owned) dbg('download queue: another tab took this site\'s queue'); dlqHalt(); return; }
         try { hzSet(DLQ_LOCK + location.origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return; }
         if (!dlqRun) { dlqRun = { origin: location.origin, owned: false, dl: null, nextAt: 0 }; return; }     // work from the next tick, once a tab claiming at the same moment has had its say
         dlqRun.owned = true;
         let took = false;
-        here.forEach(function (j) { if (dlqTakeRetries(j)) took = true; });
+        jobs.forEach(function (j) { if (j.origin === location.origin && !j.halt && dlqTakeRetries(j)) took = true; });
         const ids = new Set(here.map(function (j) { return j.id; }));
         if (dlqRun.dl && !ids.has(dlqRun.dl.id)) dlqRun.dl.stop();
         if (!dlqRun.dl) {
-            const q = here.find(function (j) { return dlqLeft(dlqStates(j)) > 0; });
+            const q = here.find(function (j) { return dlqActive(dlqJob(j.id) || j); });
             if (q) dlqDownload(q);
         }
         if (took) dlPaint();
@@ -20066,7 +20168,7 @@
         const mark = function (i, c, why, url) {
             st = st.slice(0, i) + c + st.slice(i + 1);
             if (c === '3') errs[i] = { why: why || 'failed', n: ((errs[i] && errs[i].n) || 0) + 1, url: url || '' };
-            else if (c === '2') delete errs[i];
+            else if (c === '2' || c === '4') delete errs[i];
             save(c !== '1');
         };
         const d = run.dl = {
@@ -20098,7 +20200,7 @@
                 if (d.gate) { mark(i, '0'); continue; }     // paused while it waited its turn
                 const item = job.items[i], q = lg && lg.req(), ctl = { cut: false, h: [], wake: null }, own = netJob(tok, item, 'save');
                 d.live.add(ctl);
-                let hit = null, why = '', ok = false, stalled = false;
+                let hit = null, why = '', ok = false, stalled = false, skip = false;
                 try {       // a throw here would end this worker with its picture left in flight, and the queue would never restart
                     try {       // a deadline, or one lookup that never answers holds the gallery at N-1 forever
                         let tm = 0;
@@ -20108,7 +20210,8 @@
                         clearTimeout(tm);
                     } catch (e) { hit = null; why = String(e); }
                     if (!hit || !hit.url) why = why || 'no full-size file was found for it';
-                    ok = hit && hit.url && !tok.cancelled && !ctl.cut ? await new Promise(function (res) {
+                    else if (job.kinds && !(hit.video ? job.kinds.vid : job.kinds.img)) skip = true;      // a kind the user left unticked
+                    ok = hit && hit.url && !skip && !tok.cancelled && !ctl.cut ? await new Promise(function (res) {
                         let t = 0, got = -1;        // a deadline on silence, not on the whole file: a large video at a capped speed takes as long as it takes
                         const arm = function () { clearTimeout(t); t = setTimeout(function () {
                             why = (got < 0 ? 'no answer in ' : 'no bytes arrived for ') + Math.round(SAVE_FETCH_MS / 1000) + ' s';
@@ -20126,8 +20229,9 @@
                 d.live.delete(ctl);
                 if (q) q.done({ status: ok ? 200 : 0 });
                 if (tok.cancelled) return;
+                if (skip) { mark(i, '4'); continue; }
                 if (!ok && !stalled && (ctl.cut || own.cutNow)) { mark(i, '0'); continue; }     // stopped for a hover: back to the front, not a failure
-                if (ok) { galSavedItem(job.href, item); heldDel(hit.url); }
+                if (ok) { if (job.page) galListAdd(GAL_SAVED_KEY, item.thumb); else galSavedItem(job.href, item); heldDel(hit.url); dlSpin(); }
                 mark(i, ok ? '2' : '3', why, hit && hit.url);
             }
         };
@@ -20141,7 +20245,7 @@
             const now = dlqJobs().find(function (j) { return j.id === job.id; });
             if (now && (now.items.length > st.length || dlqGrowing(now))) { dlqTick(); return; }     // more found, or still reading: dlqGrowEnd closes it
             const saved = (st.match(/2/g) || []).length, failed = dlqFailed(st).length;
-            if (!failed) dlqDrop(job.id);
+            dlqEnded(job.id);
             galMarkAll();
             dlqEndSay(saved, st.length, failed, job.note);
             dlqTick();
@@ -20203,45 +20307,62 @@
     }
 
     // ---- the downloads window (user v0.515.0): ⤓ galleries and middle-click saves; shut until opened from the widget's ⤓, a door's ring, the open gallery's ⤓, the manager menu or a note
-    let dlWin = null;               // {box, saves, sh, jobs, empty, blocks: Map id → block}
+    let dlWin = null;               // {box, list, go, blocks: Map key → block, target}
     let dlWinOpen = false;
     let dlWinPos = null;            // {x, y} once dragged, this page only
     let dlRingT = 0;
+    const dlOpen = new Set();       // entries whose failed list is shown
     var dlMenuLabel = 'Downloads';  // var: refreshSiteMenu reads it at boot
     const DL_DOOR_MARK = 'data-hz-dl';
     const DL_NOTE_MS = 8000;
     const DL_CSS = ':host{all:initial}' +
-        '.w{width:380px;max-width:calc(100vw - 16px);max-height:min(70vh,560px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;' +
+        '.w{width:400px;max-width:calc(100vw - 16px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;' +
         'border:1px solid #45475a;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.55);font:12px/16px system-ui,sans-serif}' +
         '.hd{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid #313244;cursor:move;user-select:none}' +
         '.hd .ti{flex:1;font-weight:600}' +
         '.x{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;user-select:none}.x:hover{background:#45475a}' +
-        '.bd{overflow:auto;overscroll-behavior:contain;padding:6px 8px 8px;display:flex;flex-direction:column;gap:8px}' +
-        '.sh{color:#a6adc8;font-size:11px;font-weight:600}.sh[hidden],.empty[hidden],.sv:empty{display:none}' +
-        '.sv,.jobs{display:flex;flex-direction:column;gap:6px}.empty{color:#a6adc8;padding:6px 2px}' +
+        '.go{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-bottom:1px solid #313244}' +
+        '.go .dl{flex:none;cursor:pointer;background:#89b4fa;color:#1e1e2e;font-weight:600;padding:5px 12px;border-radius:5px;user-select:none}.go .dl:hover{filter:brightness(1.1)}' +
+        '.go .ks{display:flex;flex-direction:column;gap:2px;min-width:0}.go label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none;white-space:nowrap}' +
+        '.go label.off{color:#6c7086;cursor:default}.go input{margin:0;accent-color:#89b4fa;cursor:inherit}' +
+        '.go .gt{color:#a6adc8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px}' +
+        '.bd{overflow:auto;overscroll-behavior:contain;padding:6px 8px 8px;display:flex;flex-direction:column;gap:6px}' +
+        '.empty{color:#a6adc8;padding:6px 2px}.empty[hidden]{display:none}' +
         '.r,.j{box-sizing:border-box;padding:6px 8px;border-radius:6px;background:#181825;border:1px solid #313244}' +
+        '.j.ex{cursor:pointer}.j.ex:hover{border-color:#45475a}' +
         '.r .top,.j .top{display:flex;align-items:center;gap:6px}.r .n,.j .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.j.cut .n{text-decoration:line-through;color:#f38ba8}' +
         '.r .bar,.j .bar{height:4px;margin:5px 0 3px;border-radius:2px;background:#45475a;overflow:hidden}' +
         '.r .bar i{display:block;height:100%;width:0;background:var(--hzacc,#89b4fa);transition:width .3s}' +
         '.r .bar.wait i{width:30%;animation:hzsv 1.2s ease-in-out infinite alternate}@keyframes hzsv{from{margin-left:0}to{margin-left:70%}}' +
         '.r .t,.j .t{color:#a6adc8;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '.r.ok .bar i{background:#a6e3a1;width:100%}.r.ok .t{color:#a6e3a1}.r.bad .t{color:#f38ba8;white-space:normal}.r.bad .bar i{background:#f38ba8;width:100%}' +
+        '.j.ok .t{color:#a6e3a1}.j.ok .bar i.pd{background:#a6e3a1}.j.bad .t{color:#f38ba8}' +
         '.j .bar{display:flex}.j .bar i{flex:none;height:100%}.j .bar i.pd{background:var(--hzacc,#89b4fa)}.j .bar i.pf{background:#f38ba8}' +
         '.j .nt{color:#f9e2af;font-size:11px;margin-top:2px}.j .nt:empty{display:none}' +
-        '.fl{margin-top:4px;display:flex;flex-direction:column}.fl:empty{display:none}' +
+        '.fl{margin-top:4px;display:flex;flex-direction:column;cursor:default}.fl:empty,.fl[hidden]{display:none}' +
         '.fr{display:flex;align-items:center;gap:6px;padding:2px 0}.fr .t{flex:1;min-width:0;color:#f38ba8}' +
         '.fr img{width:28px;height:28px;object-fit:cover;border-radius:3px;flex:none;background:#313244}' +
         '.bt{flex:none;cursor:pointer;color:var(--hzacc,#89b4fa);padding:1px 4px;border-radius:3px;user-select:none;white-space:nowrap}.bt:hover{background:#45475a}' +
-        '.bt.off{color:#6c7086;cursor:default}.bt.off:hover{background:none}.bt.red{color:#f38ba8}';
+        '.bt.off{color:#6c7086;cursor:default}.bt.off:hover{background:none}.bt.red{color:#f38ba8}.bt[hidden]{display:none}' +
+        '.mn{position:fixed;z-index:1;min-width:220px;max-width:360px;padding:4px;background:#1e1e2e;border:1px solid #45475a;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}' +
+        '.mn .mi{padding:4px 8px;border-radius:4px;cursor:pointer}.mn .mi:hover{background:#313244}' +
+        '.mn .mk{color:#a6adc8;font-size:11px}.mn .mv{overflow-wrap:anywhere;font-size:11px}';
 
-    // Presses inside our boxes never reach the page; a button acts on its press.
+    // Presses inside our boxes never reach the page; a button acts on its press, a right-click on an entry's `__menu`.
     function dlEat(el, drag) {
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) {
             el.addEventListener(t, function (e) {
                 e.stopPropagation();
+                if (t === 'contextmenu') {
+                    e.preventDefault();
+                    const m = e.composedPath().find(function (n) { return n && n.__menu; });
+                    if (m) m.__menu(e);
+                    return;
+                }
                 if (t !== 'mousedown') { if (t !== 'click') e.preventDefault(); return; }
+                if (e.button === 0 && dlWin && dlWin.menu && e.composedPath().indexOf(dlWin.menu) < 0) dlMenuHide();
                 const hit = e.composedPath().find(function (n) { return n && n.__act; });
-                if (hit) { e.preventDefault(); if (e.button === 0) hit.__act(); return; }
+                if (hit) { e.preventDefault(); if (e.button === 0) hit.__act(e); return; }
                 if (drag && e.button === 0 && e.composedPath().indexOf(drag) >= 0) { e.preventDefault(); dlWinDrag(e); }
             });
         });
@@ -20254,41 +20375,99 @@
         const root = hzShadow(dlHost), css = document.createElement('style');
         css.textContent = DL_CSS;
         const mk = function (tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-        const box = mk('div', 'w'), hd = mk('div', 'hd'), x = mk('span', 'x', '✕'), bd = mk('div', 'bd');
+        const box = mk('div', 'w'), hd = mk('div', 'hd'), x = mk('span', 'x', '✕'), clr = mk('span', 'bt', 'Clear history'), bd = mk('div', 'bd');
         hd.appendChild(mk('span', 'ti', 'Downloads'));
+        hd.appendChild(clr);
         hd.appendChild(x);
         x.__act = dlWinHide;
         setTip(x, 'Close; downloads carry on');
-        const sh = mk('div', 'sh', 'Pictures and videos'), saves = mk('div', 'sv'), jh = mk('div', 'sh', 'Galleries'), jobs = mk('div', 'jobs'), empty = mk('div', 'empty', 'Nothing is downloading.');
-        [sh, saves, jh, jobs, empty].forEach(function (e) { bd.appendChild(e); });
+        clr.__act = dlClearHistory;
+        setTip(clr, 'Forget every finished, failed and cancelled entry; running and paused downloads stay');
+        const go = mk('div', 'go'), dl = mk('span', 'dl', 'Download'), ks = mk('div', 'ks'), gt = mk('div', 'gt');
+        dl.__act = function () { dlStart(dl); };
+        const box1 = function (key, text) {
+            const l = mk('label'), c = document.createElement('input');
+            c.type = 'checkbox';
+            c.addEventListener('change', function () { cfg[key] = c.checked; saveSettings(); });
+            l.appendChild(c);
+            l.appendChild(document.createTextNode(text));
+            ks.appendChild(l);
+            return { l: l, c: c, key: key };
+        };
+        const gi = box1('dlGalImages', 'Gallery images'), gv = box1('dlGalVideos', 'Gallery videos'), pg = box1('dlPageAll', 'Everything else on the page');
+        ks.appendChild(gt);
+        go.appendChild(dl);
+        go.appendChild(ks);
+        const list = mk('div', 'bd'), empty = mk('div', 'empty', 'No downloads in the last 30 days.');
+        list.appendChild(empty);
         box.appendChild(hd);
-        box.appendChild(bd);
+        box.appendChild(go);
+        box.appendChild(list);
         root.appendChild(css);
         root.appendChild(box);
         dlEat(box, hd);
-        dlWin = { box: box, hd: hd, saves: saves, sh: sh, jh: jh, jobs: jobs, empty: empty, blocks: new Map() };
+        dlWin = { box: box, hd: hd, go: go, dl: dl, gt: gt, checks: [gi, gv, pg], list: list, empty: empty, blocks: new Map(), target: '', menu: null, root: root };
         document.documentElement.appendChild(dlHost);
     }
 
-    function dlWinShow() {
+    // The gallery the window's Download takes: the one its ⤓ was pressed on, else the open one.
+    function dlTarget() {
+        const t = dlWin && dlWin.target;
+        if (t && galLists.has(t)) return t;
+        return galCur && galCur.href && galLists.has(galCur.href) ? galCur.href : '';
+    }
+
+    // The top of the window: the ticks as stored, the gallery ones greyed with no gallery to take.
+    function dlGoPaint() {
+        const href = dlTarget(), info = href ? pageInfos.get(href.split('#')[0]) || {} : {};
+        dlWin.checks.forEach(function (k) {
+            k.c.checked = !!cfg[k.key];
+            const off = k.key !== 'dlPageAll' && !href;
+            k.c.disabled = off;
+            k.l.classList.toggle('off', off);
+            setTip(k.l, off ? 'No gallery is open' : '');
+        });
+        dlWin.gt.textContent = href ? 'Gallery: ' + (info.title || href) : '';
+        setTip(dlWin.gt, href || '');
+    }
+
+    // Download: the ticked gallery kinds of the target gallery, and everything else on this page if ticked.
+    function dlStart(btn) {
+        const href = dlTarget(), kinds = { img: !!cfg.dlGalImages, vid: !!cfg.dlGalVideos }, msgs = [];
+        const say = function (t) { msgs.push(t); };
+        if (href && (kinds.img || kinds.vid)) galDownloadAll(href, kinds, say);
+        if (cfg.dlPageAll) dlPageAll(href && (kinds.img || kinds.vid) ? href : '', say);
+        if (!msgs.length) msgs.push(href || !(kinds.img || kinds.vid) ? 'Tick what to download' : 'No gallery is open: tick Everything else on the page');
+        flash(btn, msgs.join('\n'), 3500);
+        dlPaint();
+    }
+
+    // Open the window; with a press `at`, under the pointer (Download on it); `href` is the gallery its ⤓ belongs to.
+    function dlWinShow(at, href) {
         if (!isTopFrame) return;
         dlWinBuild();
         dlWinOpen = true;
+        dlWin.target = href || '';
         dlHost.style.display = 'block';
         dlNoteHide();
         dlPaint();
+        if (at && at.clientX != null) {
+            const b = dlWin.dl.getBoundingClientRect(), h = dlHost.getBoundingClientRect();
+            dlWinPos = { x: at.clientX - (b.left - h.left) - b.width / 2, y: at.clientY - (b.top - h.top) - b.height / 2 };
+        }
         dlWinPlace();
     }
     function dlWinHide() {
         dlWinOpen = false;
+        dlMenuHide();
         if (dlHost) dlHost.style.display = 'none';
     }
-    function dlWinToggle() { if (dlWinOpen) dlWinHide(); else dlWinShow(); }
+    function dlWinToggle(at, href) { if (dlWinOpen) dlWinHide(); else dlWinShow(at, href); }
 
     // Where it was dragged to, kept on screen; else the bottom-right corner, above the widget when that is there.
     function dlWinPlace() {
         if (!dlWinOpen || !dlHost) return;
-        const W = vpW(), H = vpH(), w = dlWin.box.offsetWidth || 380, h = dlWin.box.offsetHeight || 120;
+        const W = vpW(), H = vpH(), w = dlWin.box.offsetWidth || 400, h = dlWin.box.offsetHeight || 120;
         let x, y;
         if (dlWinPos) { x = dlWinPos.x; y = dlWinPos.y; }
         else {
@@ -20319,16 +20498,16 @@
         const o = { n: 0, done: 0, failed: 0, busy: false, saving: 0 };
         jobs.forEach(function (j) {
             if (j.origin !== location.origin) return;
+            if (!dlqActive(j)) return;
             const st = dlqStates(j);
             o.n += st.length;
-            for (let i = 0; i < st.length; i++) { if (st[i] === '2') o.done++; else if (st[i] === '3') o.failed++; }
-            if (dlqLeft(st)) o.busy = true;
+            for (let i = 0; i < st.length; i++) { if (st[i] === '2' || st[i] === '4') o.done++; else if (st[i] === '3') o.failed++; }
+            o.busy = true;
         });
         svRows.forEach(function (r) {
-            if (r.end && r.how !== 'failed') return;
+            if (r.end) return;
             o.n++;
-            if (r.end) o.failed++;
-            else { o.done += r.frac; o.busy = true; o.saving++; }
+            o.done += r.frac; o.busy = true; o.saving++;
         });
         o.show = o.busy || o.failed > 0;
         return o;
@@ -20365,33 +20544,20 @@
     }
 
     function dlTipOf(sum) {
-        return 'Downloads: ' + (sum.busy ? Math.max(0, Math.round(sum.n - sum.done - sum.failed)) + ' left' : 'done') + (sum.failed ? ', ' + sum.failed + ' failed' : '') + ' · click to open the window';
+        return sum.busy ? 'Downloads: ' + Math.max(0, Math.round(sum.n - sum.done - sum.failed)) + ' left' + (sum.failed ? ', ' + sum.failed + ' failed' : '') + ' · click to open the window'
+            : 'Download this page\'s pictures, and see what was downloaded';
     }
 
     function dlRingSoon() { if (!dlRingT) dlRingT = setTimeout(function () { dlRingT = 0; dlPaint(); }, 1000); }
-
-    // Everything that shows the downloads: the widget's ring, the doors' rings, the menu's label, and the window when open.
-    function dlPaint(jobs) {
-        if (!isTopFrame) return;
-        jobs = jobs || dlqJobs();
-        const sum = dlSum(jobs);
-        if (tw && tw.dl) {
-            if (tw.dl.classList.contains('on') !== sum.show) { tw.dl.classList.toggle('on', sum.show); if (tw.host.style.display !== 'none') tw.dock.sizeChanged(); }
-            if (sum.show) { tw.dlRing.__set(sum); setTip(tw.dl, dlTipOf(sum)); }
-        }
-        dlDoors(jobs);
-        const lab = sum.busy ? 'Downloads (saving)' : sum.failed ? 'Downloads (' + sum.failed + ' failed)' : 'Downloads';
-        if (lab !== dlMenuLabel) { dlMenuLabel = lab; refreshSiteMenu(); }
-        if (dlWinOpen) dlWinPaint(jobs);
-    }
 
     // A ring in the pill of every door whose gallery is downloading or has failures; a press opens the window.
     function dlDoors(jobs) {
         const by = new Map();
         jobs.forEach(function (j) {
+            if (j.page || j.halt === 'cancelled') return;
             const st = dlqStates(j), o = by.get(j.href) || { n: 0, done: 0, failed: 0, busy: false };
             o.n += st.length;
-            for (let i = 0; i < st.length; i++) { if (st[i] === '2') o.done++; else if (st[i] === '3') o.failed++; }
+            for (let i = 0; i < st.length; i++) { if (st[i] === '2' || st[i] === '4') o.done++; else if (st[i] === '3') o.failed++; }
             if (dlqLeft(st)) o.busy = true;
             by.set(j.href, o);
         });
@@ -20411,7 +20577,7 @@
                         e.preventDefault();
                         e.stopImmediatePropagation();
                         hideTip();
-                        if (t === 'mousedown' && e.button === 0) dlWinShow();
+                        if (t === 'mousedown' && e.button === 0) dlWinShow(e, chip.__hzHref);
                     }, true);
                 });
                 box.appendChild(m);
@@ -20423,66 +20589,104 @@
     }
     var dlDoorsOn = false;
 
-    // The window's lists: each queued gallery (this site's first) with its bar, Stop or Clear, and its failed pictures; the saves keep their own rows.
+    // Everything that shows the downloads: the widget's ring, the doors' rings, the menu's label, and the window when open.
+    function dlPaint(jobs) {
+        if (!isTopFrame) return;
+        jobs = jobs || dlqJobs();
+        const sum = dlSum(jobs);
+        if (tw && tw.dl) { tw.dlRing.__set(sum); setTip(tw.dl, dlTipOf(sum)); }
+        dlDoors(jobs);
+        const lab = sum.busy ? 'Downloads (saving)' : 'Downloads';
+        if (lab !== dlMenuLabel) { dlMenuLabel = lab; refreshSiteMenu(); }
+        if (dlWinOpen) dlWinPaint(jobs);
+    }
+
+    // The window: the Download controls, then every entry newest first — this tab's saves in flight, the queue's jobs, the single saves' history.
     function dlWinPaint(jobs) {
-        const W = dlWin, here = jobs.filter(function (j) { return j.origin === location.origin; }), away = jobs.filter(function (j) { return j.origin !== location.origin; });
-        const all = here.concat(away), live = new Set(all.map(function (j) { return j.id; }));
-        W.blocks.forEach(function (b, id) { if (!live.has(id)) { b.el.remove(); W.blocks.delete(id); } });
-        all.forEach(function (j) {
-            let b = W.blocks.get(j.id);
-            if (!b) { b = dlJobBlock(j); W.blocks.set(j.id, b); }
-            W.jobs.appendChild(b.el);       // in order
-            dlJobPaint(b, j);
+        const W = dlWin, live = new Set(), ents = [];
+        dlGoPaint();
+        jobs.forEach(function (j) { ents.push({ k: 'j:' + j.id, made: j.made, job: j }); });
+        dlOnes().forEach(function (o) { ents.push({ k: 'o:' + o.id, made: o.made, one: o }); });
+        svRows.forEach(function (r) { ents.push({ k: 'r:' + r.made + r.name, made: r.made + 1e12, row: r }); });     // in flight: on top
+        ents.sort(function (a, b) { return b.made - a.made; });
+        ents.forEach(function (e) {
+            live.add(e.k);
+            let b = W.blocks.get(e.k);
+            if (!b) { b = e.row ? { el: e.row.el } : e.job ? dlJobBlock(e.job) : dlOneBlock(e.one); W.blocks.set(e.k, b); }
+            W.list.appendChild(b.el);       // in order
+            if (e.job) dlJobPaint(b, e.job);
         });
-        W.sh.hidden = !W.saves.firstChild;
-        W.jh.hidden = !all.length;
-        W.empty.hidden = !!(all.length || W.saves.firstChild);
+        W.blocks.forEach(function (b, k) { if (!live.has(k)) { b.el.remove(); W.blocks.delete(k); } });
+        W.empty.hidden = ents.length > 0;
+        W.list.insertBefore(W.empty, W.list.firstChild);
         dlWinPlace();
+    }
+
+    function dlLabelOf(job) {
+        let label = job.title || job.href;
+        if (!job.title) { try { const u = new URL(job.href); label = u.host + decodeURIComponent(u.pathname + u.search); } catch (e) { /* as it is */ } }
+        return (job.page ? 'Page: ' : '') + label;
     }
 
     function dlJobBlock(job) {
         const mk = function (tag, cls) { const e = document.createElement(tag); e.className = cls; return e; };
-        const el = mk('div', 'j'), top = mk('div', 'top'), n = mk('span', 'n'), act = mk('span', 'bt red'), retry = mk('span', 'bt');
+        const el = mk('div', 'j'), top = mk('div', 'top'), n = mk('span', 'n'), pause = mk('span', 'bt'), act = mk('span', 'bt red'), retry = mk('span', 'bt');
         const bar = mk('div', 'bar'), pd = mk('i', 'pd'), pf = mk('i', 'pf'), t = mk('div', 't'), nt = mk('div', 'nt'), fl = mk('div', 'fl');
-        let label = job.title || job.href;
-        if (!job.title) { try { const u = new URL(job.href); label = u.host + decodeURIComponent(u.pathname + u.search); } catch (e) { /* as it is */ } }
-        n.textContent = label;
+        n.textContent = dlLabelOf(job);
         setTip(n, job.href);
         retry.textContent = 'Retry failed';
-        setTip(retry, 'Try every failed picture of this gallery again');
-        top.appendChild(n); top.appendChild(retry); top.appendChild(act);
+        setTip(retry, 'Try every failed picture of this entry again');
+        act.textContent = 'Cancel';
+        setTip(act, 'Stop this download; Resume picks it up again');
+        top.appendChild(n); top.appendChild(retry); top.appendChild(pause); top.appendChild(act);
         bar.appendChild(pd); bar.appendChild(pf);
         [top, bar, t, nt, fl].forEach(function (e) { el.appendChild(e); });
-        return { el: el, act: act, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, sig: '' };
+        fl.__act = function () { /* a press in the list never folds it */ };
+        el.__act = function () { if (!el.classList.contains('ex')) return; if (dlOpen.has(job.id)) dlOpen.delete(job.id); else dlOpen.add(job.id); dlPaint(); };
+        return { el: el, act: act, pause: pause, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, sig: '' };
     }
 
     function dlJobPaint(b, job) {
-        const st = dlqStates(job), n = st.length, left = dlqLeft(st), failed = dlqFailed(st), saved = (st.match(/2/g) || []).length;
-        const away = job.origin !== location.origin;
+        const st = dlqStates(job), n = st.length, left = dlqLeft(st), failed = dlqFailed(st), saved = (st.match(/2/g) || []).length, out = (st.match(/4/g) || []).length;
+        const away = job.origin !== location.origin, halt = job.halt || '', running = left > 0 && !halt;
         let host = '';
         try { host = new URL(job.href).host; } catch (e) { host = job.origin; }
-        b.t.textContent = (left ? 'Saving ' + (n - left) + ' / ' + n + (dlqGrowing(job) ? '+' : '') : 'Saved ' + saved + ' / ' + n) +
-            (failed.length ? ' · ' + failed.length + ' failed' : '') + (away && left ? ' · carried on by a tab of ' + host : '');
+        const word = function (k) { return k + ' ' + (job.page ? 'file' : 'picture') + (k === 1 ? '' : 's'); };
+        const done = !left && !halt, clean = done && !failed.length;
+        b.el.classList.toggle('cut', halt === 'cancelled');
+        b.el.classList.toggle('ok', clean);
+        b.el.classList.toggle('bad', done && failed.length > 0);
+        b.t.textContent = clean ? '100 % · ' + word(saved) + (out ? ' · ' + out + ' left out' : '')
+            : halt === 'cancelled' ? 'Cancelled' + (job.why ? ' (' + job.why + ')' : '') + ' · ' + saved + ' / ' + n + ' saved'
+            : halt === 'paused' ? 'Paused · ' + (n - left) + ' / ' + n
+            : left ? 'Saving ' + (n - left) + ' / ' + n + (dlqGrowing(job) ? '+' : '') + (away ? ' · carried on by a tab of ' + host : '')
+            : saved + ' / ' + n + ' saved · ' + failed.length + ' failed' + (out ? ' · ' + out + ' left out' : '');
+        if (failed.length && (halt || left)) b.t.textContent += ' · ' + failed.length + ' failed';
         b.nt.textContent = job.note || '';
-        b.pd.style.width = n ? (saved / n * 100).toFixed(2) + '%' : '0';
+        b.pd.style.width = n ? ((saved + (clean ? out : 0)) / n * 100).toFixed(2) + '%' : '0';
         b.pf.style.width = n ? (failed.length / n * 100).toFixed(2) + '%' : '0';
-        b.act.textContent = left ? 'Stop' : 'Clear';
-        setTip(b.act, left ? 'Stop this gallery’s download' : 'Forget this gallery’s failed pictures');
-        b.act.__act = function () {
-            const now = dlqJobs().find(function (j) { return j.id === job.id; });
-            if (!now || !dlqAsk(now)) return;
-            dlqCancel(now.id);
-        };
+        b.pause.hidden = !(running || halt === 'paused');
+        b.pause.textContent = halt === 'paused' ? 'Resume' : 'Pause';
+        setTip(b.pause, halt === 'paused' ? 'Go on downloading' : 'Hold this download; nothing is lost');
+        b.pause.__act = function () { dlqSetHalt(job.id, halt === 'paused' ? '' : 'paused'); };
+        b.act.hidden = !(running || halt);
+        b.act.textContent = halt === 'cancelled' ? 'Resume' : 'Cancel';
+        b.act.className = halt === 'cancelled' ? 'bt' : 'bt red';
+        setTip(b.act, halt === 'cancelled' ? 'Go on downloading what is left' : 'Stop this download; Resume picks it up again');
+        b.act.__act = function () { dlqSetHalt(job.id, halt === 'cancelled' ? '' : 'cancelled'); };
         const retrying = dlqRetrying(job, st), asked = new Set(dlqRetries(job.id));
         const canRetry = failed.filter(function (i) { return !asked.has(i); });
-        b.retry.hidden = !canRetry.length;
-        b.retry.style.display = canRetry.length ? '' : 'none';
+        b.retry.hidden = !canRetry.length || !!halt;
         b.retry.__act = function () { dlqRetry(job, canRetry); };
-        const idx = failed.concat(retrying).sort(function (x, y) { return x - y; }), errs = dlqErrs(job.id);
-        const sig = JSON.stringify([idx.map(function (i) { return i + st[i]; }), errs, Array.from(asked)]);
+        const idx = failed.concat(retrying).sort(function (x, y) { return x - y; }), errs = dlqErrs(job.id), open = dlOpen.has(job.id);
+        b.el.classList.toggle('ex', idx.length > 0);
+        setTip(b.t, idx.length ? (open ? 'Click: hide what failed' : 'Click: list what failed') : '');
+        b.fl.hidden = !open;
+        const sig = JSON.stringify([open, idx.map(function (i) { return i + st[i]; }), errs, Array.from(asked)]);
         if (sig === b.sig) return;
         b.sig = sig;
         while (b.fl.firstChild) b.fl.firstChild.remove();
+        if (!open) return;
         idx.forEach(function (i) {
             const it = job.items[i] || {}, e = errs[i] || {}, r = document.createElement('div');
             r.className = 'fr';
@@ -20493,8 +20697,9 @@
             const s = document.createElement('span');
             s.className = 't';
             s.textContent = '#' + (i + 1) + ' · ' + (e.why || 'failed') + (e.n > 1 ? ' · ' + e.n + ' tries' : '');
-            setTip(s, (e.url || it.thumb || '') + (e.why ? '\n' + e.why : ''));
+            setTip(s, 'Right-click: its address, file name and gallery page');
             r.appendChild(s);
+            r.__menu = function (ev) { dlMenuShow(ev, e.url || dlAbs(it.thumb, it.base || job.href), job.href, job.page ? 'Page' : 'Gallery page'); };
             const btn = function (text, tip, act) {
                 const x = document.createElement('span');
                 x.className = 'bt' + (act ? '' : ' off');
@@ -20505,10 +20710,50 @@
             };
             if (asked.has(i) || st[i] !== '3') btn('Retrying…', '', null);
             else btn('Retry', 'Try this picture again', function () { dlqRetry(job, [i]); });
-            if (e.n >= 2) btn('Page', 'Open the gallery’s page and scroll to this picture, to see what is wrong with it', function () { dlqFindOpen(job, i, e); });
+            if (e.n >= 2 && !job.page) btn('Page', 'Open the gallery’s page and scroll to this picture, to see what is wrong with it', function () { dlqFindOpen(job, i, e); });
             b.fl.appendChild(r);
         });
     }
+    function dlAbs(u, base) { try { return new URL(u, base).href; } catch (e) { return u || ''; } }
+
+    // A single save's history entry: saved in green, stopped struck through, failed in red; right-click for its addresses.
+    function dlOneBlock(o) {
+        const mk = function (tag, cls, text) { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+        const el = mk('div', 'j' + (o.how === 'saved' ? ' ok' : o.how === 'stopped' ? ' cut' : ' bad')), top = mk('div', 'top'), n = mk('span', 'n', o.name);
+        const bar = mk('div', 'bar'), pd = mk('i', 'pd'), pf = mk('i', 'pf');
+        const t = mk('div', 't', o.how === 'saved' ? '100 % · 1 ' + (SAVE_VIDEO_RE.test(o.url || '') ? 'video' : 'picture') : o.how === 'stopped' ? 'Stopped' : 'Failed' + (o.why ? ': ' + o.why : ''));
+        (o.how === 'saved' ? pd : pf).style.width = o.how === 'stopped' ? '0' : '100%';
+        setTip(n, o.url || o.name);
+        top.appendChild(n);
+        bar.appendChild(pd); bar.appendChild(pf);
+        el.appendChild(top); el.appendChild(bar); el.appendChild(t);
+        el.__menu = function (ev) { dlMenuShow(ev, o.url, o.page, 'Page it was saved from'); };
+        return { el: el };
+    }
+
+    // The right-click menu of a failed picture: its address and file name (a click copies), and its page (a click opens it).
+    function dlMenuShow(ev, url, page, pageLabel) {
+        dlMenuHide();
+        const mk = function (tag, cls, text) { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+        const m = dlWin.menu = mk('div', 'mn');
+        const row = function (k, v, act) {
+            if (!v) return;
+            const r = mk('div', 'mi');
+            r.appendChild(mk('div', 'mk', k));
+            r.appendChild(mk('div', 'mv', v));
+            r.__act = function () { dlMenuHide(); act(); };
+            m.appendChild(r);
+        };
+        row('Picture address · click to copy', url, function () { copyText(url, null); });
+        const name = url ? saveName(url, page) : '';
+        row('File name · click to copy', name, function () { copyText(name, null); });
+        row(pageLabel + ' · click to open it', page, function () { openOriginal(page); });
+        dlWin.box.appendChild(m);
+        const W = vpW(), H = vpH(), r = m.getBoundingClientRect();
+        m.style.left = Math.round(Math.max(4, Math.min(W - r.width - 4, ev.clientX))) + 'px';
+        m.style.top = Math.round(Math.max(4, Math.min(H - r.height - 4, ev.clientY))) + 'px';
+    }
+    function dlMenuHide() { if (dlWin && dlWin.menu) { dlWin.menu.remove(); dlWin.menu = null; } }
 
     // A short note with Open, for news while the window is shut (a queue that ended with failures, a save that failed); gone after DL_NOTE_MS.
     let dlNoteT = 0;

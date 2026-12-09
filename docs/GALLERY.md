@@ -1060,6 +1060,37 @@ A queue that ends clean is still a pointer toast (`dlqEndSay`).
 - Doors' rings exist only on doors carrying a ▦ chip (the chip's pill is where they go); a gallery queued from a
   door without one has no door ring.
 
+## Downloads manager (v0.558.0, user 2026-12-09)
+
+The window above became a manager. **Supersedes** in the section above and in "Download queue": ⤓ no longer queues
+at once; Stop/Clear and `dlqAsk`'s `confirm` are gone; finished jobs are no longer dropped; save rows no longer
+vanish after 4 s; the widget's ring is always shown.
+- **Opening:** the gallery picture's ⤓ (`galDlAt`) and the widget's ⤓ open it with **Download** under the pointer
+  (`dlWinShow(at, href)`; `href` = the gallery the ⤓ belongs to, else `galCur`, `dlTarget`). Ticks (checkboxes, they
+  combine; `cfg.dlGalImages`/`dlGalVideos`/`dlPageAll`, default the two gallery ones): `dlStart` →
+  `galDownloadAll(href, kinds, say)` and/or `dlPageAll`.
+- **Kinds** are known only once resolved (`hit.video`), so the job carries `kinds` and the worker marks an unticked
+  kind `4` (left out; not left, not failed).
+- **Everything else on the page** (`dlPageItems`): every `img`/`video` ≥ `MIN_DISPLAYED`, not `bannerReason`, not the
+  gallery's thumbnails, `blob:`/`data:` skipped; `job.page`, `again: true`, `links: []` (a page picture's link is
+  the page it opens, not its file); a `<video>`'s file is `item.direct` (`galBestOf` returns it as is). Saved
+  pictures join `GAL_SAVED_KEY` only (no `SavedFrom`: the page is not a gallery door).
+- **Pause / Cancel / Resume:** `job.halt` `'paused'|'cancelled'` (`dlqSetHalt`); `dlqActive` = not halted and work
+  left — every "is it running" check uses it. A halted job's in-flight `1`s are redone on Resume. A queue no open
+  tab carries (`dlqForgetGone`) is now cancelled with `why`, not dropped.
+- **History:** `job.ended` (`dlqEnded`); single saves become `hzDlOne:<id>` entries at `saveRowEnd` (their live row
+  shows only while in flight). One list, newest first (`dlWinPaint`). `dlPrune` each tick: older than `DL_KEEP_MS`
+  (30 days) goes. **Clear history** (`dlClearHistory`) leaves running and paused jobs.
+- **Privacy:** entries made in privacy mode carry `priv` and go once privacy mode is off; Forget (`forgetSince` →
+  `dlForget`) drops history made since then. The keys stay `STORE_FREE_PREFIX` (the queue must cross tabs).
+- **Failures:** an entry with failures expands on click (`dlOpen`); right-click a failed picture or a failed single →
+  `dlMenuShow`: address and file name (copy), its page (open). `dlEat` routes `contextmenu` to `__menu`.
+- **Rate:** `dlSpin` turns the widget's and the doors' rings once per saved picture (Web Animations, skipped while
+  one turn runs).
+- Fixture: `door-search.html` now keeps menu commands in `window.__menu` (`__menu.Downloads()` opens the window).
+  Saves through the bytes path give `GM_download` a `blob:` URL, so `__fail` cannot fail them — seed an item at a
+  404 address instead. Set `saveFolderAsked` first: the pane throws on `prompt()`.
+
 ## Split video saves (v0.532.0, user 2026-12-08)
 
 A video save (`SAVE_VIDEO_RE`, from `saveOriginal`: ⤓ queue and middle-click) goes through `splitSave` first: the

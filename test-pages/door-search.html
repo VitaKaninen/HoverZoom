@@ -56,7 +56,8 @@
     }, function (e) { if (o.onerror) o.onerror({ error: String(e) }); });
     return { abort: function () {} };
   };
-  var GM_registerMenuCommand = function () { return 'x'; };
+  window.__menu = {};       // the manager's menu: label -> its action
+  var GM_registerMenuCommand = function (n, f) { window.__menu[n] = f; return n; };
   var GM_unregisterMenuCommand = function () {};
 </script>
 <script src="../Hover-Zoom.user.js"></script>

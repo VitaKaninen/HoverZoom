@@ -11,19 +11,7 @@ the sections below (open items only) instead of keeping them as history.
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
   "Move mode"). **Still to build, in this order:**
   1. (done v0.556.0: gallery picture move mode.)
-  2. **Downloads manager** (the Downloads window becomes a full manager; GALLERY.md "Downloads window"):
-     - Cancel needs no `confirm()` (`dlqAsk`); beside it a **Pause** that becomes **Resume**. A cancelled entry stays,
-       its name struck through in red, with Resume still there.
-     - Newest entry on top; entries kept **30 days** (all kinds), then dropped. **Clear history** button.
-       Middle-click single saves become entries too (they vanish after 4 s today).
-     - Done entries say **100 %** in green with the picture count. A failed/partial one expands on click to list what
-       failed; right-click a failed picture → its URL, its file name, and the **gallery page's URL** (to visit).
-     - **Privacy mode:** history kept for the session only; Forget clears it.
-     - **⤓ (gallery picture and page widget) opens the manager under the pointer** instead of starting at once. At its
-       top: a **Download** button and checkboxes (not radio — they combine), remembered: **Gallery images**,
-       **Gallery videos**, **Everything else on the page** (label, user 2026-12-09) = every non-banner picture/video on the page, even
-       ones the browse/gallery leaves out (user 2026-12-09). Default: the two gallery boxes ticked.
-     - While downloading, the widget's ⤓ ring shows the rate: a spin per completed download (or similar).
+  2. (done v0.558.0: Downloads manager, GALLERY.md "Downloads manager"; not live-tested: TEST-PLAN 9b.5h.)
   3. Docs/TEST-PLAN for each, as usual. Not yet live-tested by the user: TEST-PLAN 9b.1m, 9b.1v, 9b.1w, 9b.1z, 9b.1t,
      11b.12, 11b.17.
 - **Fullscreen hiding (v0.534.0)**: one mechanism now (GALLERY.md "fsIdleSec"); not live-tested — TEST-PLAN
