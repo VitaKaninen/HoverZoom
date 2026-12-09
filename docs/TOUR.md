@@ -100,13 +100,11 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   **The opening spin is dropped** (`twWheelHush`, v0.172.0, user's call): after the tick that starts
   a browse, wheel events in reach are swallowed until the wheel rests 300 ms or 500 ms pass, so
   one flick opens at picture 1.
-- **The wheel on a pinned window in a gallery or fullscreen flips pictures** (`wheelFlips()`, user v0.366.0; reverses
-  v0.364.0's down-zooms-to-fit-then-steps and v0.361.0's zoom-on-the-picture, step-off-it): `twWheel` steps both ways
-  anywhere in the window (fullscreen's spans the screen). A click on the picture (`boxTap`, `pointOnPicture`) sets
-  `picZoomOn = view.url`: the wheel zooms that picture (`onPinWheel`) until a second click, a step to another
-  picture, or the window closing (v0.383.0: cleared in `showViewer`, `commitSwap`, `cancel`; kept by URL alone it
-  outlived the close, so a new browse opening on that picture zoomed on the wheel — user; `upgradeViewer` carries it). Click 2 of a double-click undoes click 1's toggle (`tapZoomed`), like
-  `tapPaused`. A hover preview, and a pinned one outside galleries and fullscreen, zoom as always.
+- **The wheel flips only over a widget; over a preview it zooms, everywhere** (user v0.554.0, reversing v0.366.0–v0.553.0's
+  flip over a pinned window in a gallery or fullscreen, with a click on the picture to make it zoom — `wheelFlips`,
+  `picZoomOn`, gone). A wheel over a hover preview pins it and zooms, and that pin stays in the window whatever the
+  gallery's Fullscreen switch says (`place(true)`); a click pins it as the switch says; a wheel over the widget opens the
+  browse as the switch says and flips.
 - **Typed numbers** (`twAsk(kind, holder)`, v0.317.0, user; Forum Stumbler's counter box; the gallery widget too):
   click the picture or page number: "Page: [n] (n/N)" (Gallery: / Image: likewise; "Jump to" dropped v0.425.0, user), prefilled with where you
   are, the type shrinking to fit. While it is up nothing previews (`onOver`, `galPv` check `typingOurs()`, which also

@@ -1210,7 +1210,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
 - **The box takes the full-size picture's shape** (v0.487.0, `galFlyReshape` from `galFlyUpgrade`'s load): `galFly.asp`
   starts as the page card's shape, and pmatehunter's home cards are landscape crops of some portrait sets, so the
   portrait original sat in a landscape box with ~50 % bars (user report). Keeps the height, refits the width.
-- **Wheel in a gallery or fullscreen**: flips; a click on the picture makes it zoom (`docs/TOUR.md`, `wheelFlips`).
+- **Wheel in a gallery**: over the strip or the clicked picture it flips; over a preview it zooms (a hover one is pinned, in the window even with Fullscreen ticked); `docs/TOUR.md` (v0.554.0).
 - **Page row end** (user v0.424.0): the total of P (when `!ch.on`: nothing further anywhere) and of G (last gallery
   queued) turn red (`galStripPg`, `.no`); without endless the total turns red on the last page once `galWhole`. ▶
   with nowhere to go — greyed, or `galChainGo` false after `galTourMore` — shows "No more pages" in red for

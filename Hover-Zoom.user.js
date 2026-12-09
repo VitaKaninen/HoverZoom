@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.553.0
+// @version      0.554.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6314,7 +6314,6 @@
         const m = viewportBox();
         const fit = Math.min(fromShown(cfg.zoomLimit), m.w / res.w, m.h / res.h);
 
-        picZoomOn = '';     // wheel-zoom mode is the open window's only; kept by URL it outlived the close
         view = {
             url: res.url, natW: res.w, natH: res.h, reason: res.reason || null,
             scale: fit, fitScale: fit,
@@ -6434,7 +6433,6 @@
         const prevImgW = view.imgW;
         const userSized = view.fixedW != null || Math.abs(view.scale - view.fitScale) > 1e-6;
 
-        if (picZoomOn === view.url) picZoomOn = res.url;     // the same picture, a better file
         view.url = res.url;
         view.natW = res.w;
         view.natH = res.h;
@@ -6485,7 +6483,6 @@
     }
 
     function commitSwap(res) {
-        picZoomOn = '';
         view.url = res.url;
         view.natW = res.w;
         view.natH = res.h;
@@ -6634,7 +6631,7 @@
     }
 
     // Hovering becomes placed, and there is nothing in between.
-    function place() {
+    function place(noFull) {
         if (placed || !view) return;
         placed = true;
         clearTimeout(timer);
@@ -6650,7 +6647,7 @@
         layout();
         showBar();
         twSync();
-        if (galCur && galOwns(active) && cfg.galleryOpenFull && !fullActive()) enterFull();     // the gallery's ⛶ switch
+        if (!noFull && galCur && galOwns(active) && cfg.galleryOpenFull && !fullActive()) enterFull();     // the gallery's Fullscreen switch; a wheel's pin stays in the window (user v0.554.0)
     }
 
     let unplacing = false;
@@ -8031,15 +8028,12 @@
     function boxTap(e) {
         if (!tap || !tap.mid || !view || !placed) return;
         if (e.detail === 1) {
-            tapZoomed = false;
             if (mediaEl === vidEl && vidEl) { togglePlay(); tapPaused = true; }
-            else if (wheelFlipsHere() && pointOnPicture(e.clientX, e.clientY)) { picZoomToggle(); tapZoomed = true; }
             return;
         }
         if (e.detail !== 2) return;
         if (tapPaused) { togglePlay(); tapPaused = false; }
         if (playTapPaused) { playResume(); playTapPaused = false; }
-        if (tapZoomed) { picZoomOn = picZoomOn === view.url ? '' : view.url; tapZoomed = false; }     // click 2 of a double-click undoes click 1's toggle
         toggleFull();
     }
 
@@ -8211,16 +8205,6 @@
         zoomAt(view.scale * (e.deltaY < 0 ? f : 1 / f), e.clientX, e.clientY);
     }
 
-    // In a gallery or fullscreen the wheel flips pictures; a click on the picture makes it zoom that one, a second click flips again (user).
-    let picZoomOn = '';         // the view.url the wheel zooms
-    function wheelFlipsHere() { return placed && !!view && (!!galCur || fullActive()); }
-    function wheelFlips() { return wheelFlipsHere() && picZoomOn !== view.url; }
-    function picZoomToggle() {
-        picZoomOn = picZoomOn === view.url ? '' : view.url;
-        toast(picZoomOn ? 'Wheel zooms this picture · click again to flip' : 'Wheel flips pictures', 1500);
-        dbg('wheel on the picture: ' + (picZoomOn ? 'zooms' : 'flips'));
-    }
-
     // ------------------------------------------------------------- interaction
 
     let active = null;      // element currently zoomed or pending
@@ -8232,7 +8216,6 @@
     const TAP_SLOP = 4;     // px of pointer travel a click is allowed before it counts as a drag
     let tap = null;         // the last press, while it could still turn out to be a plain click
     let tapPaused = false;  // did click 1 of a double-click toggle playback, to be undone by click 2
-    let tapZoomed = false;  // did click 1 toggle the wheel's zoom, to be undone by click 2
     let swallowNextClick = false;
     let suppressed = null;  // element whose preview was dismissed; skipped until re-entered
     let activeCovered = false;
@@ -9678,7 +9661,6 @@
         if (galPvWait) { galPvWait = null; ahPump(); }
         pinOnShow = null;
         saveOnShow = null;
-        picZoomOn = '';
         if (active && view && box && box.classList.contains('on') && debugOn()) {
             const lines = String(new Error().stack || '').split('\n');
             let i = 0;
@@ -12930,14 +12912,13 @@
         if (tw) twNear(e.clientX, e.clientY);
         if (e.ctrlKey || panelOwns(e)) return;
         const up = !!view && !!box && box.classList.contains('on');
-        const flip = up && wheelFlips() && pointInPreview(e.clientX, e.clientY);     // gallery or fullscreen: the window flips (user); fullscreen's spans the screen
-        if (!(tw && twWheelZone(e.clientX, e.clientY, TW_WHEEL_PAD)) && !galWidgetAt(e.clientX, e.clientY) && !flip) {
+        if (!(tw && twWheelZone(e.clientX, e.clientY, TW_WHEEL_PAD)) && !galWidgetAt(e.clientX, e.clientY)) {     // the wheel flips only over a widget; over a preview it zooms (user v0.554.0)
             if (!up) return;
             if (pointInPreview(e.clientX, e.clientY) || (!placed && active && e.target instanceof Node && active.contains(e.target))) {
                 if (placed) return;     // onPinWheel zooms it
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                place();
+                place(true);
                 const f = 1 + WHEEL_ZOOM_STEP / 100;
                 zoomAt(view.scale * (e.deltaY < 0 ? f : 1 / f), e.clientX, e.clientY);
                 return;
@@ -18259,7 +18240,7 @@
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
             ['Widget', 'drag it by its background to take it off the picture'],
             ['Page row ◀ ▶', 'a page of thumbnails back or on, closing any preview · with G: pressed (endless), a whole gallery · ↑ ↓, PageUp / PageDown always step pages'],
-            ['Picture row ◀ ▶', 'browse, one picture back or on · also ← →, the wheel over the widget or the picture · hold to repeat'],
+            ['Picture row ◀ ▶', 'browse, one picture back or on · also ← → and the wheel over the widget (over a preview the wheel zooms) · hold to repeat'],
             ['Numbers', 'click one to type where to go: a page, a gallery (endless: click P: or G: to press it, click the pressed one to type), a picture on the picture row · Enter or a click away goes there if you changed it; Esc, or a click away with nothing changed, does nothing · + = still being read'],
             ['Endless mode', 'click the box: Endless → Last → off · Endless: at the end of this gallery the next one on the page opens, and back from its first page goes to the one before · Last (yellow): stop at the end of the gallery on screen, until you close the gallery · galleries already seen or visited are left out unless Show all galleries is on, judged once when queued · a step past a gallery\'s end stops there once, the next goes on (right-click to turn that off) · the last gallery\'s last picture stops for good'],
             ['Show all galleries', 'right-click menu or Settings: endless shows ALL galleries, including the ones you already viewed or visited'],
