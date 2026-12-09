@@ -9,8 +9,8 @@ the sections below (open items only) instead of keeping them as history.
 - **Handoff 2026-12-09 (session hit 307k; built v0.560.0–v0.564.0; last question to the user: none open).** Not
   live-tested by the user unless noted: TEST-PLAN 9b.5i (Downloads, rewritten v0.564.0), 9b.5j (move mode), 9b.5l
   (close delay).
-  - Close delay (`E85`, `leaveDelay`): the user confirmed it works in galleries (v0.563.0 gave gallery cells
-    `leave()`; that was where their flashing was — the gallery, not Google Images).
+  - Close delay (`E85`): the user confirmed it works in galleries. v0.566.0: fixed at 250 ms, no setting, and no
+    delay where the pointer heads away (edges, widget, past the grid, gallery picture/strip) — not yet tried by the user (TEST-PLAN 9b.5l).
   - Defaults changed to the user's own settings (v0.561.0).
   - Downloads manager redesign (v0.562.0), then v0.564.0 after the user tried it on eporner: **all three ticks apply to
     the open gallery's page, never the current page** (the old current-page scroll and download are deleted);

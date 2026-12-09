@@ -631,10 +631,12 @@ Turn Endless back on afterwards.
 9b.5k **Gallery hover blink** (v0.560.0). In a gallery, hover pictures one after another. **Expect:** each preview
      appears without a blink. Opening a browse or fullscreen preview no longer flies out of the thumbnail; closing
      one still flies back. If it still blinks: debug on, send the `cover kept` / `window shown after decoding` lines.
-9b.5l **Close delay** (v0.561.0, `E85`). On a page of thumbnails, sweep the pointer from one picture to the next.
-     **Expect:** the preview never goes blank between them; it switches straight to the next picture (no fade).
-     Off the pictures onto blank page: it closes about 0.1 s later. Settings → Preview → *Close delay (ms)* 0: it
-     closes at once again. A click on a link right after leaving a picture works (the click is not eaten).
+9b.5l **Close delay** (v0.561.0, 250 ms fixed v0.566.0, `E85`). On a page of thumbnails (Google Images), sweep the
+     pointer from one picture to the next. **Expect:** the preview never goes blank between them; it switches straight
+     to the next picture (no fade). Into a gap between pictures and resting: it closes about ¼ s later. It closes
+     **at once** when the pointer goes above the top row of results (onto the chips or search bar), below the last
+     row, near any edge of the window, near the ◀ ▶ widget, or out of the window. In a gallery: from a cell onto the
+     clicked picture or its strip, at once. A click on a link right after leaving a picture works (not eaten).
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

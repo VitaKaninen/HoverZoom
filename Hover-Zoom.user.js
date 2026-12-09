@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.565.0
+// @version      0.566.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -250,7 +250,6 @@
         activation: 'hover',        // 'hover' (the hotkey holds previews back) | 'modifier' (only while it is held)
         modifierKey: 'ctrl',        // the hotkey: 'ctrl' | 'alt' | 'shift'
         hoverDelay: 50,             // ms before resolving
-        leaveDelay: 100,            // ms a hover preview stays after the pointer leaves its picture; the next picture's takes its place
         galleryMiddle: true,        // a middle-click on a result opens its gallery (else the ▦ chip's click does)
         galleryRowHides: true,      // the pointer on the gallery widget's page row hides the preview
         galleryOpenFull: false,     // a preview pinned or opened in a gallery goes fullscreen (the clicked picture's ⛶ switch)
@@ -9728,14 +9727,15 @@
         hideSpinner();
         const soft = leaveSoft;
         leaveSoft = false;
-        if (soft && box && box.classList.contains('on') && view && +cfg.leaveDelay > 0) { lingerStart(); return; }
+        if (soft && box && box.classList.contains('on') && view) { lingerStart(); return; }
         hideViewer();
     }
 
-    // ---- the pointer left the picture: its preview stays leaveDelay ms, and a preview opening in that time takes its place with no gap. VIEWER.md "Close delay".
-    var leaveSoft = false, lingerOn = false, lingerT = 0, swapShot = null;
-    function leave() { leaveSoft = true; cancel(); leaveSoft = false; }
-    function lingerStart() { lingerOn = true; clearTimeout(lingerT); lingerT = setTimeout(lingerStop, +cfg.leaveDelay); }
+    // ---- the pointer left the picture: its preview stays LEAVE_DELAY_MS, and a preview opening in that time takes its place with no gap. VIEWER.md "Close delay".
+    const LEAVE_DELAY_MS = 250, LINGER_EDGE_PX = 20;
+    var leaveSoft = false, lingerOn = false, lingerT = 0, swapShot = null, lingerFrom = null, lingerGrid = null;
+    function leave() { lingerFrom = active; leaveSoft = true; cancel(); leaveSoft = false; lingerFrom = null; }
+    function lingerStart() { lingerOn = true; lingerGrid = lingerFrom && !galOwns(lingerFrom) ? gridSpan(lingerFrom) : null; clearTimeout(lingerT); lingerT = setTimeout(lingerStop, LEAVE_DELAY_MS); setTimeout(lingerCut, 0); }     // after this move's mouseover has run
     function lingerStop() { if (lingerOn) hideViewer(); }
     // The pointer is on another picture: the last preview waits for its preview, up to LINGER_MAX_MS.
     function lingerWait() { if (lingerOn) { clearTimeout(lingerT); lingerT = setTimeout(lingerStop, LINGER_MAX_MS); } }
@@ -9770,6 +9770,36 @@
         if (box) { void box.offsetWidth; box.style.transition = ''; }
     }
     ['mousedown', 'keydown', 'wheel', 'contextmenu'].forEach(function (t) { window.addEventListener(t, function () { if (lingerOn) hideViewer(); }, true); });
+    // The pointer heading away, not to another picture: within LINGER_EDGE_PX of the window's edge or the widget, past its grid's top or bottom row, or on the gallery's picture or strip.
+    function lingerCutAt(x, y) {
+        const E = LINGER_EDGE_PX, W = vpW(), H = vpH();
+        if (x < E || y < E || x > W - E || y > H - E) return true;
+        if (lingerGrid && (y < lingerGrid.top || y > lingerGrid.bottom)) return true;
+        const r = tw && tw.rect;     // hidden while a preview shows: its place still counts
+        if (r && x >= r.x - E && x <= r.x + r.w + E && y >= r.y - E && y <= r.y + r.h + E) return true;
+        if (!galCur) return false;
+        if (galFly && galFly.el && galFly.el.isConnected && holds(galFly.el.getBoundingClientRect(), x, y)) return true;
+        const sb = galStripBox();
+        return !!sb && holds(sb, x, y);
+    }
+    // The top of the top row and the bottom of the bottom row of the pictures shaped like el (its ancestor chain); null for a lone picture.
+    function gridSpan(el) {
+        const chain = domChain(el), imgs = document.images;
+        let top = Infinity, bottom = -Infinity, n = 0;
+        for (let i = 0; i < imgs.length; i++) {
+            const m = imgs[i];
+            if (m !== el && domChain(m) !== chain) continue;
+            const r = m.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            n++;
+            if (r.top < top) top = r.top;
+            if (r.bottom > bottom) bottom = r.bottom;
+        }
+        return n > 1 ? { top: top, bottom: bottom } : null;
+    }
+    function lingerCut(e) { if (lingerOn && !active && lingerCutAt(e ? e.clientX : pointer.x, e ? e.clientY : pointer.y)) hideViewer(); }
+    window.addEventListener('mousemove', lingerCut, true);     // window capture runs before onMove updates pointer
+    document.addEventListener('mouseout', function (e) { if (lingerOn && !e.relatedTarget) hideViewer(); }, true);     // left the window
 
     // Only arm the suppression when the pointer is actually ON the picture — `onOut` is the only
     // thing that lifts it, so armed from anywhere else it strands until the next enter-and-leave.
@@ -25048,9 +25078,6 @@
         num('hoverDelay', 'Delay (ms)',
             'How long the pointer has to rest on a picture before its preview starts loading. ' +
             'Lower opens quicker; higher opens fewer by accident. Default 50.', 0, 3000, 10);
-        num('leaveDelay', 'Close delay (ms)',
-            'How long a preview stays after the pointer leaves its picture. Moving onto another picture in that time swaps ' +
-            'one preview for the other with no gap; 0 closes it at once. Default 100.', 0, 2000, 10);
         const allPics = document.createElement('input');
         allPics.type = 'checkbox';
         allPics.checked = !cfg.sizeGate;

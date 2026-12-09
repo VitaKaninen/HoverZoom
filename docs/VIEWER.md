@@ -632,7 +632,7 @@ from the panel's `persist()`, so a change made while a preview is up lands on it
 ## Close delay · `E85`
 
 A hover preview whose picture the pointer leaves (`onOut`, `onOver` on nothing or on another picture) goes through
-`leave()`, not `cancel()`: all hover state ends at once, but the window lingers (`lingerOn`) for `cfg.leaveDelay` ms
+`leave()`, not `cancel()`: all hover state ends at once, but the window lingers (`lingerOn`) for `LEAVE_DELAY_MS`
 before `hideViewer()`. A new hover starting meanwhile (`lingerWait`) extends that to `LINGER_MAX_MS`; its `paint()` /
 `showViewer()` calls `lingerSwap()`, which lays a still copy of the old picture over the page (`swapShot`), hides the
 window, and the new one opens with no fade; `holdUntilDecoded`'s release (or a video's open) drops the copy in the same
@@ -641,7 +641,7 @@ during a linger closes it first (window capture), or a click meant for the page 
 `altButton`. No cross-fade: the user rejected it because the two windows differ in size. Dismissal paths (click,
 Escape) still use `cancel()` and close at once. Gallery cells have their own hover (`galPv`, the cell's `mouseleave`):
 they call `leave()` / `lingerWait()` / `lingerStop()` the same way (v0.563.0; v0.561.0 missed them, so the user saw no
-effect in galleries). Measured in Chrome on Commons, `leaveDelay` 1000: A→B never off, a swap copy for one frame;
+effect in galleries). Measured in Chrome on Commons, a 1000 ms delay: A→B never off, a swap copy for one frame;
 off 1.1 s after leaving to blank page.
 
 Why galleries flashed and pages did not (checked 2026-12-09, pane, `leaveDelay` 0, i.e. v0.560.0's behaviour): not a
@@ -650,6 +650,17 @@ place over cells that touch, so a gap reads as the window blinking; on a page ea
 the pointer crosses blank page. Ruled out: a re-layout moving the cell from under a still pointer (the cell's
 `mouseleave` has no `galMovedAt < galLaidAt` check, unlike its `mouseenter`) — every leave measured followed a real
 move, and no re-layout landed during a hover. Keep the close delay; it is the fix.
+
+**250 ms, no setting** (user v0.566.0: only mouse speed and the gap between pictures matter, and a user controls one of
+them). The cost of a long delay is closing a preview on purpose, so `lingerCut` ends the linger at once when nothing
+new is hovered (`!active`) and the pointer is heading away (`lingerCutAt`): within `LINGER_EDGE_PX` (20) of the
+viewport's edge or the widget's place (`tw.rect`, which counts while the widget is hidden under a preview), above the
+top row or below the bottom row of the left picture's grid (`gridSpan`: every `img` with its `domChain`, taken once
+per leave; a lone picture has none), or on a gallery's clicked picture (`galFly.el`) or strip — those two with no
+margin, as cells surround them. Leaving the window closes it too. The check after a leave waits one tick
+(`setTimeout(lingerCut, 0)`): the leave runs on `mouseout`, before the `mouseover` that may start the next picture, and
+an edge picture must still swap. The `mousemove` check reads the event's own position — window capture runs before
+`onMove` updates `pointer`. Measured in the pane: off 0–3 ms in every such case, 250–268 ms into a gap between pictures.
 
 ## The drop shadow needs SPREAD, not just blur
 
