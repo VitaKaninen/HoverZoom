@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.540.0
+// @version      0.541.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -275,7 +275,9 @@
         // the browse ("tour" in the code) — next/previous through the page's pictures
         tourButtons: true,          // the widget: ◀ ▶ and the counter, in its own box
         browseAll: false,           // the widget's list takes sidebars and replies too (not only the main column down to the post end)
-        widgetColors: {},           // { dark: {key: '#hex'}, light: {...} } over twPalette()'s defaults; replaced whole, never mutated
+        widgetColors: {},           // { dark: {key: '#hex'}, light: {...}, gallery: {...} } over twPalette()'s defaults; replaced whole, never mutated
+        galleryOwnColors: false,    // the gallery's widget takes widgetColors.gallery over the dark set
+        markColors: {},             // { mark, rim, ready: '#hex' } over MARK_DEFAULTS: the picture frames, rings and corner marks
         tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
         playDelay: 5,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
         picFade: 'fade',            // a step's change of picture: 'fade' (cross-fade) | 'dip' (through the background) | 'off'
@@ -6710,8 +6712,9 @@
         h.setAttribute('popover', 'manual');
         h.setAttribute('data-hz-pop', '');
         const ring = document.createElement('div');
-        ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid ' + hzEdge().c + ';border-radius:4px;' +
-            'box-shadow:0 0 0 1px rgba(137,180,250,.75),0 0 8px 2px ' + hzEdge().g + ';pointer-events:none';     // a light rim: dark blue alone vanishes on a dark page
+        const ec = hzEdge();
+        ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid ' + ec.c + ';border-radius:4px;' +
+            'box-shadow:0 0 0 1px ' + ec.rim + ',0 0 8px 2px ' + ec.g + ';pointer-events:none';     // a light rim: dark blue alone vanishes on a dark page
         hzShadow(h).appendChild(ring);
         h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible;' +
             'z-index:2147483647;pointer-events:none';
@@ -12531,14 +12534,16 @@
         const t = usDock.THEME[scheme];
         return Object.assign({ bg: t.bg, border: t.border, btn: t.bg2, btnHover: t.bg3, text: t.text, muted: t.muted }, TW_ACCENTS[scheme]);
     }
+    // The gallery's set: the dark set with the gallery's own colours over it.
     function twPalette(scheme) {
         const own = (cfg.widgetColors && cfg.widgetColors[scheme]) || {};
-        const p = twPaletteDefault(scheme);
+        const p = scheme === 'gallery' ? twPalette('dark') : twPaletteDefault(scheme);
         TW_COLOR_KEYS.forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(own[k] || '')) p[k] = own[k]; });
         return p;
     }
     function twPaint(el, scheme) {
         const p = twPalette(scheme);
+        if (scheme === 'gallery') scheme = 'dark';
         p.shadow = usDock.THEME[scheme].shadow;
         TW_COLOR_KEYS.concat('shadow').forEach(function (k) {
             el.style.setProperty('--' + k, p[k]);
@@ -12546,6 +12551,20 @@
         });
         el.style.colorScheme = scheme;
     }
+    // Which set the gallery's widget wears.
+    function galScheme() { return cfg.galleryOwnColors ? 'gallery' : 'dark'; }
+
+    // The picture marks: frames and rings (mark), the close border's outer line (rim), the loaded-ahead corner (ready).
+    const MARK_DEFAULTS = { mark: '#063685', rim: '#89b4fa', ready: '#063685' };
+    function markHex(k) {
+        const v = (cfg.markColors || {})[k];
+        return /^#[0-9a-f]{6}$/i.test(v || '') ? v : MARK_DEFAULTS[k];
+    }
+    function hexA(hex, a) {
+        const n = parseInt(hex.slice(1), 16);
+        return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
+
     function twTheme() {
         if (!tw) return;
         twPaint(tw.box, usDock.theme().scheme);
@@ -16511,22 +16530,17 @@
         if (host) host.style.visibility = on && left <= 0 ? 'hidden' : '';
     }
 
-    // The edge colour every frame of ours shares: the widget's own "Edge" colour (dark set) when the user set one, else #063685; privacy's tint over both.
+    // The picture marks as drawn: privacy's tint over mark and ready; every value through drKeep, or a dark-mode extension re-darkens it.
     function hzEdge() {
         const t = privTint();
-        if (t) return { c: drKeep(t), g: drKeep('rgba(203,166,247,.55)') };
-        const own = ((cfg.widgetColors && cfg.widgetColors.dark) || {}).border;
-        const hex = /^#[0-9a-f]{6}$/i.test(own || '') ? own : '#063685';
-        const n = parseInt(hex.slice(1), 16);
-        return { c: drKeep(hex), g: drKeep('rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.55)'), hex: hex };
+        const m = t || markHex('mark'), r = t || markHex('ready');
+        return { c: drKeep(m), g: drKeep(t ? 'rgba(203,166,247,.55)' : hexA(m, 0.55)), r: drKeep(r), rim: drKeep(hexA(markHex('rim'), 0.75)) };
     }
 
-    // The corner picture's frame and the cell marks: Dark Reader's own rendering of #89b4fa, pinned so it does not convert it again.
     function galMarkVars(el) {
         if (!el) return;
-        const t = privTint(), b = hzEdge();
-        [['hzm', t ? drKeep(t) : '#063685'], ['hzmg', t ? drKeep('rgba(203,166,247,.55)') : 'rgba(6,54,133,.55)'],
-            ['hzb', b.c], ['hzbg', b.g]].forEach(function (v) {
+        const b = hzEdge();
+        [['hzm', b.c], ['hzmg', b.g], ['hzb', b.c], ['hzbg', b.g], ['hzr', b.r]].forEach(function (v) {
             el.style.setProperty('--' + v[0], v[1]);
             ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + v[0], v[1]); });     // Dark Reader's copy of the sheet reads these
         });
@@ -16549,7 +16563,7 @@
             'pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.6)}' +
             '.svd{position:absolute;left:4px;top:4px;width:22px;height:22px;pointer-events:none}' +
             '.cvr,.rdy,.hqx{position:absolute;right:0;bottom:0;width:14px;height:14px;pointer-events:none;border-bottom-right-radius:6px;clip-path:polygon(100% 0,100% 100%,0 100%)}' +
-            '.rdy{background:var(--hzm)}.hqx{background:#f38ba8}' +
+            '.rdy{background:var(--hzr)}.hqx{background:#f38ba8}' +
             '.cell video.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:6px;pointer-events:none}' +
             '.ply{position:absolute;right:4px;top:4px;padding:0 5px;border-radius:4px;background:rgba(30,30,46,.78);color:#cdd6f4;font:600 10px/15px system-ui,sans-serif;letter-spacing:.3px;pointer-events:none}' +     // a label, not a button (user)
             '.cvr{position:absolute;inset:0;width:auto;height:auto;clip-path:none;border-radius:6px;box-shadow:inset 0 0 0 3px var(--hzm);background:none;pointer-events:none;z-index:1}' +
@@ -17306,7 +17320,7 @@
         const el = document.createElement('div');
         el.className = 'strip';
         el.hidden = true;
-        twPaint(el, 'dark');        // it sits on the gallery's dark veil, whatever the page
+        twPaint(el, galScheme());        // it sits on the gallery's dark veil, whatever the page
         const s = { el: el };
         try { new ResizeObserver(function () { if (galFly) galFly.el.style.setProperty('--hzsh', el.offsetHeight + 'px'); }).observe(el); } catch (e) { /* no observer: the column keeps its place */ }     // .fly.over lifts the picture's buttons above it
         const row = function (cls, pk, tk, nk, act) {
@@ -23176,6 +23190,16 @@
             '.wcgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:12px 0}',
             '.wcgrid label{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}',
             '.wcgrid input{flex:none}',
+            '.wcown{display:flex;align-items:center;gap:8px;font-size:12px;margin:0 0 10px;cursor:pointer}',
+            '.wcown input{accent-color:#89b4fa}',
+            '.wchead button[hidden]{display:none}',
+            '.wcsub{display:block;font-size:12px;margin:4px 0 0}',
+            '.wcmk{position:absolute;left:40px;top:24px;display:flex;gap:18px;align-items:center}',
+            '.wct{position:relative;width:62px;height:46px;border-radius:6px;box-sizing:border-box;background:linear-gradient(135deg,#3b4a63,#7d93a8)}',
+            '.wct.cell{box-shadow:inset 0 0 0 3px var(--wcmark)}',
+            '.wct .rdy{position:absolute;right:0;bottom:0;width:14px;height:14px;border-bottom-right-radius:6px;background:var(--wcready);clip-path:polygon(100% 0,100% 100%,0 100%)}',
+            '.wct.fly{width:78px;height:58px;border:3px solid var(--wcmark);box-shadow:0 0 14px 2px rgba(0,0,0,.4)}',
+            '.wct.back{outline:3px solid var(--wcmark);outline-offset:1px;box-shadow:0 0 0 5px var(--wcrim)}',
             '.wcfoot{display:flex;align-items:center;gap:8px}',
             '.wcfoot .auto{flex:1;font-size:11px;color:' + C.sub + '}',
         ].join('');
@@ -23978,6 +24002,8 @@
             ['bg', 'Background'], ['border', 'Edge and button edges'], ['btn', 'Buttons'], ['btnHover', 'Button under the pointer'],
             ['text', 'Numbers and arrows'], ['accent', 'Highlight (typing box, running ⇅)'], ['dup', 'Skipped: duplicates, clips or videos left out (2)'],
             ['dead', 'Broken links ⚠'], ['muted', 'Pictures loaded (debug mode)'], ['done', 'All loaded (debug mode)']];
+        const MARK_LABELS = [['mark', 'Frames and rings: the gallery’s picture, where it sits in the gallery, the border a closed preview leaves'],
+            ['rim', 'The thin outer line of that border'], ['ready', 'Corner mark: loaded ahead']];
         function widgetColorsEditor() {
             const old = sr.querySelector('.wcwrap');
             if (old) { old.remove(); return; }
@@ -23990,27 +24016,52 @@
             const head = document.createElement('div');
             head.className = 'wchead';
             const ttl = document.createElement('b');
-            ttl.textContent = 'Widget colours';
+            ttl.textContent = 'Colours';
             head.appendChild(ttl);
             const tabs = {};
-            ['dark', 'light'].forEach(function (k) {
+            [['dark', 'Dark pages'], ['light', 'Light pages'], ['gallery', 'Gallery']].forEach(function (k) {
                 const b = document.createElement('button');
-                b.textContent = k === 'dark' ? 'Dark pages' : 'Light pages';
-                b.addEventListener('click', function () { scheme = k; draw(); });
-                tabs[k] = b;
+                b.textContent = k[1];
+                b.addEventListener('click', function () { scheme = k[0]; draw(); });
+                tabs[k[0]] = b;
                 head.appendChild(b);
             });
             dlg.appendChild(head);
             const note = document.createElement('p');
             note.className = 'hint';
-            note.textContent = 'The widget takes the dark or light set by the page behind it. A gallery’s widget always takes the dark set.';
+            note.textContent = 'The widget takes the dark or light set by the page behind it. A gallery’s widget takes the dark set, unless it has its own. Point at a colour to see what it paints.';
             dlg.appendChild(note);
+            const own = document.createElement('label');
+            own.className = 'wcown';
+            const ownBox = document.createElement('input');
+            ownBox.type = 'checkbox';
+            ownBox.checked = !!cfg.galleryOwnColors;
+            ownBox.addEventListener('change', function () {
+                cfg.galleryOwnColors = ownBox.checked;
+                saveSettings();
+                scheme = ownBox.checked ? 'gallery' : (scheme === 'gallery' ? 'dark' : scheme);
+                draw();
+            });
+            const ownT = document.createElement('span');
+            ownT.textContent = 'The gallery’s widget has its own colours';
+            own.appendChild(ownBox);
+            own.appendChild(ownT);
+            dlg.appendChild(own);
 
             const stage = document.createElement('div');
             stage.className = 'wcstage';
             const fake = document.createElement('div');
             fake.className = 'wcpic';
             stage.appendChild(fake);
+            const marks = document.createElement('div');
+            marks.className = 'wcmk';
+            const thumb = function (cls) { const d = document.createElement('div'); d.className = 'wct ' + cls; marks.appendChild(d); return d; };
+            const tCell = thumb('cell'), tFly = thumb('fly'), tBack = thumb('back');
+            const rdy = document.createElement('i');
+            rdy.className = 'rdy';
+            tCell.appendChild(rdy);
+            void tFly; void tBack;
+            stage.appendChild(marks);
             const sh = document.createElement('div');
             sh.className = 'wcmocks';
             const msr = hzShadow(sh);
@@ -24073,29 +24124,67 @@
             stage.appendChild(sh);
             dlg.appendChild(stage);
 
+            // Pointing at a colour blinks what it paints, black and red, until the pointer leaves.
+            let blinkT = 0;
+            const blinkStop = function () { clearInterval(blinkT); blinkT = 0; paintAll(); };
+            const blinkOn = function (lab, apply) {
+                lab.addEventListener('mouseenter', function () {
+                    blinkStop();
+                    let n = 0;
+                    apply('#ff0000');
+                    blinkT = setInterval(function () { n++; apply(n % 2 ? '#000000' : '#ff0000'); }, 300);
+                });
+                lab.addEventListener('mouseleave', blinkStop);
+            };
+            const colourBox = function (into, text, value, onSet, apply) {
+                const l = document.createElement('label');
+                const inp = document.createElement('input');
+                inp.type = 'color';
+                const t = document.createElement('span');
+                t.textContent = text;
+                l.appendChild(inp);
+                l.appendChild(t);
+                into.appendChild(l);
+                inp.addEventListener('input', function () { blinkStop(); onSet(inp.value, false); });
+                inp.addEventListener('change', function () { onSet(inp.value, true); });
+                blinkOn(l, apply);
+                return inp;
+            };
+
             const grid = document.createElement('div');
             grid.className = 'wcgrid';
             dlg.appendChild(grid);
             const inputs = {};
             WC_LABELS.forEach(function (lk) {
-                const l = document.createElement('label');
-                const inp = document.createElement('input');
-                inp.type = 'color';
-                const t = document.createElement('span');
-                t.textContent = lk[1];
-                l.appendChild(inp);
-                l.appendChild(t);
-                grid.appendChild(l);
-                inputs[lk[0]] = inp;
-                inp.addEventListener('input', function () { setColor(lk[0], inp.value, false); });
-                inp.addEventListener('change', function () { setColor(lk[0], inp.value, true); });
+                const key = lk[0] === 'btnHover' ? 'btn' : lk[0];      // the mock's buttons are not under the pointer: blink the buttons
+                inputs[lk[0]] = colourBox(grid, lk[1], null, function (v, save) { setColor(lk[0], v, save); }, function (c) {
+                    [mA, mB].forEach(function (el) {
+                        el.style.setProperty('--' + key, c);
+                        ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + key, c); });
+                    });
+                });
+            });
+            const mh = document.createElement('b');
+            mh.className = 'wcsub';
+            mh.textContent = 'Picture marks (every page)';
+            dlg.appendChild(mh);
+            const mgrid = document.createElement('div');
+            mgrid.className = 'wcgrid';
+            dlg.appendChild(mgrid);
+            const minputs = {};
+            MARK_LABELS.forEach(function (lk) {
+                minputs[lk[0]] = colourBox(mgrid, lk[1], null, function (v, save) {
+                    cfg.markColors = Object.assign({}, cfg.markColors || {}, { [lk[0]]: v });
+                    paintAll();
+                    if (save) saveSettings();
+                }, function (c) { marks.style.setProperty('--wc' + lk[0], c); });
             });
 
             function setColor(k, v, save) {
                 const all = Object.assign({}, cfg.widgetColors || {});
-                const own = Object.assign({}, all[scheme] || {});
-                own[k] = v;
-                all[scheme] = own;
+                const mine = Object.assign({}, all[scheme] || {});
+                mine[k] = v;
+                all[scheme] = mine;
                 cfg.widgetColors = all;
                 paintAll();
                 if (save) saveSettings();
@@ -24106,15 +24195,19 @@
                 stage.classList.toggle('light', scheme === 'light');
                 fake.style.border = cfg.borderWidth > 0 ? cfg.borderWidth + 'px solid ' + cfg.borderColor : 'none';
                 fake.style.borderRadius = CORNER_RADIUS + 'px';
+                ['mark', 'rim', 'ready'].forEach(function (k) { marks.style.setProperty('--wc' + k, markHex(k)); });
                 twTheme();
-                if (galSt) twPaint(galSt.el, 'dark');
+                if (galSt) twPaint(galSt.el, galScheme());
                 [galHost, galTopHost, galFlyHost].forEach(galMarkVars);
             }
             function draw() {
+                if (scheme === 'gallery' && !cfg.galleryOwnColors) scheme = 'dark';
                 const p = twPalette(scheme);
                 Object.keys(inputs).forEach(function (k) { inputs[k].value = p[k]; });
-                tabs.dark.className = scheme === 'dark' ? 'primary' : '';
-                tabs.light.className = scheme === 'light' ? 'primary' : '';
+                Object.keys(minputs).forEach(function (k) { minputs[k].value = markHex(k); });
+                ownBox.checked = !!cfg.galleryOwnColors;
+                ['dark', 'light', 'gallery'].forEach(function (k) { tabs[k].className = scheme === k ? 'primary' : ''; });
+                tabs.gallery.hidden = !cfg.galleryOwnColors;
                 paintAll();
             }
 
@@ -24123,12 +24216,18 @@
             const rs = document.createElement('button');
             rs.className = 'danger';
             rs.textContent = 'Reset to default colours';
-            setTip(rs, 'Both sets, dark and light pages');
-            rs.addEventListener('click', function () { if (!confirm('Reset the widget colours to the defaults?')) return; cfg.widgetColors = {}; saveSettings(); draw(); });
+            setTip(rs, 'Every set: dark pages, light pages, the gallery’s, and the picture marks');
+            rs.addEventListener('click', function () {
+                if (!confirm('Reset every colour here to the defaults?')) return;
+                cfg.widgetColors = {};
+                cfg.markColors = {};
+                saveSettings();
+                draw();
+            });
             const done = document.createElement('button');
             done.className = 'primary';
             done.textContent = 'Done';
-            done.addEventListener('click', function () { wrap.remove(); });
+            done.addEventListener('click', function () { blinkStop(); wrap.remove(); });
             const sp = document.createElement('span');
             sp.className = 'auto';
             sp.textContent = 'Changes save as you make them.';
@@ -24136,7 +24235,7 @@
             foot.appendChild(sp);
             foot.appendChild(done);
             dlg.appendChild(foot);
-            wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) wrap.remove(); });
+            wrap.addEventListener('mousedown', function (e) { if (e.target === wrap) { blinkStop(); wrap.remove(); } });
             sr.appendChild(wrap);
             draw();
         }

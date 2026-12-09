@@ -1159,10 +1159,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   (`user` false) never holds. Endless never wraps: at the queue's ends it stops for good, note "… of the last/first
   gallery" (none with the stop off), and the strip's ▶ (◀) is faint (`picOn`/`picBack`). No note on a switch (a
   "Gallery n of N" one was dropped: it read as the endstop).
-- **One edge colour** (`hzEdge`, user v0.539.0): the clicked picture's frame, the detached strip's border (`--hzb`,
-  `--hzbg`) and the close border (`backMark`) take the widget colours' dark *Edge* when the user set one, else
-  `#063685`; privacy's tint over all. Reset in the colour editor clears it, and `paintAll` re-runs `galMarkVars` (the
-  user found the gallery's border kept a changed colour after Reset). The cell marks keep `--hzm`.
+- **Picture mark colours** (`markColors` over `MARK_DEFAULTS`, `hzEdge`, user v0.541.0): *mark* — the clicked picture's
+  frame and the detached strip's border (`--hzb`/`--hzbg`), the where-it-sits ring (`.cvr`, `--hzm`) and the close
+  border (`backMark`); *rim* — that border's outer line; *ready* — the loaded-ahead corner (`.rdy`, `--hzr`). Privacy's
+  tint over mark and ready. **Every value goes through `drKeep`**: a raw `#063685` on the corner marks was re-darkened by a
+  dark-mode extension to 5,43,105 while the `drKeep`'d frame read 6,54,133 (user measured it, v0.540.0). v0.539.0 tied
+  them to the widget's *Edge*; the user found one box painting some marks and not others, so they have their own.
 - **Gallery fullscreen** (`galScreen`, `G17`, user v0.470.0): only `galScreenOn` sets it — the clicked picture's top ⛶
   (`galScreenToggle`). `enterFull` no longer does (v0.538.0, user: entering a fullscreen picture must not make the
   gallery fullscreen; before, any fullscreen entered with a gallery open belonged to it). `fullPrev`/`fullActive()` stay the *preview's* fullscreen; `screenFull()` (either) is what gallery layout,

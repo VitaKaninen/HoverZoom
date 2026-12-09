@@ -719,7 +719,10 @@ Turn Endless back on afterwards.
      outside). **Expect:** the picture shrinks into its thumbnail and a dark blue border stays round it, however you
      move, until the pointer is on that thumbnail; hovering another picture, the new preview is over the border, not
      under it. Start a browse from the widget's ▶: it flies out of its thumbnail, opaque all the way (v0.540.0).
-     Colours → change *Edge*: the gallery's picture frame and this border take it; Reset: both go back. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
+     Colours (v0.541.0): point at each colour's name: **Expect** the parts it paints blink black/red in the samples.
+     Change *Frames and rings*: the gallery's picture frame, its ring in the gallery and this border take it; *Corner
+     mark* only the corner marks; *Edge* only the widget. Tick *The gallery's widget has its own colours*: a Gallery tab
+     appears and its colours change only the gallery's widget. Reset: everything back, the marks one dark blue. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
      closes does not fly.
 11b.20 **Closing past the page** (v0.538.0, `E83`). On a paged site, browse past the last picture into the next
      page's pictures, then close. **Expect:** the browser loads that page, scrolls to the picture and borders it;

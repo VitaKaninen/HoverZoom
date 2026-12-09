@@ -38,7 +38,11 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   v0.515.0 (user). The widget's ⤓ ring opens the Downloads window (GALLERY.md "Downloads window").
 - **Colours** (v0.321.0, user): Forum Stumbler's — `usDock.THEME` dark or light by the page behind, Catppuccin
   accents (`TW_ACCENTS`, Latte on light) — with the user's own over them (`widgetColors`, edited in Advanced →
-  Appearance → Widget colours: two sample widgets over a sample preview, a picker per colour, both sets, one reset).
+  Appearance → Widget colours: two sample widgets and three picture-mark samples over a sample preview, a picker per
+  colour, one reset for everything). Tabs Dark / Light, and Gallery while *The gallery's widget has its own colours*
+  (`galleryOwnColors`; `galScheme()`; the gallery set is the dark set with `widgetColors.gallery` over it). Below,
+  the picture marks (`markColors`, GALLERY.md "Picture mark colours"). Pointing at a colour's label blinks what it
+  paints black/red every 300 ms in the samples (user v0.541.0; *Button under the pointer* blinks the buttons).
   `twPaint(el, scheme)` sets the CSS variables; `twCss()` is the one stylesheet, also worn by the samples. The
   gallery's strip always takes the dark set: it sits on the gallery's dark veil.
 - **The page row** (`◀ Page n / N ▶`, v0.321.0, user): a page is a screen of WHOLE pictures from the counter's own
