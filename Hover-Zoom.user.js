@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.542.0
+// @version      0.543.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -23984,6 +23984,19 @@
             ['dead', 'Broken links ⚠']];
         const MARK_LABELS = [['mark', 'Frames and rings: the gallery’s picture, where it sits in the gallery, the border a closed preview leaves'],
             ['rim', 'The thin outer line of that border'], ['ready', 'Corner mark: loaded ahead']];
+        // A picture this page already shows, for the gallery sample: the largest landscape one, else the largest; cropped by cover.
+        function wcPagePic() {
+            let best = null, bestA = 0, land = false;
+            Array.prototype.forEach.call(document.images, function (im) {
+                const w = im.naturalWidth, h = im.naturalHeight, u = im.currentSrc || im.src;
+                if (!im.complete || w < 160 || h < 100 || !/^(https?:|blob:)/.test(u || '')) return;
+                const r = im.getBoundingClientRect();
+                if (r.width < 64 || r.height < 48) return;
+                const l = w >= h * 1.2, a = w * h;
+                if ((l && !land) || (l === land && a > bestA)) { best = u; bestA = a; land = l; }
+            });
+            return best;
+        }
         function widgetColorsEditor() {
             const old = sr.querySelector('.wcwrap');
             if (old) { old.remove(); return; }
@@ -24049,7 +24062,7 @@
             mst.textContent = twCss() + '.mocks{display:flex;gap:14px;align-items:flex-end}.tw{cursor:default}.pg,.count{cursor:default}' +
                 '.gm{width:170px;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
                 'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6)}.gm[hidden],.mocks[hidden]{display:none}' +
-                '.gm .gp{height:82px;background:linear-gradient(135deg,#4c6a92 0%,#8fb3c9 45%,#e0c48a 75%,#b9785a 100%);background-size:cover;background-position:center}' +
+                '.gm .gp{height:82px;background:linear-gradient(180deg,#45475a 0 20%,#89b4fa 20% 40%,#a6e3a1 40% 60%,#f9e2af 60% 80%,#f38ba8 80% 100%);background-size:cover;background-position:center}' +
                 '.gm .gs{display:flex;flex-direction:column;padding:3px 4px;background:var(--bg);color:var(--text);font:12px/1 system-ui,sans-serif}' +
                 '.gm .r{display:flex;align-items:center;justify-content:space-between;gap:4px;height:24px}' +
                 '.gm .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:22px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border)}' +
@@ -24104,6 +24117,8 @@
             gm.className = 'gm';
             const gp = document.createElement('div');
             gp.className = 'gp';
+            const pic = wcPagePic();
+            if (pic) gp.style.backgroundImage = 'url("' + pic.replace(/["\\]/g, '\\$&') + '")';
             gm.appendChild(gp);
             const gs = document.createElement('div');
             gs.className = 'gs';

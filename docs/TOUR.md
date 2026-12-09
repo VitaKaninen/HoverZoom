@@ -43,7 +43,9 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   (`galleryOwnColors`; `galScheme()`; the gallery set is the dark set with `widgetColors.gallery` over it). Below,
   the picture marks (`markColors`, GALLERY.md "Picture mark colours"). Pointing at a colour's label paints what it
   paints red in the samples until the pointer leaves (user v0.542.0 dropped v0.541.0's blinking; *Button under the pointer*
-  reddens the buttons). The Gallery tab swaps the two widget samples for a gallery picture with its strip (`.gm`). The two
+  reddens the buttons). The Gallery tab swaps the two widget samples for a gallery picture with its strip (`.gm`); its picture is one this
+  page already shows (`wcPagePic`: largest landscape, else largest, `cover` crops it), else painted colour bands — never
+  a fetched or bundled file (user v0.543.0: no request the user's page did not make). The two
   debug-only colours (`muted`, `done`) are not in the editor (user v0.542.0); they keep their defaults.
   `twPaint(el, scheme)` sets the CSS variables; `twCss()` is the one stylesheet, also worn by the samples. The
   gallery's strip always takes the dark set: it sits on the gallery's dark veil.

@@ -719,7 +719,7 @@ Turn Endless back on afterwards.
      outside). **Expect:** the picture shrinks into its thumbnail and a dark blue border stays round it, however you
      move, until the pointer is on that thumbnail; hovering another picture, the new preview is over the border, not
      under it. Start a browse from the widget's ▶: it flies out of its thumbnail, opaque all the way (v0.540.0).
-     Colours (v0.541.0): point at each colour's name: **Expect** the parts it paints turn red in the samples and go back when the pointer leaves; no blinking. Tick the gallery box and open its tab: **Expect** a gallery picture with its strip instead of the two widgets; no debug-mode colours listed.
+     Colours (v0.541.0): point at each colour's name: **Expect** the parts it paints turn red in the samples and go back when the pointer leaves; no blinking. Tick the gallery box and open its tab: **Expect** a gallery picture with its strip instead of the two widgets, the picture one from this page (a wide one if there is one, cropped wide otherwise; colour bands on a page with no pictures); no debug-mode colours listed.
      Change *Frames and rings*: the gallery's picture frame, its ring in the gallery and this border take it; *Corner
      mark* only the corner marks; *Edge* only the widget. Tick *The gallery's widget has its own colours*: a Gallery tab
      appears and its colours change only the gallery's widget. Reset: everything back, the marks one dark blue. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
