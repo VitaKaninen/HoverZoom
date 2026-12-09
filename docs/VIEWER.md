@@ -1517,7 +1517,9 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   `docs/GALLERY.md` "One edge colour") with a light 1 px rim (dark blue alone vanished on dark pages), following
   scroll, dropped only when the pointer is on that picture (user v0.539.0). Video: border only.
 - **Opening** (`arriveFly`, v0.539.0, user: show where a browse starts): `tourFromStart` flies a copy from the
-  thumbnail to the window, a task after `place()` so a caller's `enterFull` has run; the window fades in under it.
+  thumbnail to the window, a task after `place()` so a caller's `enterFull` has run; opaque both ways (user); the
+  window fades in under it. The close border hides while any preview is up (`backMarkPut` from `showViewer` /
+  `hideViewer`): it is a top-layer popover, over the preview otherwise.
   Hover previews never fly.
   Off screen (not a gallery cell): `scrollIntoView` centre first.
 - **`quick` (no flight)**: `twPageBtn`, a typed page/gallery, `galChainStep`'s switch, `galHide`, `bigChipOpen`, the

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.539.0
+// @version      0.540.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -252,6 +252,7 @@
         hoverDelay: 120,            // ms before resolving
         galleryMiddle: false,       // a middle-click on a result opens its gallery (else the ▦ chip's click does)
         galleryRowHides: true,      // the pointer on the gallery widget's page row hides the preview
+        galleryOpenFull: false,     // a preview pinned or opened in a gallery goes fullscreen (the clicked picture's ⛶ switch)
         galleryEndless: true,       // at a gallery's end the next one on the page opens (☐ Endless on the clicked picture)
         galleryLoadAll: true,
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
@@ -6322,6 +6323,7 @@
         box.style.transition = '';
         box.style.opacity = '';
         box.classList.add('on');
+        if (backMarkPut) backMarkPut();
         if (mediaEl === imgEl) holdUntilDecoded(res.display || res.url);
         showBar();
         fsPreviewUp();
@@ -6534,6 +6536,7 @@
         volDrag = false;
         closeVol();
         box.classList.remove('on', 'hot', 'pan', 'drag', 'full');
+        if (backMarkPut) backMarkPut();
         syncSavedMark();
         setTimeout(function () { if (fsAsleep && !fsActive()) fsWake(); }, 0);      // the preview went: a fullscreen gallery's widgets come back and stay
         box.style.cursor = '';      // onMove writes this inline over the bands; see hitRegion
@@ -6607,6 +6610,7 @@
         layout();
         showBar();
         twSync();
+        if (galCur && galOwns(active) && cfg.galleryOpenFull && !fullActive()) enterFull();     // the gallery's ⛶ switch
     }
 
     let unplacing = false;
@@ -6632,7 +6636,7 @@
     // ---- closing a pinned preview: the picture flies back to its place and keeps a border (user)
 
     const LAND_KEY = 'hzLandOn';        // sessionStorage: {u: page, k: [addresses], t} for the picture a close went to
-    let backMarkEl = null, backMarkOff = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
+    let backMarkEl = null, backMarkOff = null, backMarkPut = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
 
     // What the closing window shows and where: {el, src, from, page}.
     function backFrom() {
@@ -6695,7 +6699,7 @@
         if (!el || !el.isConnected || !mediaEl || !box || !box.classList.contains('on')) return;
         const f = el.getBoundingClientRect(), r = mediaEl.getBoundingClientRect();
         if (!(f.width > 0 && f.height > 0 && r.width > 0) || f.bottom < 0 || f.top > vpH()) return;
-        ghostFly(el.currentSrc || el.src || (mediaEl === imgEl ? imgEl.currentSrc : ''), f, r, 0, null);
+        ghostFly(el.currentSrc || el.src || (mediaEl === imgEl ? imgEl.currentSrc : ''), f, r, 1, null);
     }
 
     // A border round the picture the window closed on, until the pointer is on that picture (user); the shared edge colour.
@@ -6717,11 +6721,12 @@
         const put = function () {
             if (!el.isConnected) { backMarkDrop(); return; }
             r = el.getBoundingClientRect();
-            ring.style.display = r.width > 0 ? '' : 'none';
+            ring.style.display = r.width > 0 && !(box && box.classList.contains('on')) ? '' : 'none';     // never over a preview
             ring.style.left = (r.left - 4) + 'px'; ring.style.top = (r.top - 4) + 'px';
             ring.style.width = (r.width + 8) + 'px'; ring.style.height = (r.height + 8) + 'px';
         };
         put();
+        backMarkPut = put;
         const move = function (e) { put(); if (r && r.width > 0 && holds(r, e.clientX, e.clientY)) backMarkDrop(); };
         window.addEventListener('scroll', put, true);
         window.addEventListener('resize', put);
@@ -6733,6 +6738,7 @@
         };
     }
     function backMarkDrop() {
+        backMarkPut = null;
         if (backMarkOff) { backMarkOff(); backMarkOff = null; }
         if (backMarkEl) { backMarkEl.remove(); backMarkEl = null; }
     }
@@ -16605,6 +16611,7 @@
             '.fly .tools span{display:flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
             '.fly .tools span:hover{background:#313244;color:var(--hzacc,#89b4fa)}' +
+            '.fly .tools span.on:not(.fd){background:#313244;color:var(--hzacc,#89b4fa);opacity:1}' +
             '.fly .tools span .fsi{display:block;width:14px;height:14px}' +
             '.fly .tools span{pointer-events:auto}' +
             '.fly .tools span:not(.fd){opacity:.6;transition:opacity .15s ease}.fly:hover .tools span:not(.fd){opacity:1}' +     // ✕ ⛶ rest at 60 %, as the preview's ✕ (user)
@@ -18080,33 +18087,12 @@
         return p ? p[0] : 0;
     }
 
-    // Bottom ⛶ on the clicked picture: the browse fullscreen on and off; never the gallery's fullscreen (user).
+    // ⛶ on the clicked picture: a switch, not an action — previews pinned or opened in a gallery go fullscreen while it is on (user).
     function galFullStart() {
-        if (fullActive()) { leaveFull(); galFullSync(); return; }
-        if (!galCur) return;
-        const asked = galDocFull();      // inside the press, or the browser refuses it
-        const full = function () {
-            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();
-            else if (asked && !fullPrev && !galScreen) galDocFullDrop();     // no browse came up: nothing of ours holds the screen
-            galFullSync();
-        };
-        if (placed && view && tour) { full(); return; }     // a browse already up goes fullscreen where it stands
-        const at = galFullAt(galCur);
-        dbg('gallery: ⛶ browse from picture ' + (at + 1), { of: galCur.pics.length });
-        tourFromStart(1, true, at).then(full, full);
+        cfg.galleryOpenFull = !cfg.galleryOpenFull;
+        saveSettings();
         galFullSync();
-    }
-
-    // The document fullscreen asked for inside a press, for a browse that comes up later; true if asked.
-    function galDocFull() {
-        const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
-        if (document.fullscreenElement || !req || !document.fullscreenEnabled) return false;
-        try { const p = req.call(de); if (p && p.catch) p.catch(function () { /* the maximise alone */ }); return true; } catch (e) { return false; }
-    }
-    function galDocFullDrop() {
-        if (document.fullscreenElement !== document.documentElement) return;
-        const x = document.exitFullscreen || document.webkitExitFullscreen;
-        if (x) try { const p = x.call(document); if (p && p.catch) p.catch(function () { /* stays */ }); } catch (e) { /* stays */ }
+        if (galFullBtn) flash(galFullBtn, cfg.galleryOpenFull ? 'Previews open fullscreen' : 'Previews open in the window', 3000);
     }
 
     // A click on the clicked picture opens or closes the preview; a double click is the gallery's fullscreen (user).
@@ -18139,12 +18125,13 @@
 
     // The clicked picture's ⛶ and ✕ icons and tips for what a press does now.
     function galFullSync() {
-        const b = galFullBtn, x = galCloseBtn, sl = fullActive();
+        const b = galFullBtn, x = galCloseBtn;
         if (x) setTip(x, 'Close the gallery and everything open over it');
         if (!b) return;
-        const p = b.__hzPath;
-        if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
-        setTip(b, sl ? 'Leave the fullscreen preview' : 'Fullscreen preview, from the picture in the preview (else the first on this page)');
+        const on = !!cfg.galleryOpenFull, p = b.__hzPath;
+        if (p) p.setAttribute('d', 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
+        b.classList.toggle('on', on);
+        setTip(b, on ? 'Previews open fullscreen (on) · click: open them in the window' : 'Previews open in the window · click: open them fullscreen');
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -18201,7 +18188,7 @@
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
             ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
-            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · the preview fullscreen, from the picture in the preview (else the first on this page) · close the gallery and everything over it'],
+            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · (bottom ⛶) a switch: while it is lit, previews pinned or opened here go fullscreen · close the gallery and everything over it'],
             ['↗', 'open the gallery\'s page in a new tab'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],

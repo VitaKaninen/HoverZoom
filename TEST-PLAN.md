@@ -535,9 +535,11 @@ Turn Endless back on afterwards.
      moment the preview opens, flying out of its thumbnail; click again: it closes and flies back. Press the preview's
      ⛶: the picture fullscreen; close it (✕): the gallery is windowed again. Double-click the clicked picture:
      **Expect** the gallery fullscreen and no preview; pin a preview, close it: still fullscreen; ↓ / ▶ on the page
-     row: still fullscreen. Press ⛶ (bottom right): browse fullscreen, its corners point in; double-click the clicked
-     picture: the gallery's fullscreen is off but the preview stays fullscreen; close it: windowed gallery. Press ⛶
-     again, close it: back where it was. Double-click: fullscreen ends, the gallery stays open. Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
+     row: still fullscreen. Double-click: fullscreen ends, the gallery stays open. Press ⛶ (bottom right): **Expect**
+     it lights and "Previews open fullscreen" shows 3 s; nothing else happens. Pin a picture: it goes fullscreen.
+     Click the clicked picture: the preview closes; click again: it opens fullscreen. Double-click the clicked picture
+     while it is up: the gallery's fullscreen comes on under it; close the preview: still fullscreen. Press ⛶ again:
+     unlit; pins open in the window. Reload: the switch is as you left it (v0.540.0). Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
      NOT fullscreen once it closes. With a fullscreen browse up, ✕ on the clicked picture once: **Expect** everything
      closes, back on the page of galleries. `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.
@@ -715,7 +717,8 @@ Turn Endless back on afterwards.
 
 11b.19 **Closing flies back** (v0.538.0, v0.539.0, `E83`). Pin a picture, browse a few, close (✕ / Esc / a click
      outside). **Expect:** the picture shrinks into its thumbnail and a dark blue border stays round it, however you
-     move, until the pointer is on that thumbnail. Start a browse from the widget's ▶: it flies out of its thumbnail.
+     move, until the pointer is on that thumbnail; hovering another picture, the new preview is over the border, not
+     under it. Start a browse from the widget's ▶: it flies out of its thumbnail, opaque all the way (v0.540.0).
      Colours → change *Edge*: the gallery's picture frame and this border take it; Reset: both go back. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
      closes does not fly.
 11b.20 **Closing past the page** (v0.538.0, `E83`). On a paged site, browse past the last picture into the next
