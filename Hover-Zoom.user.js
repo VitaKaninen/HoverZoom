@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.551.0
+// @version      0.552.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4745,10 +4745,11 @@
 
     const TIP_DELAY_MS = 300;   // every control waits this, except a help tip given its own delay
 
-    let tipEl = null, tipTimer = 0, tipFor = null;
+    let tipEl = null, tipTimer = 0, tipFor = null, tipAutoT = 0;
 
     function hideTip() {
         clearTimeout(tipTimer);
+        clearTimeout(tipAutoT);
         tipTimer = 0;
         tipFor = null;
         if (!tipEl) return;
@@ -4795,6 +4796,8 @@
         if (y < 4) y = r.bottom + 6;
         h.style.left = Math.max(4, Math.round(x)) + 'px';
         h.style.top = Math.max(4, Math.round(y)) + 'px';
+        clearTimeout(tipAutoT);
+        if (el.__tipAuto) tipAutoT = setTimeout(function () { if (tipFor === el) hideTip(); }, Math.min(6000, Math.max(2000, 1000 + h.__text.textContent.length * 40)));
     }
 
     // Replaces `el.title = text` everywhere; the attribute is removed or both would show.
@@ -4812,6 +4815,12 @@
         });
         el.addEventListener('mouseleave', hideTip);
         el.addEventListener('mousedown', hideTip, true);
+    }
+
+    // A widget's tip: as setTip, but it goes by itself once read (user v0.552.0: they stayed too long).
+    function wTip(el, text, delay) {
+        setTip(el, text, delay);
+        if (el) el.__tipAuto = true;
     }
 
     // A still pointer sends no mouseleave, so a wheel or a key is what ends a tip under it.
@@ -12097,8 +12106,8 @@
                 ring.setAttribute('stroke-dasharray', '100 100');
             }
             const slow = play && play.pace > playDelayMs() + 50 ? ' — ' + (play.pace / 1000).toFixed(1) + ' s for this connection' : '';
-            setTip(b, (play && play.on ? 'Pause the slideshow' : play ? 'Resume the slideshow' : 'Slideshow') +
-                ': the next picture every ' + s + ' s' + slow + '\nWaits for each full-size picture · Space pauses · right-click: change the time');
+            wTip(b, (play && play.on ? 'Pause the slideshow' : play ? 'Resume the slideshow' : 'Slideshow') +
+                ': a new picture every ' + s + ' s' + slow + '\nSpace: pause · right-click: change the time');
         });
     }
 
@@ -12335,10 +12344,10 @@
     let twRecountTimer = 0;
     let twLoadTimer = 0;
     const TW_HELP_MS = 1000;    // the widget's help waits longer than a button's tip
-    const TW_HELP = '◀ ▶  previous / next; hold to repeat\n' +
-        'Wheel over the widget flips\n' +
-        'Click a number to type where to go\n' +
-        'Drag to move; Ctrl: no snapping · right-click for options';
+    const TW_HELP = '◀ ▶  previous / next picture (hold to repeat)\n' +
+        'Scroll the wheel here to flip through them\n' +
+        'Click the number to type where to go\n' +
+        'Right-click: options';
     let twGalOpen = false;      // a gallery is open: its own strip steps it, so the widget goes
     const TW_WHEEL_PAD = 4;     // px round the widget that still count as over it
     let twWheelAcc = 0;         // wheel travel not yet stepped on, px
@@ -12411,7 +12420,7 @@
         count.appendChild(num);
         count.appendChild(dup);
         count.appendChild(deadEl);
-        setTip(count, TW_HELP, TW_HELP_MS);
+        wTip(count, TW_HELP, TW_HELP_MS);
         const next = mkVBtn(ICON_NEXT, null, function () { if (!twHeld) twPress(1); });
         twHoldOn(prev, -1);
         twHoldOn(next, 1);
@@ -15283,7 +15292,7 @@
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
-    let galFullBtn = null, galCloseBtn = null;      // the clicked picture's ⛶ (the preview's fullscreen) and ✕
+    let galCloseBtn = null;      // the clicked picture's ✕
     const GAL_DBL_MS = 300;             // a second release on the clicked picture this soon is a double click
     let galTapTimer = 0, galTapAt = 0;
     const GAL_ROW_HIDE_MS = 1000;       // the pointer rests this long on the page row before the preview hides (user)
@@ -16643,13 +16652,13 @@
             'background:#1e1e2e;border:1px solid #45475a;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.6)}' +
             '.fly .bt svg{width:18px;height:18px;fill:#a6e3a1}.fly .bt .no svg{fill:#f38ba8}' +
             '.fly .tools{position:absolute;top:6px;right:' + (GAL_HD + 4) + 'px;display:flex;gap:6px;pointer-events:none}' +
-            '.fly .tools.low{top:auto;bottom:6px}' +
             '.fly.edit .tools,.fly.asking .tools{display:none}' +
             '.fly .tools span{display:flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;box-sizing:border-box;border-radius:13px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
             '.fly .tools span:hover{background:#313244;color:var(--hzacc,#89b4fa)}' +
             '.fly .tools span.on:not(.fd){background:#313244;color:var(--hzacc,#89b4fa);opacity:1}' +
-            '.fly .tools span .fsi{display:block;width:14px;height:14px}' +
+            '.fly .fsi{display:block;width:14px;height:14px;flex:none}.fly .tools .dn{font-weight:normal}.fly .tools .dn:not(:empty){margin-left:5px}' +
+            '.fly .endl.br{left:auto;right:' + (GAL_HD + 4) + 'px;align-items:flex-end}' +
             '.fly .tools span{pointer-events:auto}' +
             '.fly .tools span:not(.fd){opacity:.6;transition:opacity .15s ease}.fly:hover .tools span:not(.fd){opacity:1}' +     // ✕ ⛶ rest at 60 %, as the preview's ✕ (user)
             '.fly .tools .fd,.fly .endl>*,.fly .endl>.hzst{opacity:0;pointer-events:none;transition:opacity .15s ease}' +
@@ -16657,7 +16666,7 @@
             '.fly .endl>label:hover .s{display:none}' +
             '.fly .endl{position:absolute;bottom:6px;left:' + (GAL_HD + 4) + 'px;display:flex;gap:6px}' +
             '.fly .endl.top{top:6px;bottom:auto}.fly .endl:not(.top){flex-direction:column;align-items:flex-start}' +
-            '.fly.over:not(.overt) .endl:not(.top),.fly.over:not(.overt) .tools.low{bottom:calc(var(--hzsh,0px) + 6px)}.fly.overt .endl.top,.fly.overt .tools:not(.low){top:calc(var(--hzsh,0px) + 6px)}' +
+            '.fly.over:not(.overt) .endl:not(.top){bottom:calc(var(--hzsh,0px) + 6px)}.fly.overt .endl.top,.fly.overt .tools{top:calc(var(--hzsh,0px) + 6px)}' +
             '.fly.edit .endl,.fly.asking .endl{display:none}' +
             '.fly .endl>*{display:flex;align-items:center;gap:5px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:12px;' +
             'background:rgba(30,30,46,.92);border:1px solid #45475a;color:#cdd6f4;font:12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)}' +
@@ -17201,9 +17210,9 @@
         if (Date.now() < galNoMoreUntil) galStripPg(s, [[galNoMoreText, true]], '');
         else if (ch) galStripPg(s, [
             { seg: 'p', text: 'P:' + (page + 1) + '/' + total + (reading ? '+' : ''), more: '(' + N.page[1] + ')', on: !byG,
-                tip: [['Page', GAL_TIP_P], ' ' + (page + 1) + ' of ' + total + (reading ? '+' : '') + ' in this gallery · ' + N.page[1] + ' pages in all the galleries Endless has lined up'] },
+                tip: [['Page', GAL_TIP_P], ' ' + (page + 1) + ' of ' + total + (reading ? '+' : '') + ' in this gallery\n' + N.page[1] + ' pages in all the galleries lined up'] },
             { seg: 'g', text: 'G:' + N.gal[0] + '/' + N.gal[1], on: byG,
-                tip: [['Gallery', GAL_TIP_G], ' ' + N.gal[0] + ' of the ' + N.gal[1] + ' Endless has lined up from the page'] }], '');
+                tip: [['Gallery', GAL_TIP_G], ' ' + N.gal[0] + ' of ' + N.gal[1] + ' lined up'] }], '');
         else galStripPg(s, [(page + 1) + ' / ' + total + (reading ? '+' : '')], 'Page ');
         if (galNoMoreSet === set && (ch ? (byG ? ch.galOn : ch.on) : page + 1 < total)) galNoMoreSet = null;
         s.gx.hidden = galNoMoreSet !== set;
@@ -17248,7 +17257,7 @@
                 k.textContent = p.text.charAt(0);
                 g.appendChild(k);
                 g.appendChild(document.createTextNode(p.text.slice(1)));
-                if (p.tip) setTip(g, p.tip);
+                if (p.tip) wTip(g, p.tip);
                 if (p.more) { const m = document.createElement('span'); m.className = 'gr'; m.textContent = ' ' + p.more; g.appendChild(m); }
                 t.appendChild(g);
                 return;
@@ -17275,7 +17284,7 @@
             r.textContent = ' (' + ch.tot + ')';
             t.appendChild(r);
         }
-        setTip(t, 'Picture ' + (at >= 0 ? fmt(at + 1) : '–') + ' of ' + N + ' in this gallery' + (ch ? ' · ' + ch.tot + ' pictures in all the galleries Endless has lined up' : '') + (reading || (ch && /\+$/.test(ch.tot)) ? ' (+ = still counting)' : ''));
+        wTip(t, 'Picture ' + (at >= 0 ? fmt(at + 1) : '–') + ' of ' + N + ' in this gallery' + (ch ? '\n' + ch.tot + ' in all the galleries lined up' : '') + (reading || (ch && /\+$/.test(ch.tot)) ? '\n+ means still counting' : ''));
         s.picW = N + ' / ' + N + (ch ? ' (' + ch.tot + ')' : '');      // galFullW measures this: the widest the row gets in this gallery
     }
 
@@ -17376,7 +17385,7 @@
                 x.className = 'b gx';
                 x.hidden = true;
                 x.textContent = '✕';
-                setTip(x, 'Close the gallery');
+                wTip(x, 'Close the gallery');
                 x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) galHide('hole'); });
                 r.appendChild(x);
             }
@@ -18133,7 +18142,6 @@
             else if (!cfg.galleryOpenFull && fullActive()) leaveFull();
         }
         galFullSync();
-        if (galFullBtn) flash(galFullBtn, cfg.galleryOpenFull ? 'Previews open fullscreen' : 'Previews open in the window', 3000);
     }
 
     // A click on the clicked picture opens or closes the preview; a double click is the gallery's fullscreen (user).
@@ -18164,16 +18172,25 @@
         galHide('hole');
     }
 
-    // The clicked picture's ⛶ and ✕ icons and tips for what a press does now.
+    // The clicked picture's Fullscreen box shows the switch.
     function galFullSync() {
-        const b = galFullBtn, x = galCloseBtn;
-        if (x) setTip(x, 'Close the gallery and everything open over it');
-        if (!b) return;
-        const on = !!cfg.galleryOpenFull, p = b.__hzPath;
-        if (p) p.setAttribute('d', 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
-        b.classList.toggle('on', on);
-        setTip(b, on ? 'Previews open fullscreen (on) · click: this one and the next in the window' : 'Previews open in the window · click: this one and the next fullscreen');
+        const c = galFly && galFly.el.querySelector('.endl .fk input');
+        if (c) c.checked = !!cfg.galleryOpenFull;
     }
+
+    // A line icon (the preview bar's style) as an element's only content.
+    function galIcon(el, d) {
+        const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'fsi');
+        p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2.4');
+        p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+        el.appendChild(svg);
+        return svg;
+    }
+    const ICON_NEWTAB = 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5', ICON_SAVE = 'M12 4v11M7 10l5 5 5-5M5 20h14';
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
     function galEndlessBuild(pw, href) {
@@ -18191,31 +18208,37 @@
             l.appendChild(c);
             l.appendChild(t);
             l.appendChild(m);
-            setTip(l, tip);
+            wTip(l, tip);
             return l;
         };
-        const lb = box('ek', !!cfg.galleryEndless, 'Endless', 'Endless mode', 'Click: Endless → Last (stop after this gallery) → off');
+        const fk = box('fk', !!cfg.galleryOpenFull, 'Fullscreen', 'Fullscreen mode', 'Previews you open in this gallery fill the screen');
+        const lb = box('ek', !!cfg.galleryEndless, 'Endless', 'Endless mode', 'When this gallery ends, open the next one\nClick: on → stop after this gallery → off');
         galEndlessLook(lb);
         const info = document.createElement('span');
         info.textContent = 'ⓘ';
-        setTip(info, 'What the buttons and numbers mean');
+        wTip(info, 'Help: what everything here does');
         const tab = document.createElement('span');
-        tab.textContent = '↗';
+        galIcon(tab, ICON_NEWTAB);
         const tabTip = function () {     // the page's title once it is known; read at each hover
             const inf = pageInfos.get(href.split('#')[0]);
-            setTip(tab, (inf && inf.title ? inf.title + '\n' : '') + 'Click: open this gallery\'s page in a new tab · right-click: copy its address\n' + href);
+            wTip(tab, (inf && inf.title ? inf.title + '\n' : '') + 'Open this gallery\'s page in a new tab\nRight-click: copy its address');
         };
         tab.addEventListener('mouseenter', tabTip);
         tabTip();
         const eat = function (e) { e.preventDefault(); e.stopPropagation(); };
         lb.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galEndlessCycle(); });
+        fk.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galFullStart(); });
         info.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galInfoShow(info); });
         tab.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) openOriginal(href); else if (e.button === 2) copyText(href, null); });
-        [lb, info, tab].forEach(function (b) {
+        [fk, lb, info, tab].forEach(function (b) {
             ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { b.addEventListener(t, eat); });
         });
         bar.appendChild(lb);
         pw.appendChild(bar);
+        const br = document.createElement('div');
+        br.className = 'endl br';
+        br.appendChild(fk);
+        pw.appendChild(br);
         const top = document.createElement('div');
         top.className = 'endl top';
         top.appendChild(info);
@@ -18229,8 +18252,9 @@
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
             ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
-            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · (bottom ⛶) a switch: while it is lit, previews pinned or opened here go fullscreen; flipping it switches the open one too · close the gallery and everything over it'],
-            ['↗', 'open the gallery\'s page in a new tab'],
+            ['⤓  ✕', 'download every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue; folder and names in Settings → Saving) · close the gallery and everything over it'],
+            ['Fullscreen', 'ticked, previews you open here fill the screen; flipping it switches the open one too'],
+            ['↗', 'open the gallery\'s page in a new tab · right-click: copy its address'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
             ['Widget', 'drag it by its background to take it off the picture'],
@@ -19468,12 +19492,10 @@
     function galToolsBuild(pw, href) {
         const bar = document.createElement('div');
         bar.className = 'tools';
-        const low = document.createElement('div');
-        low.className = 'tools low';
         const tool = function (text, tip, act, into, fade) {
             const b = document.createElement('span');
             b.textContent = text;
-            setTip(b, tip);
+            wTip(b, tip);
             if (fade) b.className = 'fd';
             b.addEventListener('mousedown', function (e) {
                 e.preventDefault();
@@ -19486,27 +19508,13 @@
             (into || bar).appendChild(b);
             return b;
         };
-        const dl = tool('⤓', 'Download every picture of this gallery not saved yet, into the folder under Settings, Saving · works once the whole page has been read · while it downloads, click to open the Downloads window',
+        const dl = tool('', 'Download this gallery\nSet the folder and file names in Settings → Saving',
             function () { galDownloadAll(href); }, null, true);
-        const xb = galCloseBtn = tool('✕', '', galCloseStep);
-        xb.addEventListener('mouseenter', galFullSync);
-        const icon = function (b) {
-            const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
-            svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('class', 'fsi');
-            fp.setAttribute('fill', 'none'); fp.setAttribute('stroke', 'currentColor'); fp.setAttribute('stroke-width', '2.4');
-            fp.setAttribute('stroke-linecap', 'round'); fp.setAttribute('stroke-linejoin', 'round');
-            svg.appendChild(fp);
-            b.appendChild(svg);
-            b.__hzPath = fp;
-            b.addEventListener('mouseenter', galFullSync);
-        };
-        const fb = galFullBtn = tool('', '', function () { galFullStart(); }, low);
-        icon(fb);
-        pw.addEventListener('mouseenter', galFullSync);
-        galFullSync();
+        galIcon(dl, ICON_SAVE);
+        dl.__dn = dl.appendChild(document.createElement('b'));
+        dl.__dn.className = 'dn';
+        galCloseBtn = tool('✕', 'Close the gallery', galCloseStep);
         pw.appendChild(bar);
-        pw.appendChild(low);
         galDlBtn = { href: href, btn: dl };
         galDlShow();
     }
@@ -19520,8 +19528,9 @@
         const wait = !job && !(galLists.get(g.href) || []).length;
         if (job) {
             const st = dlqStates(job);
-            b.textContent = '⤓ ' + (st.length - dlqLeft(st)) + ' / ' + st.length + (dlqGrowing(job) ? '+' : '');
-        } else b.textContent = wait ? '⤓ ' + (galLists.get(g.href) || []).length + '…' : '⤓';
+            b.__dn.textContent = (st.length - dlqLeft(st)) + ' / ' + st.length + (dlqGrowing(job) ? '+' : '');
+        } else b.__dn.textContent = wait ? (galLists.get(g.href) || []).length + '…' : '';
+        b.__tip = job ? 'Downloading this gallery\nClick: see its progress' : wait ? 'Download this gallery — ready once its page has been read' : 'Download this gallery\nSet the folder and file names in Settings → Saving';
         b.style.color = wait ? '#6c7086' : '';     // greyed by colour: opacity is the hover fade's
         b.style.cursor = wait ? 'not-allowed' : '';
         if (b.parentNode) b.parentNode.classList.toggle('busy', !!job);

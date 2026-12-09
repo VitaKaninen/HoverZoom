@@ -711,8 +711,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   `tourFromStart` at `galFullAt`), and a second cancels it for `galScreenToggle` (the press's activation still
   covers `requestFullscreen`). **A middle press closes the gallery** (v0.294.0: the `.fly` listener closes and sets
   `galMidAt` so `galMidEat` eats the auxclick).
-- **Tooltips:** short ones on the picture's buttons (⤓ ↗ ✕ ⛶ ⓘ, Endless mode, Show all galleries; user v0.423.0
-  reversed v0.339.0's none), none on the picture, its corners or ◀ ▶ (user v0.426.0, as the page widget). The full
+- **Tooltips:** short ones on the picture's buttons (⤓ ↗ ✕ ⓘ, Fullscreen, Endless; user v0.423.0
+  reversed v0.339.0's none). Plain words: what it does, and where to set it up (⤓ names Settings → Saving). They go by
+  themselves once read (`wTip`, user v0.552.0: they stayed too long; the page widget's too), none on the picture, its corners or ◀ ▶ (user v0.426.0, as the page widget). The full
   help is the ⓘ box (`galInfoShow`), its one home; the right-click menu opens it ("What the buttons and numbers mean").
 - **The menu stays over the raised picture**: `galTopHost` is in `<html>` after `<body>`, so it is over everything
   in `<body>`; `galMenuShow` also moves it last in `<html>` before showing (v0.339.0: the menu was under the
@@ -1179,7 +1180,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   two jobs moved out from under the pointer when it left fullscreen; v0.539.0: the top ⛶ it then got went for the
   double click). The two fullscreens never cross (user): `galScreenToggle` on → `galScreenOn` (the document is
   already fullscreen under a fullscreen preview: only the flag); off under a fullscreen preview → `galScreenDone`
-  (flag only, the preview keeps the screen); else `galScreenLeave`. ⛶ (`galFullStart`) is now a switch (v0.540.0, user; since v0.549.0, user,
+  (flag only, the preview keeps the screen); else `galScreenLeave`. Since v0.552.0 (user) the switch is a ☐ Fullscreen
+  box at the picture's bottom right (`.endl.br`, styled as ☐ Endless: one word, "Fullscreen mode" on hover; the
+  bottom ⛶ and `.tools.low` are gone; not in the bottom-left column, where the R/P/D readout above it reached ⓘ ↗ on a
+  small picture). ⓘ ↗ and ⤓ are line icons (`galIcon`, `ICON_NEWTAB`, `ICON_SAVE`; ⤓'s count is its `.dn`). The switch (`galFullStart`) is (v0.540.0, user; since v0.549.0, user,
   flipping it also switches an open preview: on → `enterFull`, off → `leaveFull`): `cfg.galleryOpenFull`, `.on` while lit; `place()` calls `enterFull` for a
   gallery preview while it is on (a pin's click, or the picture's click → `tourFromStart`). Before, it acted:
   `fullActive()` → `leaveFull`, else `galDocFull()` asks the document fullscreen inside the press (a later

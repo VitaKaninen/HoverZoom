@@ -942,6 +942,8 @@ about a second in Chrome, different in Firefox, and settable from neither CSS no
 2026-09-05 for tooltips that are consistent and quicker, the only honest answer was to stop using
 `title`: `setTip(el, text)` now replaces every one of them, and `TIP_DELAY_MS` (300 ms) is what all
 of them wait — except a help tip given its own `delay` (the widget's, `TW_HELP_MS`, 1 s).
+`wTip()` (the page widget and the gallery picture and strip, user v0.552.0) also hides the tip on its own after
+1 s + 40 ms a character, 2–6 s.
 
 - **A still pointer sends no `mouseleave`,** so a tip over a control the wheel is working (the old ⇅
   button) stayed up for ever (v0.171.0). Any `wheel` or `keydown` hides the tip (window capture);

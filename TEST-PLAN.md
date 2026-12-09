@@ -504,12 +504,12 @@ Turn Endless back on afterwards.
     everything closes.
 
 9.2 **Nothing overlaps at the smallest size.** Drag a corner of the clicked picture to make it as small as it goes,
-    then hover it. **Expect:** it stops at 160×134 (the picture, without the strip); ⓘ ↗, ⤓ ✕ ⛶, the R/P/D readout
-    (spelled out while hovered), ☐ Endless all clear of each other and clickable (no ☐ All since v0.433.0).
+    then hover it. **Expect:** it stops at 160×134 (the picture, without the strip); ⓘ ↗, ⤓ ✕, the R/P/D readout
+    (spelled out while hovered), ☐ Endless, ☐ Fullscreen all clear of each other and clickable (no ☐ All since v0.433.0).
     - Without Ctrl the drag snaps, and stopped at 239x157 here; hold Ctrl to reach the minimum.
 9.2b **Last page.** Page to the end of the last gallery. **Expect:** no ✕ beside ▶ until then; the totals stay
     normal colour; ▶ shows "No more pages" in red for 2 s and brings up ✕ beside it, which closes the gallery; ◀
-    hides ✕ again. Both strip rows are the same height. Unhovered: only ✕ and ⛶ show on the picture, at 60 % (the R/P/D
+    hides ✕ again. Both strip rows are the same height. Unhovered: only ✕ shows on the picture, at 60 % (the R/P/D
     readout hides too).
 9.2c **Typing a number blocks previews.** Click the page number ("Page: [n] (n/N)"), then move over thumbnails.
     **Expect:** no preview opens until the box closes.
@@ -532,16 +532,17 @@ Turn Endless back on afterwards.
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
      number still moves the browse instead.
 9b.1c **Cursor on a preview** (v0.548.0, `E40`). Pin a picture: **Expect** the plain arrow over it, zoomed in or not, and on its status bar; a resize arrow on its edges. Keep the mouse still over it 2 s: **Expect** the cursor disappears; any move brings it back.
+9b.1w **Gallery widget look** (v0.552.0). Hover the clicked picture. **Expect:** ↗ and ⤓ are line icons like the preview bar's; ☐ Fullscreen bottom right, ☐ Endless bottom left; hovering one spells it out. Rest on ⤓: its tip names Settings → Saving and goes by itself after a few seconds; the page widget's number tip too.
 9b.1t **Timing box in a gallery** (v0.547.0). Open a gallery, right-click its ▶, click the box's up/down arrows and type in it, with and without a slideshow running: **Expect** the seconds change and the gallery stays open; a press outside the box only closes the box. With a slideshow running and the pointer on the box (over the page row) (v0.551.0): **Expect** the preview stays in view, the slideshow keeps stepping, and a shorter time shortens the wait already running (its ring jumps ahead).
 9b.1a **Two fullscreens** (v0.539.0, `G17`). Open a gallery. Click the clicked picture once: **Expect** after a
      moment the preview opens, flying out of its thumbnail; click again: it closes and flies back. Press the preview's
      ⛶: the picture fullscreen; close it (✕): the gallery is windowed again. Double-click the clicked picture:
      **Expect** the gallery fullscreen and no preview; pin a preview, close it: still fullscreen; ↓ / ▶ on the page
-     row: still fullscreen. Double-click: fullscreen ends, the gallery stays open. Press ⛶ (bottom right): **Expect**
-     it lights and "Previews open fullscreen" shows 3 s; nothing else happens. Pin a picture: it goes fullscreen.
+     row: still fullscreen. Double-click: fullscreen ends, the gallery stays open. Tick ☐ Fullscreen (bottom right, v0.552.0): **Expect**
+     it ticks; nothing else happens. Pin a picture: it goes fullscreen.
      Click the clicked picture: the preview closes; click again: it opens fullscreen. Double-click the clicked picture
-     while it is up: the gallery's fullscreen comes on under it; close the preview: still fullscreen. Press ⛶ again:
-     unlit, and the open fullscreen preview goes back to the window (v0.549.0); press it again: that preview goes fullscreen; pins open in the window while unlit. Reload: the switch is as you left it (v0.540.0). Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
+     while it is up: the gallery's fullscreen comes on under it; close the preview: still fullscreen. Untick it:
+     the open fullscreen preview goes back to the window (v0.549.0); press it again: that preview goes fullscreen; pins open in the window while unticked. Reload: the switch is as you left it (v0.540.0). Windowed, tick Fullscreen and click the picture: **Expect** the browse fullscreen and the gallery under it
      NOT fullscreen once it closes. With a fullscreen browse up, ✕ on the clicked picture once: **Expect** everything
      closes, back on the page of galleries. `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.
@@ -610,7 +611,7 @@ Turn Endless back on afterwards.
      brings them back. (v0.427.0)
 9b.9 **The wheel over the right-click menu** does not scroll the page behind it. (v0.427.0)
 9b.10 **Close never vanishes.** Pin a preview and let its bar fade. **Expect:** the corner ✕ stays at 60 %, full and
-     red on hover. On a gallery's picture, unhovered: ✕ ⛶ at 60 %, full while the picture is hovered. (v0.428.0)
+     red on hover. On a gallery's picture, unhovered: ✕ at 60 %, full while the picture is hovered. (v0.428.0)
 
 ## 9c. Last, the P: / G: switch, pictures left (v0.430.0)
 
