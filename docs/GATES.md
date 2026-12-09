@@ -131,7 +131,8 @@ plus an `inset:0` background-image overlay: the two rects must not overlap.
 `posterOnly(v)`: a poster, no `src`/`currentSrc`, no `<source src>`, `networkState` EMPTY or NO_SOURCE. Wikipedia
 (TimedMediaHandler) lays out such a `<video>` under a play link and builds the player only on click, so before the
 click nothing is playing and no stream is loaded. It is skipped by `videoSurfaces`, `playerIn`, `dormantPlayer` and the
-inside-a-video test, and `refusal()` treats it as a picture (block list on the poster only, even with ▶ off). `shownUrl`
+inside-a-video test; anything laid over it (`posterUnder`: Wikipedia's play link and its round play icon, a
+data: SVG background that otherwise won the hover and resolved to nothing) is refused so the cover walk reaches it; `refusal()` treats it as a picture (block list on the poster only, even with ▶ off). `shownUrl`
 returns the poster, so the MediaWiki thumbnail rule turns `…/thumb/…/X.webm/250px-X.webm.jpg` into `X.webm`. User
 v0.544.0, reversing "a player on the page is always refused" for this case only: the preview can be dismissed and the
 page's own video clicked as before. Fixture: `test-pages/wiki-video.html`.

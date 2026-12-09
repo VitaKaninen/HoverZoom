@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.544.0
+// @version      0.545.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2565,6 +2565,22 @@
         const ss = v.getElementsByTagName('source');
         for (let i = 0; i < ss.length; i++) if (ss[i].getAttribute('src')) return false;
         return true;
+    }
+
+    // A poster-only <video> within 3 ancestors whose box holds this element's centre (its play button), else null.
+    function posterUnder(el) {
+        if (!el.getBoundingClientRect) return null;
+        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let n = el.parentElement;
+        for (let up = 0; n && up < 3; up++, n = n.parentElement) {
+            const vs = n.getElementsByTagName('video');
+            for (let i = 0; i < vs.length; i++) {
+                if (!posterOnly(vs[i])) continue;
+                const v = vs[i].getBoundingClientRect();
+                if (v.width * v.height >= r.width * r.height * 0.5 && holds(v, cx, cy)) return vs[i];
+            }
+        }
+        return null;
     }
 
     function blocked(url) {
@@ -9448,6 +9464,7 @@
             return blocked(shownUrl(el)) ? 'its URL matches the block list' : null;
         }
         if (NEVER[el.tagName]) return 'a <' + el.tagName.toLowerCase() + '> is never previewed';
+        if (posterUnder(el)) return 'laid over a poster-only <video>: the video is the picture';
         const tz = teaserFor(el);
         if (!tz && (why = playerSurfaceReason(el))) return 'playerGate: ' + why;
         if (!tz && (why = videoLinkRefused(el))) return 'videoLinkGate: ' + why;
