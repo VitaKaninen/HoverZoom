@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.536.0
+// @version      0.537.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -12112,8 +12112,8 @@
         }
         if (fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
     }
-    // The fade applies only while a preview is on screen: a fullscreen gallery alone keeps its widgets up (user v0.536.0).
-    function fsActive() { return screenFull() && !!box && box.classList.contains('on'); }
+    // The fade applies only to a fullscreen preview: a fullscreen gallery, with or without a windowed preview, keeps its widgets up (user v0.537.0).
+    function fsActive() { return !!fullPrev && !!box && box.classList.contains('on'); }
     // A preview came up: the wait starts, unless it is already running or they are faded.
     function fsPreviewUp() { if (!fsAsleep && !fsIdleT && fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000); }
     function fsSleep() {
