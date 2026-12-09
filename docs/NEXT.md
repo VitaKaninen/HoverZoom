@@ -11,7 +11,7 @@ the sections below (open items only) instead of keeping them as history.
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
   "Move mode"). **Still to build, in this order:**
   1. (done v0.556.0: gallery picture move mode.)
-  2. (done v0.558.0: Downloads manager, GALLERY.md "Downloads manager"; not live-tested: TEST-PLAN 9b.5h.)
+  2. (done v0.558.0: Downloads manager, GALLERY.md "Downloads manager"; not live-tested: TEST-PLAN 9b.5h.) v0.559.0 (start memory forgets, Fullscreen box moved, menu trimmed): not live-tested, TEST-PLAN 9b.1n — the pane would not open a gallery from door-search (middle press on a known door did nothing).
   3. Docs/TEST-PLAN for each, as usual. Not yet live-tested by the user: TEST-PLAN 9b.1m, 9b.1v, 9b.1w, 9b.1z, 9b.1t,
      11b.12, 11b.17.
 - **Fullscreen hiding (v0.534.0)**: one mechanism now (GALLERY.md "fsIdleSec"); not live-tested — TEST-PLAN
