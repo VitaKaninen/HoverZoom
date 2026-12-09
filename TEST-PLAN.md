@@ -615,13 +615,10 @@ Turn Endless back on afterwards.
      ✕ on a running entry asks "stops all pending downloads…" (Confirm / Cancel); on one with failures asks about
      Retry failed; on a clean one goes at once. Right-click a saved file → **Download it again**: a second copy lands
      with a new name. Drag the window's bottom-right corner: it widens. **Clear history**: sits left of ✕ with a border, asks first with the "also take the saved ⤓ marks off"
-     box; ticked, the blue ⤓ marks leave this page's pictures (and other sites' after a reload). On a long page at
-     its top, tick **Everything else on the page**: a red note says it will scroll first. Download: the button turns
-     red **Cancel**, the page runs to its bottom fast, waits ~1.5 s, then the "Page: …" entry appears and the page
-     scrolls back. Again, and press Cancel (or ✕ the window) mid-scroll: nothing queued, the widget's ⤓ blinks red
-     twice, its tip starts "Not downloaded", and the window lists a red entry explaining why. Scrolled to the bottom
-     first: no note, no scroll.
-
+     box; ticked, the blue ⤓ marks leave this page's pictures (and other sites' after a reload). With a gallery open,
+     tick all three and Download: **one** entry, the page you are on does not move; the entry also holds the other
+     pictures of the gallery's page. In the open gallery, scroll the Downloads list with the wheel; drag either bottom
+     corner: it resizes and stays under the pointer; it opens wholly on screen. Right-click a file: copy its page.
 9b.5j **Move mode** (v0.560.0). Gallery picture → right-click → Move and size. **Expect:** dashed lines at once (no
      drag needed), the picture bright and the rest dim, no flashing while the pointer crosses it. Drag: any edge snaps
      to any line; a corner sizes it freely, snapping to lines; Ctrl held: no snap, and Ctrl never closes the gallery.

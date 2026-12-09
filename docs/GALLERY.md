@@ -1079,10 +1079,13 @@ vanish after 4 s; the widget's ring is always shown.
   `galDownloadAll(href, kinds, say)` and/or `dlPageAll`.
 - **Kinds** are known only once resolved (`hit.video`), so the job carries `kinds` and the worker marks an unticked
   kind `4` (left out; not left, not failed).
-- **Everything else on the page** (`dlPageItems`): every `img`/`video` ≥ `MIN_DISPLAYED`, not `bannerReason`, not the
-  gallery's thumbnails, `blob:`/`data:` skipped; `job.page`, `again: true`, `links: []` (a page picture's link is
-  the page it opens, not its file); a `<video>`'s file is `item.direct` (`galBestOf` returns it as is). Saved
-  pictures join `GAL_SAVED_KEY` only (no `SavedFrom`: the page is not a gallery door).
+- **All three ticks are about the open gallery's page, never the page the user is on** (user v0.564.0: "the 3 buttons
+  apply to the gallery page"; v0.558.0–v0.563.0 wrongly took this page's pictures for the third tick and scrolled it
+  to its bottom first — both removed). **Everything else on its page** (`dlOtherAdd`): `fetchDoc(href)` →
+  `harvestFrom` (lazy attributes, declared sizes, block list, decoration) minus the gallery's list by `galItemKeys`;
+  appended to the gallery's job (`galDownloadAll` returns its id) so one Download is one entry, else a job of its
+  own. Its items carry `any` (taken whatever kinds are ticked). HTML only: what that page adds by script is missed.
+  With no gallery open the ticks and Download are greyed (`dlTarget`).
 - **Pause / Cancel / Resume:** `job.halt` `'paused'|'cancelled'` (`dlqSetHalt`); `dlqActive` = not halted and work
   left — every "is it running" check uses it. A halted job's in-flight `1`s are redone on Resume. A queue no open
   tab carries (`dlqForgetGone`) is now cancelled with `why`, not dropped.
@@ -1127,14 +1130,10 @@ vanish after 4 s; the widget's ring is always shown.
 - **Clear history** sits left of ✕ with a border (misclicks closing the window, user). It asks first, in a row under
   the header, with **Also take the saved ⤓ marks off every picture, on every site** (`dlClearMarks`: `hzDel` of
   `GAL_SAVED_KEY` and `GAL_SAVEDFROM_KEY`, the marks on this page and the open gallery's `.svd`s).
-- **Everything else on the page needs the page scrolled to its bottom** (v0.560.0, user), or lazy and endless pages
-  hide most of it. Ticked with the page more than half a screen from its bottom (`dlPageAtEnd`), a red note under the
-  ticks says so. Download then: the window stays, Download becomes **Cancel**, `dlScanStart` scrolls 0.9 screen per
-  `DL_SCAN_STEP_MS` (60) until at the bottom with the height unchanged `DL_SCAN_QUIET_MS` (1.5 s; cap
-  `DL_SCAN_MAX_MS` 2 min, then what loaded), sets `galSelfScrollAt` each step (or an open gallery closes), then
-  `dlPageAll` and scrolls back to where the user was. Cancel or closing the window: nothing is queued, a failed
-  history entry explains (`long`: wraps), both ⤓ blink red twice (`dlBlinkRed`) and their tips start "Not
-  downloaded: …" (`dlFailWhy`) until the window opens again. `dlScan`/`dlFailWhy` are `var`: `dlPaint` runs at boot.
+- **The window** (user v0.564.0): wholly on screen (`dlWinPlace`), resized from either bottom corner (`dlWinResize`,
+  `dlWinSize`; the opposite edge stays — the browser's `resize` grew rightwards and `dlWinPlace` then shifted it back,
+  so it ran from the pointer); the list scrolls under an open gallery (`panelOwns` counts `dlHost`, or `galWheel`
+  eats the wheel). Right-click: the page can be copied as well as opened.
 - **Rate:** `dlSpin` turns the widget's and the doors' rings once per saved picture (Web Animations, skipped while
   one turn runs).
 - Fixture: `door-search.html` now keeps menu commands in `window.__menu` (`__menu.Downloads()` opens the window).

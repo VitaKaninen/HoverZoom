@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.563.0
+// @version      0.564.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -8158,9 +8158,9 @@
     // The settings panel is another window on top of this one: what lands inside it is its own
     // scrolling and typing, not the preview's to take.
     function panelOwns(e) {
-        if (!panelHost) return false;
         if (!e || !e.composedPath) return false;
-        return e.composedPath().indexOf(panelHost) !== -1;
+        const p = e.composedPath();
+        return (!!panelHost && p.indexOf(panelHost) !== -1) || (!!dlHost && dlWinOpen && p.indexOf(dlHost) !== -1);     // the Downloads window scrolls under an open gallery
     }
 
     // The zoom field is a text box and the slider answers the arrows: while either has the focus,
@@ -19782,7 +19782,7 @@
             const st = dlqStates(job);
             b.__dn.textContent = (st.length - dlqLeft(st)) + ' / ' + st.length + (dlqGrowing(job) ? '+' : '');
         } else b.__dn.textContent = wait ? (galLists.get(g.href) || []).length + '…' : '';
-        b.__tip = (dlFailWhy ? 'Not downloaded: ' + dlFailWhy + '\n' : '') + (job ? 'Downloading this gallery\nClick: see its progress' : wait ? 'Download this gallery — ready once its page has been read' : 'Download this gallery: choose pictures, videos or both\nSet the folder and file names in Settings → Saving');
+        b.__tip = (job ? 'Downloading this gallery\nClick: see its progress' : wait ? 'Download this gallery — ready once its page has been read' : 'Download this gallery: choose pictures, videos or both\nSet the folder and file names in Settings → Saving');
         b.style.color = wait ? '#6c7086' : '';     // greyed by colour: opacity is the hover fade's
         b.style.cursor = wait ? 'not-allowed' : '';
         if (b.parentNode) b.parentNode.classList.toggle('busy', !!job);
@@ -19827,9 +19827,9 @@
     function galDownloadAll(href, kinds, say) {
         const jobs = dlqJobs();
         const mine = jobs.find(function (j) { return j.href === href && dlqActive(j); });
-        if (mine) { say('This gallery is downloading already'); return; }
+        if (mine) { say('This gallery is downloading already'); return mine.id; }
         const list = galLists.get(href) || [];
-        if (!list.length) { say('No pictures found in this gallery yet'); return; }
+        if (!list.length) { say('No pictures found in this gallery yet'); return ''; }
         if (!galGrown.has(href)) galGrow(href);       // no-op while it reads; where frames are refused it ends at once
         const why = galGrowWhy.get(href), growing = galGrowing === href && !galGrown.has(href);
         let origin = '';
@@ -19837,7 +19837,7 @@
         let again = false;
         const saved = galList(GAL_SAVED_KEY);
         if (list.length && list.every(function (it) { return saved.has(it.thumb); })) {
-            if (!window.confirm('All ' + list.length + ' pictures of this gallery are saved already. Save them again?')) return;
+            if (!window.confirm('All ' + list.length + ' pictures of this gallery are saved already. Save them again?')) return '';
             again = true;
         }
         saveFolderAsk();
@@ -19852,43 +19852,45 @@
         say(n ? 'Added ' + n + ' from the gallery' + (kinds.img && kinds.vid ? '' : kinds.img ? ' (pictures only)' : ' (videos only)') + (growing ? ', more as the page is read' : '') + (job.skipped ? ' · ' + job.skipped + ' saved already' : '') + (job.note ? ' · ' + job.note : '')
             : list.length ? 'Every picture of this gallery is saved already' : 'No pictures found in this gallery');
         dlqTick();
+        return n ? job.id : '';
     }
 
-    // Every picture and video on this page but banners, tiny ones and the gallery's own (`skip`: thumbnails), as queue items.
-    function dlPageItems(skip) { return inPass(function () { return dlPageItemsNow(skip); }); }
-    function dlPageItemsNow(skip) {
-        const out = [], seen = new Set(), base = location.href;
-        const els = Array.prototype.slice.call(document.images).concat(Array.prototype.slice.call(document.getElementsByTagName('video')));
-        els.forEach(function (el) {
-            const r = el.getBoundingClientRect();
-            if (r.width < MIN_DISPLAYED || r.height < MIN_DISPLAYED) return;
-            let u = el.tagName === 'VIDEO' ? el.currentSrc || el.src || (el.querySelector('source[src]') || {}).src : el.currentSrc || el.src;
-            if (el.tagName === 'IMG' && !/^https?:/.test(u || '')) { try { u = new URL(el.getAttribute('data-src') || '', base).href; } catch (e) { u = ''; } }     // lazy, not loaded yet
-            if (!u || !/^https?:/.test(u) || seen.has(u) || (skip && skip.has(u)) || blocked(u)) return;
-            try { if (bannerReason(el)) return; } catch (e) { /* no layout: kept */ }
-            seen.add(u);
-            if (el.tagName === 'VIDEO') { out.push({ thumb: u, base: base, direct: u, video: true }); return; }
-            const it = galItem(el, u, base), a = el.closest && el.closest('a[href]');
+    // Everything else on the gallery's page (user v0.564.0: all three ticks are about the open gallery's page, never this one):
+    // its pictures and videos from its HTML, less the gallery's own; added to the gallery's job `id`, else a job of their own.
+    async function dlOtherAdd(href, id, say) {
+        const list = galLists.get(href) || [], keys = galKeys(list);
+        const doc = await fetchDoc(href);
+        if (!doc) { say('Could not read the gallery\'s page for everything else on it'); dlFlash(); return; }
+        const out = [];
+        harvestFrom(doc, href, 0).forEach(function (e) {
+            const n = e.el, u = e.url;
+            if (galItemKeys({ thumb: u, base: href }).some(function (k) { return keys.has(k); })) return;
+            if (n.tagName === 'VIDEO') { out.push({ thumb: u, base: href, direct: u, video: true, any: true }); return; }
+            const it = galItem(n, u, href), a = n.closest && n.closest('a[href]');
             it.links = [];
-            it.link = a && looksLikeImage(a.href) ? a.href : '';      // the page's own link to a file; never the page a picture opens
+            it.link = a && looksLikeImage(a.href) ? a.href : '';      // its own link to a file; never the page a picture opens
+            it.any = true;      // taken whatever the gallery kinds ticked
+            if (galItemKeys(it).some(function (k) { return keys.has(k); })) return;
             out.push(it);
         });
-        return out;
-    }
-
-    // The manager's Download for this page: everything else on it as one job; `say` answers.
-    function dlPageAll(skipHref, say) {
-        const skip = new Set(((skipHref && galLists.get(skipHref)) || []).map(function (it) { try { return new URL(it.thumb, it.base).href; } catch (e) { return it.thumb; } }));
-        const href = location.href.split('#')[0];
-        if (dlqJobs().some(function (j) { return j.href === href && j.page && dlqActive(j); })) { say('This page is downloading already'); return; }
-        const items = dlPageItems(skip);
-        if (!items.length) { say('No other pictures or videos on this page'); return; }
-        saveFolderAsk();
-        dlqJobs().forEach(function (j) { if (j.href === href && j.page) dlqDrop(j.id); });
-        const job = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), href: href, origin: location.origin, page: true, priv: privacyOn() || undefined,
-            made: Date.now(), items: items, read: 'queued', again: true, title: document.title || '', site: '', growing: false, note: '' };
-        const n = dlqQueued(job);
-        say(n ? 'Added ' + n + ' from the page' : 'Nothing to add from this page');
+        if (!out.length) { say('Nothing else on the gallery\'s page'); dlFlash(); return; }
+        const j = id && dlqJob(id);
+        if (j) {
+            j.items = j.items.concat(out);
+            delete j.ended;
+            dlqPut(j);
+            say('Added ' + out.length + ' more from the rest of the gallery\'s page');
+        } else {
+            let origin = '';
+            try { origin = new URL(href).origin; } catch (e) { return; }
+            const info = pageInfos.get(href.split('#')[0]) || {};
+            saveFolderAsk();
+            const job = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), href: href, origin: origin, priv: privacyOn() || undefined,
+                made: Date.now(), items: out, read: 'queued', again: true, title: info.title || '', site: info.site || '', growing: false, note: '' };
+            const k = dlqQueued(job);
+            say(k ? 'Added ' + k + ' from the rest of the gallery\'s page' : 'Nothing else on the gallery\'s page');
+        }
+        dlFlash();
         dlqTick();
     }
 
@@ -20355,7 +20357,7 @@
                     if (!hit || !hit.url) why = why || 'no full-size file was found for it';
                     else {
                         if (urls[i] !== hit.url) { urls[i] = hit.url; try { hzSet(DLQ_URL + job.id, JSON.stringify(urls)); } catch (e) { /* storage unavailable */ } }
-                        if (job.kinds && !force && !d.asked.has(i) && !(hit.video ? job.kinds.vid : job.kinds.img)) skip = true;      // a kind the user left unticked; one asked for by hand goes
+                        if (job.kinds && !force && !item.any && !d.asked.has(i) && !(hit.video ? job.kinds.vid : job.kinds.img)) skip = true;      // a kind the user left unticked; one asked for by hand goes
                     }
                     ok = hit && hit.url && !skip && !tok.cancelled && !ctl.cut ? await new Promise(function (res) {
                         let t = 0, got = -1;        // a deadline on silence, not on the whole file: a large video at a capped speed takes as long as it takes
@@ -20470,7 +20472,10 @@
     const DL_DOOR_MARK = 'data-hz-dl';
     const DL_NOTE_MS = 8000;
     const DL_CSS = ':host{all:initial}' +
-        '.w{width:400px;min-width:300px;max-width:calc(100vw - 16px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;resize:horizontal;overflow:hidden;' +
+        '.w{position:relative;width:400px;min-width:300px;max-width:calc(100vw - 8px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;overflow:hidden;' +
+        '.grip{position:absolute;bottom:0;width:14px;height:14px;z-index:2}.grip.l{left:0;cursor:nesw-resize}.grip.r{right:0;cursor:nwse-resize}' +
+        '.grip.r::after,.grip.l::after{content:"";position:absolute;bottom:3px;width:7px;height:7px;border-bottom:2px solid #6c7086}.grip.r::after{right:3px;border-right:2px solid #6c7086}.grip.l::after{left:3px;border-left:2px solid #6c7086}' +
+        '.bd{flex:1 1 auto;min-height:0}.go .dl.off{background:#45475a;color:#a6adc8}' +
         'border:1px solid #45475a;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.55);font:12px/16px system-ui,sans-serif}' +
         '.hd{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid #313244;cursor:move;user-select:none}' +
         '.hd .ti{font-weight:600}.hd .sp{flex:1}' +
@@ -20571,7 +20576,7 @@
             ks.appendChild(l);
             return { l: l, c: c, key: key };
         };
-        const gi = box1('dlGalImages', 'Gallery images'), gv = box1('dlGalVideos', 'Gallery videos'), pg = box1('dlPageAll', 'Everything else on the page');
+        const gi = box1('dlGalImages', 'Gallery images'), gv = box1('dlGalVideos', 'Gallery videos'), pg = box1('dlPageAll', 'Everything else on its page');
         ks.appendChild(wn);
         ks.appendChild(gt);
         go.appendChild(dl);
@@ -20584,6 +20589,13 @@
         box.appendChild(list);
         root.appendChild(css);
         root.appendChild(box);
+        const gl = mk('span', 'grip l'), gr = mk('span', 'grip r');
+        gl.__act = function (e) { dlWinResize(e, true); };
+        gr.__act = function (e) { dlWinResize(e, false); };
+        setTip(gl, 'Drag to resize');
+        setTip(gr, 'Drag to resize');
+        box.appendChild(gl);
+        box.appendChild(gr);
         dlEat(box, hd);
         dlWin = { box: box, hd: hd, cq: cq, go: go, dl: dl, gt: gt, wn: wn, checks: [gi, gv, pg], list: list, empty: empty, blocks: new Map(), target: '', menu: null, root: root };
         document.documentElement.appendChild(dlHost);
@@ -20601,100 +20613,30 @@
         const href = dlTarget(), info = href ? pageInfos.get(href.split('#')[0]) || {} : {};
         dlWin.checks.forEach(function (k) {
             k.c.checked = !!cfg[k.key];
-            const off = k.key !== 'dlPageAll' && !href;
+            const off = !href;
             k.c.disabled = off;
             k.l.classList.toggle('off', off);
             setTip(k.l, off ? 'No gallery is open' : '');
         });
         dlWin.gt.textContent = href ? 'Gallery: ' + (info.title || href) : '';
         setTip(dlWin.gt, href || '');
-        dlWin.wn.textContent = dlScan ? 'Scrolling to the bottom of the page to find everything on it… Closing this window or Cancel stops it, and nothing from the page is downloaded.'
-            : cfg.dlPageAll && !dlPageAtEnd() ? 'To find everything, Download first scrolls to the bottom of the page so all of it loads. Or scroll to the bottom yourself first.' : '';
-        dlWin.dl.textContent = dlScan ? 'Cancel' : 'Download';
-        dlWin.dl.classList.toggle('red', !!dlScan);
+        dlWin.dl.classList.toggle('off', !href);
+        setTip(dlWin.dl, href ? 'Download what is ticked from this gallery' : 'Open a gallery to download from it');
     }
 
-    // Download: the ticked gallery kinds of the target gallery, and everything else on this page if ticked.
+    // Download: the ticked kinds of the target gallery, and everything else on its page if ticked; one entry.
+    let dlMsgs = [];
+    function dlFlash() { if (dlWinOpen && dlMsgs.length) flash(dlWin.dl, dlMsgs.join('\n'), 3500); }
     function dlStart(btn) {
-        if (dlScan) { dlScanEnd(false, 'you pressed Cancel'); return; }
-        const href = dlTarget(), kinds = { img: !!cfg.dlGalImages, vid: !!cfg.dlGalVideos }, msgs = [];
-        const say = function (t) { msgs.push(t); };
-        if (href && (kinds.img || kinds.vid)) galDownloadAll(href, kinds, say);
-        const skip = href && (kinds.img || kinds.vid) ? href : '';
-        if (cfg.dlPageAll && dlPageAtEnd()) dlPageAll(skip, say);
-        else if (cfg.dlPageAll) dlScanStart(skip);
-        if (!msgs.length && !dlScan) msgs.push(href || !(kinds.img || kinds.vid) ? 'Tick what to download' : 'No gallery is open: tick Everything else on the page');
-        if (msgs.length) flash(btn, msgs.join('\n'), 3500);
+        const href = dlTarget(), kinds = { img: !!cfg.dlGalImages, vid: !!cfg.dlGalVideos };
+        dlMsgs = [];
+        const say = function (t) { dlMsgs.push(t); };
+        if (!href) { flash(btn, 'Open a gallery first: these download from the gallery on show', 3500); return; }
+        if (!kinds.img && !kinds.vid && !cfg.dlPageAll) { flash(btn, 'Tick what to download', 3500); return; }
+        const id = kinds.img || kinds.vid ? galDownloadAll(href, kinds, say) : '';
+        if (cfg.dlPageAll) dlOtherAdd(href, id, say);
+        dlFlash();
         dlPaint();
-    }
-
-    // ---- Everything else on the page: found only once the page has been scrolled to its bottom (user v0.560.0)
-    const DL_SCAN_STEP_MS = 60;         // one screen down per step
-    const DL_SCAN_QUIET_MS = 1500;      // at the bottom with the page this long unchanged: everything has loaded
-    const DL_SCAN_MAX_MS = 120000;      // a page that never ends: what was found by then
-    var dlScan = null, dlFailWhy = '';      // var: dlPaint can run at boot, before this line
-
-    // The page is at or within half a screen of its bottom (or does not scroll): what it holds is all there.
-    function dlPageAtEnd() {
-        const se = document.scrollingElement || document.documentElement, vh = vpH();
-        return se.scrollHeight - (window.scrollY + vh) <= vh * 0.5;
-    }
-
-    // Scroll down a screen at a time until the bottom stays put; the window stays open, its Download now Cancel.
-    function dlScanStart(skip) {
-        const se = document.scrollingElement || document.documentElement;
-        dlFailWhy = '';
-        dlScan = { skip: skip, t0: Date.now(), y0: window.scrollY, lastH: 0, still: 0, timer: 0 };
-        const step = function () {
-            const sc = dlScan;
-            if (!sc) return;
-            const vh = vpH(), H = se.scrollHeight;
-            galSelfScrollAt = performance.now();
-            if (window.scrollY + vh < H - 2) { window.scrollBy({ top: Math.round(vh * 0.9), behavior: 'instant' }); sc.still = 0; }
-            else if (H !== sc.lastH) sc.still = 0;
-            else sc.still += DL_SCAN_STEP_MS;
-            sc.lastH = H;
-            if (sc.still >= DL_SCAN_QUIET_MS) { dlScanEnd(true); return; }
-            if (Date.now() - sc.t0 > DL_SCAN_MAX_MS) { dlScanEnd(true, 'the page kept growing for ' + Math.round(DL_SCAN_MAX_MS / 60000) + ' minutes; what loaded by then'); return; }
-            sc.timer = setTimeout(step, DL_SCAN_STEP_MS);
-        };
-        dbg('downloads: scrolling to the bottom of the page to find everything');
-        step();
-        dlGoPaint();
-        dlWinPlace();
-    }
-
-    // The scroll ended: found everything (ok) and downloads it, else stopped (why) and nothing is downloaded.
-    function dlScanEnd(ok, why) {
-        const sc = dlScan;
-        if (!sc) return;
-        dlScan = null;
-        clearTimeout(sc.timer);
-        if (ok) {
-            const msgs = [];
-            dlPageAll(sc.skip, function (t) { msgs.push(t); });
-            galSelfScrollAt = performance.now();
-            window.scrollTo({ top: sc.y0, behavior: 'instant' });       // back where the user was
-            if (why) msgs.push(why);
-            if (dlWinOpen) flash(dlWin.dl, msgs.join('\n'), 3500);
-        } else {
-            dlFailWhy = 'the scroll to the bottom of the page was stopped';
-            dlOnePut({ id: 'scan' + Date.now().toString(36), name: 'Page: ' + (document.title || location.host), url: '', page: location.href, made: Date.now(), how: 'failed', long: true,
-                why: 'not downloaded. Everything else on a page can only be found once the page has been scrolled to its bottom, so all of it loads, and that scroll was stopped (' + (why || 'stopped') + '). Scroll to the bottom yourself and press Download, or let it scroll.',
-                priv: privacyOn() || undefined });
-            dlBlinkRed();
-        }
-        dbg('downloads: page scroll ' + (ok ? 'done' : 'stopped'), { why: why || '', ms: Date.now() - sc.t0 });
-        if (dlWin) { dlGoPaint(); dlWinPlace(); }
-        dlPaint();
-    }
-
-    // The ⤓ buttons blink red twice: a download did not start.
-    function dlBlinkRed() {
-        const els = [tw && tw.dl, galDlBtn && galDlBtn.btn].filter(function (e) { return e && e.isConnected; });
-        els.forEach(function (e) {
-            try { e.animate([{}, { color: '#f38ba8', filter: 'drop-shadow(0 0 4px #f38ba8)' }, {}], { duration: 500, iterations: 2 }); } catch (x) { /* no Web Animations */ }
-        });
     }
 
     // Every saved ⤓ mark goes, on every site: the stored lists and the marks on this page (user v0.560.0).
@@ -20713,7 +20655,6 @@
         dlWinBuild();
         dlWinOpen = true;
         dlWin.target = href || '';
-        dlFailWhy = '';
         dlHost.style.display = 'block';
         dlNoteHide();
         dlPaint();
@@ -20724,7 +20665,6 @@
         dlWinPlace();
     }
     function dlWinHide() {
-        if (dlScan) dlScanEnd(false, 'the Downloads window was closed');
         dlWinOpen = false;
         dlMenuHide();
         if (dlHost) dlHost.style.display = 'none';
@@ -20743,9 +20683,40 @@
             if (t && t.width && t.left < x + w && t.right > x && t.top < y + h && t.bottom > y) y = t.top - h - 8;
         }
         x = Math.max(4, Math.min(W - w - 4, x));
-        y = Math.max(4, Math.min(H - Math.min(h, 40) - 4, y));
+        y = Math.max(4, Math.min(H - h - 4, y));        // all of it on screen (user v0.564.0)
         dlHost.style.left = Math.round(x) + 'px';
         dlHost.style.top = Math.round(y) + 'px';
+    }
+
+    // A bottom corner's drag: the window's size; the opposite edge stays put.
+    var dlWinSize = null;
+    function dlWinResize(e, left) {
+        const r = dlWin.box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+        dlWinPos = { x: r.left, y: r.top };
+        const cover = document.createElement('div');
+        cover.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;cursor:' + (left ? 'nesw-resize' : 'nwse-resize');
+        dlHost.shadowRoot.appendChild(cover);
+        cancel();
+        const move = function (m) {
+            m.stopPropagation();
+            const dx = m.clientX - x0, W = vpW(), H = vpH();
+            let w = left ? r.width - dx : r.width + dx;
+            w = Math.max(300, Math.min(W - 8, w));
+            const h = Math.max(120, Math.min(H - 8, r.height + m.clientY - y0));
+            dlWinSize = { w: w, h: h };
+            dlWinPos = { x: left ? r.right - w : r.left, y: r.top };
+            dlSizeApply();
+            dlWinPlace();
+        };
+        const up = function () { cover.remove(); window.removeEventListener('mousemove', move, true); window.removeEventListener('mouseup', up, true); };
+        window.addEventListener('mousemove', move, true);
+        window.addEventListener('mouseup', up, true);
+    }
+    function dlSizeApply() {
+        if (!dlWin || !dlWinSize) return;
+        dlWin.box.style.width = Math.round(dlWinSize.w) + 'px';
+        dlWin.box.style.height = Math.round(dlWinSize.h) + 'px';
+        dlWin.box.style.maxHeight = 'none';
     }
 
     function dlWinDrag(e) {
@@ -20861,7 +20832,7 @@
         if (!isTopFrame) return;
         jobs = jobs || dlqJobs();
         const sum = dlSum(jobs);
-        if (tw && tw.dl) { tw.dlRing.__set(sum); setTip(tw.dl, dlFailWhy ? 'Not downloaded: ' + dlFailWhy + '\nClick: open the Downloads window' : dlTipOf(sum)); }
+        if (tw && tw.dl) { tw.dlRing.__set(sum); setTip(tw.dl, dlTipOf(sum)); }
         dlDoors(jobs);
         const lab = sum.busy ? 'Downloads (saving)' : 'Downloads';
         if (lab !== dlMenuLabel) { dlMenuLabel = lab; refreshSiteMenu(); }
@@ -21100,7 +21071,8 @@
         row('Picture address · click to copy', url, function () { copyText(url, null); });
         const name = url ? saveName(url, page) : '';
         row('File name · click to copy', name, function () { copyText(name, null); });
-        row(pageLabel + ' · click to open it', page, function () { openOriginal(page); });
+        row(pageLabel + ' · click to copy', page, function () { copyText(page, null); });
+        if (page) { const r = mk('div', 'mi', 'Open ' + pageLabel.toLowerCase()); r.__act = function () { dlMenuHide(); openOriginal(page); }; m.appendChild(r); }
         if (extra) { const r = mk('div', 'mi', extra.k); r.__act = function () { dlMenuHide(); extra.act(); }; m.appendChild(r); }
         dlWin.box.appendChild(m);
         const W = vpW(), H = vpH(), r = m.getBoundingClientRect();
