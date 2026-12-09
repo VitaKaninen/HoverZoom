@@ -6,16 +6,19 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **v0.561.0–v0.562.0 (2026-12-09), not live-tested by the user: TEST-PLAN 9b.5i (rewritten), 9b.5l.** Close delay
-  (`E85`) and new defaults (from the user's screenshots of their settings); the Downloads entry/file controls
-  redesign (GALLERY.md "Downloads manager"). Tested in the pane with injected jobs and a slow fake `GM_download`.
-  The user dropped "open the downloads folder" / "show on disk" (no API), answering the question below.
-- **v0.560.0 (2026-12-09), not live-tested by the user: TEST-PLAN 9b.5i, 9b.5j, 9b.5k.** Asked the user: a userscript
-  cannot open the downloads folder or show a file on disk (GALLERY.md "Downloads manager"); offered opening the
-  browser's own Downloads page instead (unverified that the manager can open `chrome://downloads`). The gallery
-  hover blink fix (VIEWER.md, cover kept until `imgEl` loads) is a guess — the pane would not open a gallery to
-  watch it; ask for the `cover kept` debug lines if it still blinks. The Dark Reader guard is unchecked against a
-  real Dark Reader.
+- **Handoff 2026-12-09 (session hit 307k; built v0.560.0–v0.564.0; last question to the user: none open).** Not
+  live-tested by the user unless noted: TEST-PLAN 9b.5i (Downloads, rewritten v0.564.0), 9b.5j (move mode), 9b.5l
+  (close delay).
+  - Close delay (`E85`, `leaveDelay`): the user confirmed it works in galleries (v0.563.0 gave gallery cells
+    `leave()`; that was where their flashing was — the gallery, not Google Images).
+  - Defaults changed to the user's own settings (v0.561.0).
+  - Downloads manager redesign (v0.562.0), then v0.564.0 after the user tried it on eporner: **all three ticks apply to
+    the open gallery's page, never the current page** (the old current-page scroll and download are deleted);
+    window wholly on screen, corner resize, scrolls under a gallery, page copy in the right-click menu. The user has
+    not yet tried v0.564.0. Gallery-side checks (wheel in the list, the "Everything else on its page" items) are
+    untested: Claude cannot open a gallery (no middle-click tool; a scripted middle press is ignored).
+  - Dropped by the user: open downloads folder / show on disk. Still unverified: the gallery-blink cover fix
+    (VIEWER.md) and the Dark Reader guard against a real Dark Reader.
 - **Handoff 2026-12-09 (session hit 363k; user's batch, built v0.550.0–v0.556.0; last question to the user: none open):** focus rules gone (E82), timing box +
   250 ms row fade, gallery picture's ☐ Fullscreen / line icons / short self-hiding tips (`wTip`), closed gallery's card
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
