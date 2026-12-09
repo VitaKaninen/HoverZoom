@@ -1146,18 +1146,19 @@ that guard never ran and the pause fired on release however far the pointer had 
 ## One cursor rule: it names what a press would do · `E40`
 
 **`pressMode(reg)` answers "what would a press here start" — `resize`, `move`, `pan` or nothing —
-and it is the same rule `onBoxDown` applies.** `applyCursor()` turns that into the cursor:
-`grab` for pan, `grabbing` while a pan drag is live, `move` for a window move, the eight resize
-arrows, `default` over a control or where a press does nothing. It is the only writer of
+and it is the same rule `onBoxDown` applies.** `applyCursor()` turns that into the cursor: the eight
+resize arrows where a press would resize, the plain arrow everywhere else (user v0.548.0 dropped `grab`,
+`grabbing` and `move`: pan and move still work, the cursor no longer announces them), and `none` once the
+pointer has sat still `CURSOR_HIDE_MS` (2 s) over a placed preview (`curIdleArm()` from `onMove` on any real
+move; `hideViewer` clears it). It is the only writer of
 `box.style.cursor`, called from `onMove`, from `onBoxDown` after the drag is decided, and from
 `endDrag()` — the last because a release with no further pointer movement has nothing else to
 redraw it.
 
 Before v0.69.0 the cursor was assembled inline in `onMove` from a different set of tests than
 `onBoxDown` used, and the two drifted: fullscreen short-circuited to `''` and left the answer to
-CSS, and a live drag kept whatever inline value the last hover had written. The `.box.pan` /
-`.box.placed:not(.pan)` / `.box.full:not(.pan)` rules survive as the fallback for the moment
-between `place()` and the first mousemove; they are no longer what decides anything.
+CSS, and a live drag kept whatever inline value the last hover had written. `.box.placed{cursor:default}`
+is the fallback for the moment between `place()` and the first mousemove.
 
 ## Grab border and status bar are two independent three-way modes · `E41`
 

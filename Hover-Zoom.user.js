@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.547.0
+// @version      0.548.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4238,12 +4238,7 @@
             '.box.on{opacity:1}',
             '.box.on.wait{opacity:0;transition:none}',
             '.box.hot{pointer-events:auto}',
-            '.box.placed:not(.pan){cursor:move}',
-            '.box.pan{cursor:grab}',
-            '.box.pan.drag{cursor:grabbing}',
-            // Fullscreen is nailed to the screen, so nothing here is a handle. After .placed, or
-            // the move cursor would still win.
-            '.box.full:not(.pan){cursor:default}',
+            '.box.placed{cursor:default}',
             'img,video{display:block;position:absolute;background:#1e1e2e;-webkit-user-drag:none;user-select:none}',
             'img[hidden],video[hidden]{display:none}',
             'canvas.cover{display:block;position:absolute;pointer-events:none}',
@@ -4972,25 +4967,33 @@
         return (barVisible() && pointerOverCap()) || !pannable() ? 'move' : 'pan';
     }
 
-    // The one writer of the box cursor. Panning gets the hand in every state that pans.
+    // The one writer of the box cursor: the plain arrow, a resize arrow on the edges, none after CURSOR_HIDE_MS still (user v0.548.0).
     function applyCursor() {
         if (!box || !placed) return;
         let c;
-        if (drag) {
-            c = drag.mode === 'pan' ? 'grabbing'
-                : drag.mode === 'move' ? 'move'
-                : regionCursor({ kind: 'resize', ex: drag.ex, ey: drag.ey });
-        } else {
+        if (drag) c = drag.mode === 'resize' ? regionCursor({ kind: 'resize', ex: drag.ex, ey: drag.ey }) : 'default';
+        else if (curHidden) c = 'none';
+        else {
             const reg = hitRegion(pointer.x, pointer.y);
-            const m = pressMode(reg);
             // A control is never a handle: onBoxDown returns early on isBoxControl().
-            c = pointerOverControl(pointer.x, pointer.y) ? 'default'
-                : m === 'resize' ? regionCursor(reg)
-                : m === 'pan' ? 'grab'
-                : m === 'move' ? 'move' : 'default';
+            c = !pointerOverControl(pointer.x, pointer.y) && pressMode(reg) === 'resize' ? regionCursor(reg) : 'default';
         }
         box.style.cursor = c;
         if (gripEl) gripEl.style.cursor = c;
+    }
+
+    // Every pointer move shows the cursor and restarts the wait; still over a placed preview that long, it goes.
+    const CURSOR_HIDE_MS = 2000;
+    let curHidden = false, curHideT = 0;
+    function curIdleArm() {
+        clearTimeout(curHideT);
+        if (curHidden) { curHidden = false; applyCursor(); }
+        if (!placed) return;
+        curHideT = setTimeout(function () {
+            if (!placed || drag || !pointInPreview(pointer.x, pointer.y)) return;
+            curHidden = true;
+            applyCursor();
+        }, CURSOR_HIDE_MS);
     }
 
     // ------------------------------------------------------------- status bar
@@ -6567,6 +6570,7 @@
         syncSavedMark();
         setTimeout(function () { if (fsAsleep && !fsActive()) fsWake(); }, 0);      // the preview went: a fullscreen gallery's widgets come back and stay
         box.style.cursor = '';      // onMove writes this inline over the bands; see hitRegion
+        curHidden = false; clearTimeout(curHideT);
         if (gripEl) { gripEl.classList.remove('hot'); gripEl.style.cursor = ''; }
         clearTimeout(hideTimer);
         hideTimer = setTimeout(function () {
@@ -9737,6 +9741,7 @@
     }
 
     function onMove(e) {
+        if (e.clientX !== pointer.x || e.clientY !== pointer.y) curIdleArm();
         pointer.x = e.clientX;
         pointer.y = e.clientY;
         if (emojiEl) emojiPlace();

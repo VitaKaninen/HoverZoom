@@ -531,6 +531,7 @@ Turn Endless back on afterwards.
      press ↓ (or PageDown). **Expect:** the preview closes and the next page shows. Again with a typed page number
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
      number still moves the browse instead.
+9b.1c **Cursor on a preview** (v0.548.0, `E40`). Pin a picture: **Expect** the plain arrow over it, zoomed in or not, and on its status bar; a resize arrow on its edges. Keep the mouse still over it 2 s: **Expect** the cursor disappears; any move brings it back.
 9b.1t **Timing box in a gallery** (v0.547.0). Open a gallery, right-click its ▶, click the box's up/down arrows and type in it, with and without a slideshow running: **Expect** the seconds change and the gallery stays open; a press outside the box only closes the box.
 9b.1a **Two fullscreens** (v0.539.0, `G17`). Open a gallery. Click the clicked picture once: **Expect** after a
      moment the preview opens, flying out of its thumbnail; click again: it closes and flies back. Press the preview's

@@ -289,7 +289,7 @@ growth ceiling, and only a hand resize pins its edges** (`E22`, `E23`).
 The frame has reached the viewport, or has been pinned by a hand resize, so zooming in
 pushes the image out past its edges. That is the moment panning starts to mean something — and the moment the frame around the
 picture becomes what moves the window, because the middle is now the pan surface (`E25`, `E21`).
-- **Cursor:** `grab` over the image.
+- **Cursor:** the plain arrow (v0.548.0; was `grab`).
 - **Accepts:** drag the image to pan (`S13`); wheel keeps the pixel under the pointer where it is.
 - **Zoom ceiling:** `MAX_ZOOM` (32×).
 
@@ -297,7 +297,7 @@ picture becomes what moves the window, because the middle is now the pan surface
 Press in the middle while the picture is spilling — and only while it is spilling; with nothing
 to pan the same press moves the frame instead (`S14`). The picture moves inside a frame that
 stays put.
-- **Cursor:** `grabbing`.
+- **Cursor:** the plain arrow (v0.548.0; was `grabbing`).
 - **Bounds:** clamped so the frame never shows past the edges of the picture — and **what the
   clamp refuses moves the window instead** (`E32`), so a frame bigger than the screen still has
   reachable edges.
@@ -309,7 +309,7 @@ stays put.
 Press on the **frame margin** or the **status bar** (`E25`), or anywhere in the **middle** of a
 frame whose picture is not spilling. The whole frame moves; the picture stays put inside it, and
 its size is not touched — moving used to freeze it, and no longer does (`E22`).
-- **Cursor:** `move`.
+- **Cursor:** the plain arrow (v0.548.0; was `move`).
 - **Bounds:** it may go off the edges of the screen, but never so far that less than 72 px of it
   is left in view (`E21`).
 - **The frame margin and the status bar move the frame whatever the zoom** — together they are
@@ -626,7 +626,7 @@ this table is a table.
 | `E37` | Every control clears the frame's grab bands, and the padding trap that broke it | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E38` | Sound is remembered per site as two values, and starts muted everywhere | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E39` | Clicking the picture of a placed window: one click pauses, two fill the screen, and the 4 px slop that separates a click from a drag | [`docs/VIEWER.md`](docs/VIEWER.md) |
-| `E40` | One cursor rule: `grab`/`grabbing` wherever a press would pan, `move` wherever it would move the window | [`docs/VIEWER.md`](docs/VIEWER.md) |
+| `E40` | One cursor rule: a resize arrow wherever a press would resize, the plain arrow elsewhere (no `grab`/`move` since v0.548.0); still 2 s over a placed preview, it hides until the pointer moves | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E41` | The grab border is gone and the bar is the only handle; `barMode` docks the bar when 'always'; 'hover' shows it once pinned and fades it 500 ms after the pointer stops (always, since v0.503.0) | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E42` | Real fullscreen measures the screen with `innerWidth`, and frees the scrollbar's strip with `scrollbar-width:none` — `overflow` alone does not reclaim it there | [`docs/VIEWER.md`](docs/VIEWER.md) |
 | `E43` | Fullscreen wears no border, and it goes before the fit measures — removed afterwards the frame stays short by it | [`docs/VIEWER.md`](docs/VIEWER.md) |
@@ -682,7 +682,7 @@ this table is a table.
 | Press / click ownership (`E1`) | `pointInPreview`, `onBoxDown`, `onBoxClick`, the document `mousedown` and `click` listeners |
 | Press regions and dragging (`S13`, `S14`, `S19`, `E21`, `E23`, `E25`) | `hitRegion`, `regionCursor`, `onBoxDown`, `onMove`, `resizeBy` |
 | Zoom units (`E34`) | `zoomUnit`, `toShown`/`fromShown`, `fmtZoom`, `parseZoom`, `zoomStops`/`stopsKey`, `zoomLo`/`zoomHi`, `clampScale`, `fitScaleFor`, `displayScale` — see [`docs/ZOOM-UNITS.md`](docs/ZOOM-UNITS.md) |
-| The cursor (`E40`) | `pressMode`, `applyCursor`, `regionCursor`, the `.box.pan` / `.box.placed:not(.pan)` CSS fallback |
+| The cursor (`E40`) | `pressMode`, `applyCursor`, `regionCursor`, `curIdleArm`, the `.box.placed` CSS fallback |
 | Furniture modes (`E41`) | `barMode`, `barShown`/`barFades`/`barVisible`, `barDock`, `applyIdle`, `barWanted`/`barOver`, `pointerOverCap`/`pointerOverBar`/`pointerNearBar`/`barHoverBand`, `syncFurniture` |
 | Probing (`E19`, `E45`, `E46`) | `collectCandidates`/`SRCSET_KEEP`, `resolve`/`MAX_PROBES`, `probe`/`probeImage`/`probeVideo`, `IMAGE_PROBE_MS`/`PROBE_RETRY_MS`, `nativeSize`/`samePicture`/`markUnstable` |
 | Placed mode (`S10`–`S15`, `S19`) | `place`, `unplace`, `onPinKey`, `onPinWheel` |
