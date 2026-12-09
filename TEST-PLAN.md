@@ -605,11 +605,16 @@ Turn Endless back on afterwards.
      In privacy mode: entries go when privacy mode ends, and Forget clears them. The widget's ⤓ ring is always
      there and turns once per saved picture.
 
-9b.5i **Downloads manager, entries and the page scroll** (v0.560.0). Start a gallery download, press **Pause**,
-     click the entry. **Expect:** every file listed (Waiting / Saved / failed reason), each with ✕; saved, failed and
-     left-out ones with Retry. ✕ two waiting ones: they vanish and the count drops; **Resume**: they are never saved.
-     Retry a saved one: a second copy lands with a new name. ✕ at the entry's left: the entry goes and its download
-     stops. **Clear history**: sits left of ✕ with a border, asks first with the "also take the saved ⤓ marks off"
+9b.5i **Downloads manager, entries and the page scroll** (v0.562.0). Start a gallery download. **Expect:** the entry
+     reads "site — gallery title", a long one cut in the middle (hover: the whole name); Pause, Cancel and ✕ on the
+     right. Click the entry: every file with its name, a bar under the ones downloading, Downloading (blue) /
+     Pending (grey) / Saved (green), and Pause, Cancel, ✕. **Pause** the entry: all stop, all say Paused (yellow),
+     the button says Resume. **Resume** one file: only it downloads. **Cancel** the entry: everything stops, that one
+     too; unsaved files say Cancelled (red), saved ones Saved; Resume on the entry or on one file downloads again.
+     Cancel one file, Pause the entry, Resume it: that file is skipped. ✕ two files: they vanish and are never saved.
+     ✕ on a running entry asks "stops all pending downloads…" (Confirm / Cancel); on one with failures asks about
+     Retry failed; on a clean one goes at once. Right-click a saved file → **Download it again**: a second copy lands
+     with a new name. Drag the window's bottom-right corner: it widens. **Clear history**: sits left of ✕ with a border, asks first with the "also take the saved ⤓ marks off"
      box; ticked, the blue ⤓ marks leave this page's pictures (and other sites' after a reload). On a long page at
      its top, tick **Everything else on the page**: a red note says it will scroll first. Download: the button turns
      red **Cancel**, the page runs to its bottom fast, waits ~1.5 s, then the "Page: …" entry appears and the page
@@ -627,6 +632,10 @@ Turn Endless back on afterwards.
 9b.5k **Gallery hover blink** (v0.560.0). In a gallery, hover pictures one after another. **Expect:** each preview
      appears without a blink. Opening a browse or fullscreen preview no longer flies out of the thumbnail; closing
      one still flies back. If it still blinks: debug on, send the `cover kept` / `window shown after decoding` lines.
+9b.5l **Close delay** (v0.561.0, `E85`). On a page of thumbnails, sweep the pointer from one picture to the next.
+     **Expect:** the preview never goes blank between them; it switches straight to the next picture (no fade).
+     Off the pictures onto blank page: it closes about 0.1 s later. Settings → Preview → *Close delay (ms)* 0: it
+     closes at once again. A click on a link right after leaving a picture works (the click is not eaten).
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

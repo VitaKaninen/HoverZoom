@@ -1091,19 +1091,39 @@ vanish after 4 s; the widget's ring is always shown.
   (30 days) goes. **Clear history** (`dlClearHistory`) leaves running and paused jobs.
 - **Privacy:** entries made in privacy mode carry `priv` and go once privacy mode is off; Forget (`forgetSince` →
   `dlForget`) drops history made since then. The keys stay `STORE_FREE_PREFIX` (the queue must cross tabs).
-- **An entry** (v0.560.0, user): ✕ (left) cancels and drops it, then Pause / Resume (also Resume for a cancelled one);
-  a click on it lists **every** file (`dlOpen`, `.fl` scrolls at 300 px): state, **Retry** on any saved, failed or
-  left-out one (a saved one saves again; the browser's default `uniquify` gives the second copy a new name), ✕ takes
-  it off the list (state `5`: never downloaded, not counted, its row hidden). The user's case: pause a gallery, take
-  off the big movie, resume. Right-click any row → `dlMenuShow`: address and file name (copy), its page (open).
-  `dlEat` routes `contextmenu` to `__menu`. A single save's entry has ✕ too (`hzDel(DL_ONE + id)`).
-- **Retry / remove from any tab** (`dlqItems(job, idx, '0'|'5')`): a running job (`dlqActive`) is asked through
-  `DLQ_RETRY` / `DLQ_RM` and its working tab takes them (`dlqTakeAsks` → `d.retry` / `d.remove`, which cuts an
-  in-flight item by `ctl.i`; `mark` never overwrites a `5`); a paused, cancelled or finished job is written at once
-  by the asking tab (nobody else writes it then), and a retry clears `ended`. `dlqTick` counts a job with asks waiting
-  as work. Before v0.560.0 a finished job's Retry failed was never taken (it had nothing left, so no tab ran it).
+- **An entry** (v0.562.0, user; replaces v0.560.0's): name left = `job.site` (else host) — title (`dlNameOf`), cut in
+  the middle (`dlMidName`: two spans, the last `DL_TAIL` characters never ellipsised; tip = whole name and address);
+  the bar and status line under it; on the right **Retry failed**, **Pause**/**Resume**, **Cancel**, **✕**. The window
+  is resizable sideways (`resize:horizontal`). Cancel keeps the entry (`halt 'cancelled'`); ✕ removes it and asks
+  first in a row under it (Confirm / Cancel) when files are still to come ("stops all pending downloads and removes
+  it"), when some failed ("unsuccessful … Retry failed"), or when some were cancelled and are unsaved (my addition:
+  the user named only the first two); a clean one goes at once.
+- **Whole-entry Pause/Cancel** stop every file at once, including ones started one by one (`job.haltAt`;
+  `d.halt(at)` runs once per halt, in this tab or at the working tab's next tick, before it takes asks;
+  `dlqSetHalt` also rewrites `1`/`8`/`9` to `0` itself, since the tick that follows can stop the worker before its
+  cut files write back). A file's state under a halted job is derived, not stored: `0`/`1` show **Paused** or
+  **Cancelled** (`dlFileState`). **Resume** clears the halt and turns `7` (and after a cancel `6`) back to `0`;
+  after a pause, files cancelled one by one stay cancelled.
+- **Per-file states** (`DLQ_ST`): `6` cancelled (kept, skipped, Resume brings it back), `7` paused, `8` start it even
+  though the job is halted (a file's Resume or Retry under a paused/cancelled job), `9` that one in flight. `dlqLeft`
+  counts `0 1 8 9`; `dlqActive` = any `8`/`9`, or not halted with a `0`/`1`. A job whose only unsaved files are `7`
+  is not ended (the worker's end handler checks), and shows Paused with Resume. A restarted worker turns `1`→`0`,
+  `9`→`8`. `mark` never overwrites `5`, nor `6`/`7` except with `2` (it landed anyway).
+- **A file's row** (open entry, `dlOpen`): thumbnail, its file name (last path segment of `DLQ_URL[i]`, the address
+  the worker resolved, else the item's link; tip adds the saved name), a bar under the name while downloading
+  (`DLQ_PROG`, written ≤ 1/s by the working tab; `-1` = size unknown, an indeterminate bar), the state word —
+  Saved green, Downloading blue, Pending grey, Paused yellow, Cancelled/Failed red, Left out grey — then buttons:
+  pending/downloading → Pause, Cancel; paused → Resume, Cancel; cancelled → Resume; failed → Retry (and Page after
+  two tries); every row ✕ (state `5`). Right-click → `dlMenuShow(…, extra)`: address, file name, page, and for a
+  saved or left-out file **Download it again** (a second copy; the browser's `uniquify` renames it). A file asked
+  for by hand ignores the entry's unticked kinds (`d.asked`, `force`).
+- **Any tab can act** (`dlqItems(job, idx, 'go'|'5'|'6'|'7')`, `'go'` = `0`, or `8` under a halt): a running job's
+  working tab is asked through one map, `DLQ_ASK` `{index: state}` (`dlqTakeAsks` → `d.set`, which cuts an in-flight
+  file it pauses, cancels or removes, via `ctl.to`); any other job is written by the asking tab, and a go clears
+  `ended`. The list shows an ask before it is taken. `DLQ_OLD` (`hzDlRetry:`/`hzDlRm:`) are swept by `dlqDrop` and
+  `dlqOrphans`.
 - **No "open the downloads folder" / "show on disk"**: a userscript has no API for either (`GM_download` returns no
-  file id; the browser's `downloads.show` is the extension's, not exposed to scripts). Asked of the user v0.560.0.
+  file id; the browser's `downloads.show` is the extension's, not exposed to scripts). The user dropped both (v0.561.0).
 - **Clear history** sits left of ✕ with a border (misclicks closing the window, user). It asks first, in a row under
   the header, with **Also take the saved ⤓ marks off every picture, on every site** (`dlClearMarks`: `hzDel` of
   `GAL_SAVED_KEY` and `GAL_SAVEDFROM_KEY`, the marks on this page and the open gallery's `.svd`s).

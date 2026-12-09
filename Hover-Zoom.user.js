@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.561.0
+// @version      0.562.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7776,7 +7776,7 @@
     function svTime(sec) { sec = Math.max(0, Math.round(sec)); return sec >= 3600 ? Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0') : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
     // Bytes so far (of total, 0 unknown): the bar, and speed over the last few seconds.
     function saveProg(ctl, loaded, total) {
-        if (ctl && ctl.prog) ctl.prog(loaded);
+        if (ctl && ctl.prog) ctl.prog(loaded, total);
         const row = ctl && ctl.row;
         if (!row || row.end || !(loaded >= 0)) return;
         const now = performance.now();
@@ -19903,10 +19903,13 @@
 
     // ---- the download queue: kept in the manager's storage so it outlives the page; one tab per site works it
     const DLQ_JOB = 'hzDlJob:';         // + id: {id, href, origin, made, items, read: 'queued', again, note, skipped}
-    const DLQ_ST = 'hzDlSt:';           // + id: one char per item, 0 to do, 1 in flight, 2 saved, 3 failed, 4 left out, 5 taken off the list; the working tab writes it, else the asking one
+    const DLQ_ST = 'hzDlSt:';           // + id: one char per item (DLQ_ST_DOC); the working tab writes it, else the asking one
+    // 0 to do, 1 in flight, 2 saved, 3 failed, 4 left out, 5 taken off the list, 6 cancelled, 7 paused, 8 to do even while the job is halted, 9 that one in flight
     const DLQ_ERR = 'hzDlErr:';         // + id: {index: {why, n, url}}, a failed picture's last error and attempts; only the working tab writes it
-    const DLQ_RETRY = 'hzDlRetry:';     // + id: [index], pictures any tab asked to download again; the working tab takes them
-    const DLQ_RM = 'hzDlRm:';           // + id: [index], pictures any tab took off the list (state 5); the working tab takes them
+    const DLQ_ASK = 'hzDlAsk:';         // + id: {index: state}, what any tab asked for a running job's files; the working tab takes them
+    const DLQ_PROG = 'hzDlProg:';       // + id: {index: fraction}, the files in flight; the working tab writes it at most once a second
+    const DLQ_URL = 'hzDlUrl:';         // + id: {index: url}, each file's full-size address once found (its name in the list)
+    const DLQ_OLD = ['hzDlRetry:', 'hzDlRm:'];      // asks before v0.562.0
     const DLQ_LOCK = 'hzDlLock:';       // + origin: {tab, t}, the tab working that site's queue
     const DLQ_TABP = 'hzDlTab:';        // + tab: {o: origin, t}, a tab of a site with a queue, renewed each tick
     const DLQ_FIND = 'hzDlFind';        // {href, item, i, n, why, at}: the page a failed picture's Page opened, to find it on
@@ -19982,31 +19985,40 @@
         try { s = String(hzGet(DLQ_ST + job.id, '') || ''); } catch (e) { s = ''; }
         return s.length === job.items.length ? s : s.slice(0, job.items.length) + '0'.repeat(Math.max(0, job.items.length - s.length));
     }
-    // A job with pictures left that is neither paused nor cancelled.
-    function dlqActive(j) { return !j.halt && dlqLeft(dlqStates(j)) > 0; }
-    function dlqLeft(st) { let n = 0; for (let i = 0; i < st.length; i++) if (st[i] === '0' || st[i] === '1') n++; return n; }
+    // A job with files to download now: its own when neither paused nor cancelled, and any the user started one by one.
+    function dlqActive(j) { const st = dlqStates(j); return /[89]/.test(st) || (!j.halt && /[01]/.test(st)); }
+    function dlqLeft(st) { let n = 0; for (let i = 0; i < st.length; i++) if ('0189'.indexOf(st[i]) >= 0) n++; return n; }
     function dlqFailed(st) { const o = []; for (let i = 0; i < st.length; i++) if (st[i] === '3') o.push(i); return o; }
     function dlqRetrying(job, st) { const e = dlqErrs(job.id); return Object.keys(e).map(Number).filter(function (i) { return st[i] === '0' || st[i] === '1'; }); }
     function dlqErrs(id) { try { return JSON.parse(hzGet(DLQ_ERR + id, '{}')) || {}; } catch (e) { return {}; } }
-    function dlqRetries(id) { try { const r = JSON.parse(hzGet(DLQ_RETRY + id, '[]')); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
-    function dlqRms(id) { try { const r = JSON.parse(hzGet(DLQ_RM + id, '[]')); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
-    function dlqAsked(j) { return dlqRetries(j.id).length > 0 || dlqRms(j.id).length > 0; }
+    function dlqMap(p, id) { try { const r = JSON.parse(hzGet(p + id, '{}')); return r && typeof r === 'object' && !Array.isArray(r) ? r : {}; } catch (e) { return {}; } }
+    function dlqAsks(id) { return dlqMap(DLQ_ASK, id); }
+    function dlqAsked(j) { return Object.keys(dlqAsks(j.id)).length > 0; }
     function dlqSet(st, i, c) { return st.slice(0, i) + c + st.slice(i + 1); }
 
     function dlqDrop(id) {
-        try { [DLQ_JOB, DLQ_ST, DLQ_ERR, DLQ_RETRY, DLQ_RM].forEach(function (p) { hzDel(p + id); }); } catch (e) { /* storage unavailable */ }
+        try { [DLQ_JOB, DLQ_ST, DLQ_ERR, DLQ_ASK, DLQ_PROG, DLQ_URL].concat(DLQ_OLD).forEach(function (p) { hzDel(p + id); }); } catch (e) { /* storage unavailable */ }
     }
 
     function dlqJob(id) { try { return JSON.parse(hzGet(DLQ_JOB + id, 'null')); } catch (e) { return null; } }
 
-    // Pause or cancel a job ('paused' | 'cancelled'), or go on with it (''); it stays listed either way.
+    // Pause or cancel a job ('paused' | 'cancelled'), or go on with it (''); it stays listed either way. Going on takes the files paused one by one
+    // too, and after a cancel the ones cancelled one by one (user v0.562.0).
     function dlqSetHalt(id, how) {
         const j = dlqJob(id);
         if (!j) return;
+        const was = j.halt || '';
         j.halt = how;
+        if (how) j.haltAt = Date.now();
         if (!how) delete j.ended;
         dlqPut(j);
-        if (how && dlqRun && dlqRun.dl && dlqRun.dl.id === id) dlqRun.dl.stop();
+        if (how && dlqRun && dlqRun.dl && dlqRun.dl.id === id) dlqRun.dl.halt(j.haltAt);
+        if (how) { const st = dlqStates(j), ns = st.replace(/[189]/g, '0'); if (ns !== st) { try { hzSet(DLQ_ST + id, ns); } catch (e) { /* storage unavailable */ } } }     // the worker may stop before it writes them
+        if (!how) {
+            const st = dlqStates(j), back = [];
+            for (let i = 0; i < st.length; i++) if (st[i] === '7' || (st[i] === '6' && was === 'cancelled')) back.push(i);
+            if (back.length) { dlqItems(j, back, '0'); return; }
+        }
         dlqTick();
     }
 
@@ -20044,43 +20056,43 @@
 
     // Clear history: every entry with nothing left to do; running and paused ones stay.
     function dlClearHistory() {
-        dlqJobs().forEach(function (j) { if (j.halt === 'cancelled' || !dlqLeft(dlqStates(j))) dlqDrop(j.id); });
+        dlqJobs().forEach(function (j) { const st = dlqStates(j); if ((j.halt === 'cancelled' && !/[89]/.test(st)) || (!dlqLeft(st) && st.indexOf('7') < 0)) dlqDrop(j.id); });
         dlOnes().forEach(function (o) { hzDel(DL_ONE + o.id); });
         dlPaint();
     }
 
     // Forget: the history made since `since` (all of it at 0) goes; downloads still running stay.
     function dlForget(since) {
-        dlqJobs().forEach(function (j) { if (!dlqActive(j) && j.halt !== 'paused' && j.made >= since) dlqDrop(j.id); });
+        dlqJobs().forEach(function (j) { if (!dlqActive(j) && j.halt !== 'paused' && dlqStates(j).indexOf('7') < 0 && j.made >= since) dlqDrop(j.id); });
         dlOnes().forEach(function (o) { if (o.made >= since) hzDel(DL_ONE + o.id); });
     }
 
-    // Pictures downloaded again (to '0'; a saved one gets a second copy) or taken off the list (to '5'): a running job's
-    // working tab is asked; a paused, cancelled or finished one is written here.
+    // Files set to a state: 'go' (download it: '0', or '8' while the job is halted; a saved one gets a second copy), '5' off the list,
+    // '6' cancelled, '7' paused. A running job's working tab is asked; any other job is written here.
     function dlqItems(job, idx, to) {
-        const j = dlqJob(job.id) || job;
+        const j = dlqJob(job.id) || job, c = to === 'go' ? (j.halt ? '8' : '0') : to;
         if (dlqActive(j)) {
-            const key = (to === '5' ? DLQ_RM : DLQ_RETRY) + j.id, had = to === '5' ? dlqRms(j.id) : dlqRetries(j.id);
-            try { hzSet(key, JSON.stringify(Array.from(new Set(had.concat(idx))))); } catch (e) { return; }
+            const a = dlqAsks(j.id);
+            idx.forEach(function (i) { a[i] = c; });
+            try { hzSet(DLQ_ASK + j.id, JSON.stringify(a)); } catch (e) { return; }
         } else {
             let st = dlqStates(j);
             const errs = dlqErrs(j.id);
-            idx.forEach(function (i) { if (st[i] && st[i] !== '1') { st = dlqSet(st, i, to); if (to === '5') delete errs[i]; } });
+            idx.forEach(function (i) { if (st[i] && st[i] !== '1' && st[i] !== '9') { st = dlqSet(st, i, c); if (c === '5') delete errs[i]; } });
             try { hzSet(DLQ_ST + j.id, st); hzSet(DLQ_ERR + j.id, JSON.stringify(errs)); } catch (e) { return; }
-            if (to === '0' && j.ended) { delete j.ended; dlqPut(j); }
+            if ((c === '0' || c === '8') && j.ended) { delete j.ended; dlqPut(j); }
         }
         dlqTick();
     }
 
-    // The working tab takes what other tabs asked for: retries back to 'to do', removals to '5'.
+    // The working tab takes what other tabs asked for.
     function dlqTakeAsks(job) {
-        const idx = dlqRetries(job.id), rm = dlqRms(job.id);
-        if (!idx.length && !rm.length) return false;
-        try { hzDel(DLQ_RETRY + job.id); hzDel(DLQ_RM + job.id); } catch (e) { return false; }
-        if (dlqRun.dl && dlqRun.dl.id === job.id) { dlqRun.dl.retry(idx); dlqRun.dl.remove(rm); return true; }
+        const a = dlqAsks(job.id);
+        if (!Object.keys(a).length) return false;
+        try { hzDel(DLQ_ASK + job.id); } catch (e) { return false; }
+        if (dlqRun.dl && dlqRun.dl.id === job.id) { dlqRun.dl.set(a); return true; }
         let st = dlqStates(job);
-        idx.forEach(function (i) { if (st[i] && st[i] !== '1') st = dlqSet(st, i, '0'); });
-        rm.forEach(function (i) { if (st[i]) st = dlqSet(st, i, '5'); });
+        Object.keys(a).forEach(function (k) { const i = +k; if (st[i] && st[i] !== '1' && st[i] !== '9') st = dlqSet(st, i, a[k]); });
         try { hzSet(DLQ_ST + job.id, st); } catch (e) { /* storage unavailable */ }
         return true;
     }
@@ -20213,7 +20225,7 @@
         jobs = jobs.filter(function (j) { return j.read === 'queued'; });
         dlPrune(jobs);
         const kept = function (j) { return j.halt !== 'cancelled' && dlqLeft(dlqStates(j)) > 0; };
-        const here = jobs.filter(function (j) { return j.origin === location.origin && (dlqActive(j) || (!j.halt && dlqAsked(j))); });
+        const here = jobs.filter(function (j) { return j.origin === location.origin && (dlqActive(j) || dlqAsked(j)); });
         dlqOrphans(jobs);
         dlqPresence(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
         heldDiskSync(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
@@ -20224,6 +20236,7 @@
         try { hzSet(DLQ_LOCK + location.origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return; }
         if (!dlqRun) { dlqRun = { origin: location.origin, owned: false, dl: null, nextAt: 0 }; return; }     // work from the next tick, once a tab claiming at the same moment has had its say
         dlqRun.owned = true;
+        if (dlqRun.dl) { const cj = jobs.find(function (j) { return j.id === dlqRun.dl.id; }); if (cj && cj.halt) dlqRun.dl.halt(cj.haltAt || 1); }     // paused in another tab: before its asks, which may start files one by one
         let took = false;
         jobs.forEach(function (j) { if (j.origin === location.origin && dlqTakeAsks(j)) took = true; });
         const ids = new Set(here.map(function (j) { return j.id; }));
@@ -20241,7 +20254,7 @@
         const live = new Set(jobs.map(function (j) { return j.id; }));
         try {
             GM_listValues().forEach(function (k) {
-                [DLQ_ST, DLQ_ERR, DLQ_RETRY, DLQ_RM].forEach(function (p) { if (k.indexOf(p) === 0 && !live.has(k.slice(p.length))) hzDel(k); });
+                [DLQ_ST, DLQ_ERR, DLQ_ASK, DLQ_PROG, DLQ_URL].concat(DLQ_OLD).forEach(function (p) { if (k.indexOf(p) === 0 && !live.has(k.slice(p.length))) hzDel(k); });
             });
         } catch (e) { /* storage unavailable */ }
     }
@@ -20250,8 +20263,19 @@
     function dlqDownload(job) {
         const run = dlqRun, tok = { cancelled: false, fresh: false };
         if (job.title && !pageInfos.has(job.href.split('#')[0])) keepPageInfo(job.href, job.title, job.site);     // or a page that never read it names it by host
-        let st = dlqStates(job).replace(/1/g, '0');        // in flight when its tab went: not known to have landed, so again
-        const errs = dlqErrs(job.id);
+        let st = dlqStates(job).replace(/1/g, '0').replace(/9/g, '8');        // in flight when its tab went: not known to have landed, so again
+        const errs = dlqErrs(job.id), urls = dlqMap(DLQ_URL, job.id), prog = {};
+        let progAt = 0, progT = 0;
+        const progSave = function () {
+            progT = 0; progAt = Date.now();
+            if (!tok.cancelled) { try { hzSet(DLQ_PROG + job.id, JSON.stringify(prog)); } catch (e) { /* storage unavailable */ } }
+            dlRingSoon();
+        };
+        const progSet = function (i, f) {
+            if (f == null) delete prog[i]; else prog[i] = Math.round(f * 1000) / 1000;
+            if (!progT) progT = setTimeout(progSave, Math.max(0, 1000 - (Date.now() - progAt)));
+        };
+        const halted = function () { const j = dlqJob(job.id); return !j || !!j.halt; };
         const save = function (withErrs) {
             if (tok.cancelled || !dlqAlive(job.id)) return;
             try {
@@ -20262,7 +20286,7 @@
             galDlShow();
         };
         const mark = function (i, c, why, url) {
-            if (st[i] === '5') return;      // taken off the list while in flight
+            if (st[i] === '5' || (/[67]/.test(st[i]) && c !== '2')) return;      // taken off the list, cancelled or paused while in flight
             st = st.slice(0, i) + c + st.slice(i + 1);
             if (c === '3') errs[i] = { why: why || 'failed', n: ((errs[i] && errs[i].n) || 0) + 1, url: url || '' };
             else if (c === '2' || c === '4') delete errs[i];
@@ -20270,16 +20294,25 @@
         };
         const d = run.dl = {
             id: job.id, live: new Set(), gate: null,
+            asked: new Set(),
             stop: function () { tok.cancelled = true; d.live.forEach(saveCtlCut); if (d.gate) d.gate.open(); if (run.dl === d) run.dl = null; },
-            retry: function (idx) { idx.forEach(function (i) { if (st[i] && st[i] !== '1' && st[i] !== '0') st = dlqSet(st, i, '0'); }); if (idx.length) save(false); },
-            remove: function (idx) {
-                idx.forEach(function (i) {
+            haltSeen: (dlqJob(job.id) || {}).halt ? dlqJob(job.id).haltAt || 1 : 0,     // started on a halted job: only for files started one by one
+            halt: function (at) {      // paused or cancelled at `at`: everything stops, once; files started one by one after it go on
+                if (d.haltSeen === at) return;
+                d.haltSeen = at;
+                d.live.forEach(function (c) { c.halted = true; saveCtlCut(c); });
+                if (/8/.test(st)) { st = st.replace(/8/g, '0'); save(false); }
+            },
+            set: function (a) {
+                Object.keys(a).forEach(function (k) {
+                    const i = +k, c = a[k];
                     if (!st[i]) return;
-                    st = dlqSet(st, i, '5');
-                    delete errs[i];
-                    d.live.forEach(function (c) { if (c.i === i) saveCtlCut(c); });
+                    if (c === '0' || c === '8') { if (st[i] !== '1' && st[i] !== '9') { st = dlqSet(st, i, c); d.asked.add(i); } return; }
+                    st = dlqSet(st, i, c);
+                    if (c === '5') delete errs[i];
+                    d.live.forEach(function (x) { if (x.i === i) { x.to = c; saveCtlCut(x); } });
                 });
-                if (idx.length) save(true);
+                save(true);
             },
             pause: function () {      // a hover: what is in flight stops and goes back to the front; nothing starts until resume
                 if (!d.gate) { let open; const p = new Promise(function (r) { open = r; }); d.gate = { p: p, open: open }; }
@@ -20296,15 +20329,17 @@
                 if (tok.cancelled) return;
                 if (d.gate) { await d.gate.p; continue; }
                 if (!dlqMine(run.origin)) { dbg('download queue: another tab took this site\'s queue'); d.stop(); return; }
-                const i = st.indexOf('0');
+                let i = st.indexOf('8');
+                const force = i >= 0;
+                if (!force) { if (halted()) return; i = st.indexOf('0'); }
                 if (i < 0) return;
-                mark(i, '1');
+                mark(i, force ? '9' : '1');
                 const at = Math.max(Date.now(), run.nextAt);
                 run.nextAt = at + DLQ_GAP_MIN + Math.floor(Math.random() * (DLQ_GAP_MAX - DLQ_GAP_MIN + 1));
                 if (at > Date.now()) await new Promise(function (res) { setTimeout(res, at - Date.now()); });
                 if (tok.cancelled || !dlqMine(run.origin)) { d.stop(); return; }
-                if (d.gate) { mark(i, '0'); continue; }     // paused while it waited its turn
-                const item = job.items[i], q = lg && lg.req(), ctl = { cut: false, h: [], wake: null, i: i }, own = netJob(tok, item, 'save');
+                if (d.gate || (!force && halted())) { if (st[i] === '1' || st[i] === '9') st = dlqSet(st, i, force ? '8' : '0'); save(false); if (d.gate) continue; return; }     // paused while it waited its turn
+                const item = job.items[i], q = lg && lg.req(), ctl = { cut: false, h: [], wake: null, i: i, force: force }, own = netJob(tok, item, 'save');
                 d.live.add(ctl);
                 let hit = null, why = '', ok = false, stalled = false, skip = false;
                 try {       // a throw here would end this worker with its picture left in flight, and the queue would never restart
@@ -20316,7 +20351,10 @@
                         clearTimeout(tm);
                     } catch (e) { hit = null; why = String(e); }
                     if (!hit || !hit.url) why = why || 'no full-size file was found for it';
-                    else if (job.kinds && !(hit.video ? job.kinds.vid : job.kinds.img)) skip = true;      // a kind the user left unticked
+                    else {
+                        if (urls[i] !== hit.url) { urls[i] = hit.url; try { hzSet(DLQ_URL + job.id, JSON.stringify(urls)); } catch (e) { /* storage unavailable */ } }
+                        if (job.kinds && !force && !d.asked.has(i) && !(hit.video ? job.kinds.vid : job.kinds.img)) skip = true;      // a kind the user left unticked; one asked for by hand goes
+                    }
                     ok = hit && hit.url && !skip && !tok.cancelled && !ctl.cut ? await new Promise(function (res) {
                         let t = 0, got = -1;        // a deadline on silence, not on the whole file: a large video at a capped speed takes as long as it takes
                         const arm = function () { clearTimeout(t); t = setTimeout(function () {
@@ -20325,7 +20363,7 @@
                             res(false);
                         }, SAVE_FETCH_MS); };
                         arm();
-                        ctl.prog = function (n) { if (n > got) { got = n; arm(); } };
+                        ctl.prog = function (n, tot) { if (n > got) { got = n; arm(); } progSet(i, tot > 0 ? Math.min(1, n / tot) : -1); };
                         ctl.wake = function () { clearTimeout(t); res(false); };
                         Promise.resolve(saveOriginal(hit.url, true, function () { clearTimeout(t); res(true); }, job.href,
                             function (w) { clearTimeout(t); why = 'the download failed: ' + w; dbg('download all: a picture failed', { url: hit.url, error: w }); res(false); }, ctl))
@@ -20333,10 +20371,16 @@
                     }) : false;
                 } catch (e) { ok = false; why = 'threw: ' + e; dbg('download all: a picture threw', String(e)); }
                 d.live.delete(ctl);
+                progSet(i, null);
                 if (q) q.done({ status: ok ? 200 : 0 });
                 if (tok.cancelled) return;
                 if (skip) { mark(i, '4'); continue; }
-                if (!ok && !stalled && (ctl.cut || own.cutNow)) { mark(i, '0'); continue; }     // stopped for a hover: back to the front, not a failure
+                if (!ok && !stalled && (ctl.cut || own.cutNow)) {      // stopped for a hover or a pause: back to the front, not a failure; or what the user chose for it
+                    if (ctl.to) { save(true); continue; }
+                    st = dlqSet(st, i, force && !ctl.halted ? '8' : '0');
+                    save(false);
+                    continue;
+                }
                 if (ok) { if (job.page) galListAdd(GAL_SAVED_KEY, item.thumb); else galSavedItem(job.href, item); heldDel(hit.url); dlSpin(); }
                 mark(i, ok ? '2' : '3', why, hit && hit.url);
             }
@@ -20345,9 +20389,11 @@
         for (let w = 0; w < DLQ_WORKERS; w++) pool.push(worker());
         Promise.all(pool).then(function () {
             if (lg) lg.end(tok.cancelled ? 'cut' : 'done');
+            clearTimeout(progT);
+            try { hzDel(DLQ_PROG + job.id); } catch (e) { /* storage unavailable */ }
             if (tok.cancelled) return;
             if (run.dl === d) run.dl = null;
-            if (st.indexOf('0') >= 0) { dlqTick(); return; }      // retries asked for as it finished
+            if (/[089]/.test(st) || halted() || st.indexOf('7') >= 0) { dlqTick(); return; }      // asked for as it finished, or paused, cancelled or files held: not over
             const now = dlqJobs().find(function (j) { return j.id === job.id; });
             if (now && (now.items.length > st.length || dlqGrowing(now))) { dlqTick(); return; }     // more found, or still reading: dlqGrowEnd closes it
             const saved = (st.match(/2/g) || []).length, failed = dlqFailed(st).length;
@@ -20422,7 +20468,7 @@
     const DL_DOOR_MARK = 'data-hz-dl';
     const DL_NOTE_MS = 8000;
     const DL_CSS = ':host{all:initial}' +
-        '.w{width:400px;max-width:calc(100vw - 16px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;' +
+        '.w{width:400px;min-width:300px;max-width:calc(100vw - 16px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;resize:horizontal;overflow:hidden;' +
         'border:1px solid #45475a;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.55);font:12px/16px system-ui,sans-serif}' +
         '.hd{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid #313244;cursor:move;user-select:none}' +
         '.hd .ti{font-weight:600}.hd .sp{flex:1}' +
@@ -20431,7 +20477,12 @@
         '.cq label{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}.cq input{margin:0;accent-color:#89b4fa}.cq .row{display:flex;gap:8px}' +
         '.cq .row span{cursor:pointer;padding:2px 10px;border:1px solid #585b70;border-radius:4px;user-select:none}.cq .row span:hover{background:#313244}.cq .row .red{color:#f38ba8;border-color:#f38ba8}' +
         '.go .wn{color:#f38ba8;font-size:11px;white-space:normal;max-width:250px}.go .wn:empty{display:none}.go .dl.red{background:#f38ba8}' +
-        '.j .top .x{margin-left:-4px}.t.wr{white-space:normal}' +
+        '.t.wr{white-space:normal}.cq.in{margin-top:5px;border:1px solid #45475a;border-radius:5px;cursor:default;color:#f9e2af}.cq.in .row span{color:#cdd6f4}.cq.in .row .red{color:#f38ba8}' +
+        '.mid{display:flex;min-width:0}.mid .h{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mid .e{flex:none;white-space:pre}' +
+        '.fr .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fr .st{flex:none;font-size:11px}' +
+        '.fr.ok .st{color:#a6e3a1}.fr.bad .st{color:#f38ba8}.fr.run .st{color:var(--hzacc,#89b4fa)}.fr.dim .st{color:#7f849c}.fr.held .st{color:#f9e2af}' +
+        '.pb{height:3px;border-radius:2px;background:#45475a;overflow:hidden}.pb i{display:block;height:100%;width:0;background:var(--hzacc,#89b4fa)}' +
+        '.pb.wait i{width:30%;animation:hzsv 1.2s ease-in-out infinite alternate}' +
         '.x{flex:none;cursor:pointer;color:#f38ba8;padding:0 4px;border-radius:3px;user-select:none}.x:hover{background:#45475a}' +
         '.go{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-bottom:1px solid #313244}' +
         '.go .dl{flex:none;cursor:pointer;background:#89b4fa;color:#1e1e2e;font-weight:600;padding:5px 12px;border-radius:5px;user-select:none}.go .dl:hover{filter:brightness(1.1)}' +
@@ -20452,7 +20503,7 @@
         '.j .bar{display:flex}.j .bar i{flex:none;height:100%}.j .bar i.pd{background:var(--hzacc,#89b4fa)}.j .bar i.pf{background:#f38ba8}' +
         '.j .nt{color:#f9e2af;font-size:11px;margin-top:2px}.j .nt:empty{display:none}' +
         '.fl{margin-top:4px;display:flex;flex-direction:column;cursor:default;max-height:300px;overflow:auto;overscroll-behavior:contain}.fl:empty,.fl[hidden]{display:none}' +
-        '.fr{display:flex;align-items:center;gap:6px;padding:2px 0}.fr .t{flex:1;min-width:0;color:#a6adc8}.fr.s3 .t{color:#f38ba8}.fr.s2 .t{color:#a6e3a1}.fr.s1 .t{color:#cdd6f4}' +
+        '.fr{display:flex;align-items:center;gap:6px;padding:2px 0}' +
         '.fr img{width:28px;height:28px;object-fit:cover;border-radius:3px;flex:none;background:#313244}' +
         '.bt{flex:none;cursor:pointer;color:var(--hzacc,#89b4fa);padding:1px 4px;border-radius:3px;user-select:none;white-space:nowrap}.bt:hover{background:#45475a}' +
         '.bt.off{color:#6c7086;cursor:default}.bt.off:hover{background:none}.bt.red{color:#f38ba8}.bt[hidden]{display:none}' +
@@ -20715,7 +20766,7 @@
             if (!dlqActive(j)) return;
             const st = dlqStates(j);
             o.n += st.length;
-            for (let i = 0; i < st.length; i++) { if (st[i] === '2' || st[i] === '4' || st[i] === '5') o.done++; else if (st[i] === '3') o.failed++; }
+            for (let i = 0; i < st.length; i++) { if ('24567'.indexOf(st[i]) >= 0) o.done++; else if (st[i] === '3') o.failed++; }
             o.busy = true;
         });
         svRows.forEach(function (r) {
@@ -20771,7 +20822,7 @@
             if (j.page || j.halt === 'cancelled') return;
             const st = dlqStates(j), o = by.get(j.href) || { n: 0, done: 0, failed: 0, busy: false };
             o.n += st.length;
-            for (let i = 0; i < st.length; i++) { if (st[i] === '2' || st[i] === '4' || st[i] === '5') o.done++; else if (st[i] === '3') o.failed++; }
+            for (let i = 0; i < st.length; i++) { if ('24567'.indexOf(st[i]) >= 0) o.done++; else if (st[i] === '3') o.failed++; }
             if (dlqLeft(st)) o.busy = true;
             by.set(j.href, o);
         });
@@ -20836,84 +20887,156 @@
         dlWinPlace();
     }
 
-    function dlLabelOf(job) {
-        let label = job.title || job.href;
-        if (!job.title) { try { const u = new URL(job.href); label = u.host + decodeURIComponent(u.pathname + u.search); } catch (e) { /* as it is */ } }
-        return (job.page ? 'Page: ' : '') + label;
+    // An entry's name: the site, then the gallery's title; long ones lose their middle, not their end.
+    function dlNameOf(job) {
+        let host = '';
+        try { host = new URL(job.href).host; } catch (e) { host = job.origin || ''; }
+        let title = job.title || '';
+        if (!title) { try { const u = new URL(job.href); title = decodeURIComponent(u.pathname + u.search); } catch (e) { title = job.href; } }
+        return (job.page ? 'Page: ' : '') + [job.site || host, title].filter(Boolean).join(' — ');
+    }
+    // Text in two spans, so a long one ellipsises in the middle and keeps its last DL_TAIL characters.
+    const DL_TAIL = 14;
+    function dlMidName(el, text) {
+        while (el.firstChild) el.firstChild.remove();
+        const h = document.createElement('span'), e = document.createElement('span');
+        h.className = 'h'; e.className = 'e';
+        const cut = text.length > DL_TAIL * 2 ? text.length - DL_TAIL : text.length;
+        h.textContent = text.slice(0, cut);
+        e.textContent = text.slice(cut);
+        el.appendChild(h);
+        if (e.textContent) el.appendChild(e);
     }
 
     function dlJobBlock(job) {
-        const mk = function (tag, cls) { const e = document.createElement(tag); e.className = cls; return e; };
-        const el = mk('div', 'j ex'), top = mk('div', 'top'), x = mk('span', 'x'), pause = mk('span', 'bt'), n = mk('span', 'n'), retry = mk('span', 'bt');
+        const mk = function (tag, cls, text) { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+        const el = mk('div', 'j ex'), top = mk('div', 'top'), n = mk('span', 'n mid'), retry = mk('span', 'bt', 'Retry failed'), pause = mk('span', 'bt'), stop = mk('span', 'bt red', 'Cancel'), x = mk('span', 'x', '✕');
         const bar = mk('div', 'bar'), pd = mk('i', 'pd'), pf = mk('i', 'pf'), t = mk('div', 't'), nt = mk('div', 'nt'), fl = mk('div', 'fl');
-        x.textContent = '✕';
-        setTip(x, 'Take this off the list; a download still running stops');
-        x.__act = function () { dlqSetHalt(job.id, 'cancelled'); dlqDrop(job.id); dlOpen.delete(job.id); dlPaint(); };
-        n.textContent = dlLabelOf(job);
-        setTip(n, job.href);
-        retry.textContent = 'Retry failed';
-        setTip(retry, 'Try every failed picture of this entry again');
-        top.appendChild(x); top.appendChild(pause); top.appendChild(n); top.appendChild(retry);
+        const cq = mk('div', 'cq in'), cqt = mk('div', ''), crow = mk('div', 'row'), cyes = mk('span', 'red', 'Confirm'), cno = mk('span', '', 'Cancel');
+        const name = dlNameOf(job);
+        dlMidName(n, name);
+        setTip(n, name + '\n' + job.href);
+        setTip(retry, 'Try every failed file of this entry again');
+        setTip(stop, 'Stop downloading; the entry stays, and Resume goes on with what is not saved');
+        top.appendChild(n); top.appendChild(retry); top.appendChild(pause); top.appendChild(stop); top.appendChild(x);
         bar.appendChild(pd); bar.appendChild(pf);
-        [top, bar, t, nt, fl].forEach(function (e) { el.appendChild(e); });
+        cq.hidden = true;
+        cq.appendChild(cqt);
+        crow.appendChild(cyes); crow.appendChild(cno);
+        cq.appendChild(crow);
+        cno.__act = function () { cq.hidden = true; };
+        cyes.__act = function () { dlqSetHalt(job.id, 'cancelled'); dlqDrop(job.id); dlOpen.delete(job.id); dlPaint(); };
+        cq.__act = function () { /* a press in the question never folds the entry */ };
+        [top, bar, t, nt, cq, fl].forEach(function (e) { el.appendChild(e); });
         fl.__act = function () { /* a press in the list never folds it */ };
         el.__act = function () { if (dlOpen.has(job.id)) dlOpen.delete(job.id); else dlOpen.add(job.id); dlPaint(); };
-        return { el: el, pause: pause, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, sig: '' };
+        return { el: el, pause: pause, stop: stop, x: x, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, cq: cq, cqt: cqt, sig: '' };
+    }
+
+    // One file's word, colour class and buttons, from its state and its job's: Saved green, Downloading blue, Pending grey, Paused yellow, Cancelled and Failed red.
+    function dlFileState(c, halt, again) {
+        if (c === '2') return { w: 'Saved', k: 'ok' };
+        if (c === '3') return { w: 'Failed', k: 'bad' };
+        if (c === '4') return { w: 'Left out', k: 'dim' };
+        if (c === '6') return { w: 'Cancelled', k: 'bad' };
+        if (c === '7') return { w: 'Paused', k: 'held' };
+        if (c === '9') return { w: 'Downloading', k: 'run' };
+        if (c === '8') return { w: 'Pending', k: 'dim' };
+        if (halt === 'cancelled') return { w: 'Cancelled', k: 'bad' };
+        if (halt) return { w: 'Paused', k: 'held' };
+        if (c === '1') return { w: 'Downloading', k: 'run' };
+        return { w: again ? 'Retrying' : 'Pending', k: 'dim' };
     }
 
     function dlJobPaint(b, job) {
         const st = dlqStates(job), cnt = function (c) { return st.split(c).length - 1; };
-        const rm = cnt('5'), n = st.length - rm, left = dlqLeft(st), failed = dlqFailed(st), saved = cnt('2'), out = cnt('4');
-        const away = job.origin !== location.origin, halt = job.halt || '', running = left > 0 && !halt;
+        const rm = cnt('5'), n = st.length - rm, left = dlqLeft(st), failed = dlqFailed(st), saved = cnt('2'), out = cnt('4'), held = cnt('7'), cut = cnt('6');
+        const away = job.origin !== location.origin, halt = job.halt || '', running = dlqActive(job);
         let host = '';
         try { host = new URL(job.href).host; } catch (e) { host = job.origin; }
         const word = function (k) { return k + ' ' + (job.page ? 'file' : 'picture') + (k === 1 ? '' : 's'); };
-        const done = !left && !halt, clean = done && !failed.length;
+        const unsaved = halt === 'cancelled' ? cnt('0') + cnt('1') + cut + held : cut;
+        const done = !left && !halt && !held, clean = done && !failed.length && !cut;
         b.el.classList.toggle('cut', halt === 'cancelled');
         b.el.classList.toggle('ok', clean);
         b.el.classList.toggle('bad', done && failed.length > 0);
         b.t.textContent = clean ? '100 % · ' + word(saved) + (out ? ' · ' + out + ' left out' : '')
             : halt === 'cancelled' ? 'Cancelled' + (job.why ? ' (' + job.why + ')' : '') + ' · ' + saved + ' / ' + n + ' saved'
-            : halt === 'paused' ? 'Paused · ' + (n - left) + ' / ' + n
+            : halt === 'paused' || (!left && held) ? 'Paused · ' + saved + ' / ' + n + ' saved'
             : left ? 'Saving ' + (n - left) + ' / ' + n + (dlqGrowing(job) ? '+' : '') + (away ? ' · carried on by a tab of ' + host : '')
-            : saved + ' / ' + n + ' saved · ' + failed.length + ' failed' + (out ? ' · ' + out + ' left out' : '');
-        if (failed.length && (halt || left)) b.t.textContent += ' · ' + failed.length + ' failed';
+            : saved + ' / ' + n + ' saved' + (failed.length ? ' · ' + failed.length + ' failed' : '') + (cut ? ' · ' + cut + ' cancelled' : '') + (out ? ' · ' + out + ' left out' : '');
+        if (failed.length && (halt || left || held)) b.t.textContent += ' · ' + failed.length + ' failed';
         b.nt.textContent = job.note || '';
         b.pd.style.width = n ? ((saved + (clean ? out : 0)) / n * 100).toFixed(2) + '%' : '0';
         b.pf.style.width = n ? (failed.length / n * 100).toFixed(2) + '%' : '0';
-        b.pause.hidden = !(running || halt);
-        b.pause.textContent = halt ? 'Resume' : 'Pause';
-        setTip(b.pause, halt ? 'Go on downloading what is left' : 'Hold this download; nothing is lost. Open the entry to take files off it first');
-        b.pause.__act = function () { dlqSetHalt(job.id, halt ? '' : 'paused'); };
-        const asked = new Set(dlqRetries(job.id)), errs = dlqErrs(job.id), open = dlOpen.has(job.id);
-        const canRetry = failed.filter(function (i) { return !asked.has(i); });
-        b.retry.hidden = !canRetry.length || !!halt;
-        b.retry.__act = function () { dlqItems(job, canRetry, '0'); };
+        const canResume = halt ? (halt === 'cancelled' ? unsaved > 0 : /[0179]/.test(st) || held > 0) : !left && held > 0;
+        const canPause = !halt && left > 0;
+        b.pause.hidden = !(canPause || canResume);
+        b.pause.textContent = canPause ? 'Pause' : 'Resume';
+        setTip(b.pause, canPause ? 'Pause every file of this entry; Resume goes on' : halt === 'cancelled' ? 'Download what is not saved yet' : 'Go on downloading; files you cancelled one by one stay cancelled');
+        b.pause.__act = function () { dlqSetHalt(job.id, canPause ? 'paused' : ''); };
+        b.stop.hidden = halt === 'cancelled' || !(left > 0 || held > 0);
+        b.stop.__act = function () { b.cq.hidden = true; dlqSetHalt(job.id, 'cancelled'); };
+        const warn = halt !== 'cancelled' && (left > 0 || held > 0) ? 'This stops all pending downloads of this entry and removes it from the list.'
+            : failed.length ? 'Some downloads of this entry were unsuccessful. Retry failed tries them again; removing the entry forgets them.'
+            : unsaved ? 'Some files of this entry were cancelled and are not saved. Resume would still download them; removing the entry forgets them.' : '';
+        setTip(b.x, warn ? 'Remove this entry from the list (asks first)' : 'Remove this entry from the list');
+        b.x.__act = function () {
+            if (!warn) { dlqDrop(job.id); dlOpen.delete(job.id); dlPaint(); return; }
+            b.cqt.textContent = warn;
+            b.cq.hidden = !b.cq.hidden;
+            dlWinPlace();
+        };
+        const asks = dlqAsks(job.id), errs = dlqErrs(job.id), open = dlOpen.has(job.id);
+        const canRetry = failed.filter(function (i) { return asks[i] == null; });
+        b.retry.hidden = !canRetry.length;
+        b.retry.__act = function () { dlqItems(job, canRetry, 'go'); };
         setTip(b.t, open ? 'Click: hide the list' : 'Click: list every file');
         b.fl.hidden = !open;
-        const sig = open ? JSON.stringify([st, errs, Array.from(asked), dlqRms(job.id)]) : '';
+        const prog = open ? dlqMap(DLQ_PROG, job.id) : {}, urls = open ? dlqMap(DLQ_URL, job.id) : {};
+        const sig = open ? JSON.stringify([st, halt, errs, asks, prog, urls]) : '';
         if (sig === b.sig) return;
         b.sig = sig;
         while (b.fl.firstChild) b.fl.firstChild.remove();
         if (!open) return;
-        const rms = new Set(dlqRms(job.id));
         for (let i = 0; i < st.length; i++) {
-            const c = st[i];
-            if (c === '5' || rms.has(i)) continue;
-            const it = job.items[i] || {}, e = errs[i] || {}, r = document.createElement('div'), again = asked.has(i) || ((c === '0' || c === '1') && !!errs[i]);
-            r.className = 'fr s' + c;
+            const c0 = st[i];
+            if (c0 === '5' || asks[i] === '5') continue;
+            const c = asks[i] != null && asks[i] !== '0' && asks[i] !== '8' ? asks[i] : c0;      // asked for, not yet taken: shown as asked
+            const it = job.items[i] || {}, e = errs[i] || {}, r = document.createElement('div');
+            const again = (asks[i] === '0' || asks[i] === '8') || ((c === '0' || c === '1') && !!errs[i]);
+            const fs = dlFileState(c, halt, again);
+            r.className = 'fr ' + fs.k;
             const im = document.createElement('img');
             im.loading = 'lazy';
             try { im.src = new URL(it.thumb, it.base || job.href).href; } catch (x) { /* no thumbnail */ }
             r.appendChild(im);
-            const s = document.createElement('span');
-            s.className = 't';
-            s.textContent = '#' + (i + 1) + ' · ' + (again ? 'Retrying…' : c === '0' ? 'Waiting' : c === '1' ? 'Saving…' : c === '2' ? 'Saved'
-                : c === '4' ? 'Left out (its kind is not ticked)' : (e.why || 'failed') + (e.n > 1 ? ' · ' + e.n + ' tries' : ''));
-            setTip(s, 'Right-click: its address, file name and page');
-            r.appendChild(s);
-            const url = e.url || it.direct || it.link || dlAbs(it.thumb, it.base || job.href);
-            r.__menu = function (ev) { dlMenuShow(ev, url, job.href, job.page ? 'Page' : 'Gallery page'); };
+            const url = urls[i] || e.url || it.direct || it.link || dlAbs(it.thumb, it.base || job.href);
+            const nm = document.createElement('div'), nn = document.createElement('span'), sw = document.createElement('span');
+            nm.className = 'nm';
+            nn.className = 'mid';
+            let base = '';
+            try { base = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || ''); } catch (x) { base = ''; }
+            dlMidName(nn, base || '#' + (i + 1));
+            setTip(nn, '#' + (i + 1) + '\n' + url + (urls[i] ? '\nSaved as: ' + saveName(url, job.href) : '') + '\nRight-click: its address, file name and page');
+            nm.appendChild(nn);
+            const p = prog[i];
+            if (fs.k === 'run') {
+                const pb = document.createElement('div'), pi = document.createElement('i');
+                pb.className = 'pb' + (p > 0 ? '' : ' wait');
+                if (p > 0) pi.style.width = (p * 100).toFixed(1) + '%';
+                pb.appendChild(pi);
+                nm.appendChild(pb);
+            }
+            r.appendChild(nm);
+            sw.className = 'st';
+            sw.textContent = fs.w + (c === '3' && e.n > 1 ? ' · ' + e.n + ' tries' : '') + (fs.k === 'run' && p > 0 ? ' ' + Math.round(p * 100) + ' %' : '');
+            if (c === '3') setTip(sw, e.why || 'failed');
+            else if (c === '4') setTip(sw, 'Its kind is not ticked');
+            r.appendChild(sw);
+            r.__menu = function (ev) {
+                dlMenuShow(ev, url, job.href, job.page ? 'Page' : 'Gallery page', c === '2' || c === '4' ? { k: c === '2' ? 'Download it again · a second copy is saved beside the first' : 'Download it anyway', act: function () { dlqItems(job, [i], 'go'); } } : null);
+            };
             const btn = function (text, cls, tip, act) {
                 const x = document.createElement('span');
                 x.className = cls;
@@ -20922,9 +21045,20 @@
                 x.__act = act;
                 r.appendChild(x);
             };
-            if (!again && (c === '2' || c === '3' || c === '4')) btn('Retry', 'bt', c === '2' ? 'Download it again: a second copy is saved beside the first' : 'Try this one again', function () { dlqItems(job, [i], '0'); });
-            if (c === '3' && e.n >= 2 && !job.page) btn('Page', 'bt', 'Open the gallery’s page and scroll to this picture, to see what is wrong with it', function () { dlqFindOpen(job, i, e); });
-            btn('✕', 'x', c === '0' || c === '1' ? 'Do not download this one' : 'Take it off the list', function () { dlqItems(job, [i], '5'); });
+            const go = function () { dlqItems(job, [i], 'go'); };
+            if (fs.k === 'run' || (fs.k === 'dim' && c !== '4')) {
+                btn('Pause', 'bt', 'Hold this file; Resume downloads it', function () { dlqItems(job, [i], '7'); });
+                btn('Cancel', 'bt red', 'Do not download this file; it stays listed, and Resume brings it back', function () { dlqItems(job, [i], '6'); });
+            } else if (fs.k === 'held') {
+                btn('Resume', 'bt', halt ? 'Download this file now, on its own' : 'Download this file', go);
+                btn('Cancel', 'bt red', 'Do not download this file; it stays listed, and Resume brings it back', function () { dlqItems(job, [i], '6'); });
+            } else if (c === '6' || (fs.k === 'bad' && c !== '3')) {
+                btn('Resume', 'bt', halt ? 'Download this file now, on its own' : 'Download this file', go);
+            } else if (c === '3' && !again) {
+                btn('Retry', 'bt', 'Try this file again', go);
+                if (e.n >= 2 && !job.page) btn('Page', 'bt', 'Open the gallery’s page and scroll to this picture, to see what is wrong with it', function () { dlqFindOpen(job, i, e); });
+            }
+            btn('✕', 'x', 'Take it off the list' + (fs.k === 'run' || fs.k === 'dim' ? '; it is not downloaded' : ''), function () { dlqItems(job, [i], '5'); });
             b.fl.appendChild(r);
         }
     }
@@ -20949,7 +21083,7 @@
     }
 
     // The right-click menu of a failed picture: its address and file name (a click copies), and its page (a click opens it).
-    function dlMenuShow(ev, url, page, pageLabel) {
+    function dlMenuShow(ev, url, page, pageLabel, extra) {
         dlMenuHide();
         const mk = function (tag, cls, text) { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
         const m = dlWin.menu = mk('div', 'mn');
@@ -20965,6 +21099,7 @@
         const name = url ? saveName(url, page) : '';
         row('File name · click to copy', name, function () { copyText(name, null); });
         row(pageLabel + ' · click to open it', page, function () { openOriginal(page); });
+        if (extra) { const r = mk('div', 'mi', extra.k); r.__act = function () { dlMenuHide(); extra.act(); }; m.appendChild(r); }
         dlWin.box.appendChild(m);
         const W = vpW(), H = vpH(), r = m.getBoundingClientRect();
         m.style.left = Math.round(Math.max(4, Math.min(W - r.width - 4, ev.clientX))) + 'px';
