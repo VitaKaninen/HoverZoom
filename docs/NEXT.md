@@ -6,6 +6,10 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **v0.561.0–v0.562.0 (2026-12-09), not live-tested by the user: TEST-PLAN 9b.5i (rewritten), 9b.5l.** Close delay
+  (`E85`) and new defaults (from the user's screenshots of their settings); the Downloads entry/file controls
+  redesign (GALLERY.md "Downloads manager"). Tested in the pane with injected jobs and a slow fake `GM_download`.
+  The user dropped "open the downloads folder" / "show on disk" (no API), answering the question below.
 - **v0.560.0 (2026-12-09), not live-tested by the user: TEST-PLAN 9b.5i, 9b.5j, 9b.5k.** Asked the user: a userscript
   cannot open the downloads folder or show a file on disk (GALLERY.md "Downloads manager"); offered opening the
   browser's own Downloads page instead (unverified that the manager can open `chrome://downloads`). The gallery
