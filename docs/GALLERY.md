@@ -1083,6 +1083,13 @@ page loads of the site (`splitVisit` at boot), whichever ends first; each push-b
 This is back-off logic without a request log, against REQUEST-LOG.md's rule — the user asked for it directly.
 Test: `test-pages/split-save.html` (TESTING.md "Clips and videos fixture" for the `/big/` route).
 
+## The strip never leaves the picture (v0.556.0, user)
+
+Docking the strip against the picture, taking it off on its own and the "join them?" question are retired
+(`galDock`, `galJoin`, `galDetach`, `galStripDown` gone; `galStripLoad` reads any stored 'dock'/'out' as 'in'). The
+'dock'/'out' branches left in `galStripPlace`, `galAttH` and `galGridOpts` never run now. Moving and sizing the
+picture: `docs/TOUR.md` "Move mode".
+
 ## Endless (v0.359.0, user; INTERACTION.md `G12`)
 
 `cfg.galleryEndless` (remembered; ☐ Endless at the clicked picture's bottom-left (Show all galleries, `galleryEndlessViewed` / `galEndlessViewedSet`, only in the menu and Settings since v0.433.0 (user), tip `GAL_ALL_TIP`: the traffic it costs),

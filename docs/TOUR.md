@@ -1319,3 +1319,12 @@ inserted just before the widget's so the widget stays on top, in `ours()`):
 - the widget gets `.moving` (dashed outline, children `pointer-events:none`, so a press anywhere on it drags and no
   button acts); the dock's `handle()` allows the drag only now. Snapping and Ctrl are the dock's.
 - Cancel writes back the `DOCK_KEY` store as it was at the start and `reload()`s the dock (each drop has saved).
+
+**The gallery picture** (`moveStart('gal')`, right-click → "Move and size the gallery picture…", v0.556.0, user): the
+same dim, lines (the paged grid's row tops and bottoms, and the `GAL_GAP` margins) and panel, inserted before
+`galFlyHost` and kept there (`mvUnder`: `galSlot`/`galFlyZ` restack the gallery's layers and once put the picture
+under the dim). `galEditDown` drags and resizes only now (`moving('gal')`); outside move mode a press is a click and
+the corner handles are hidden (`.hd.mv`). The panel's **Portrait / Landscape** (`moveShape`) give `galFly.asp` a
+sample shape (0.75 / 1.5) and lay the picture out at that shape's place; `galSave` writes the drop into `rec.sp.p` or
+`rec.sp.l` (`{x, ex, gy}`), which `galGridBox` lays over the shared fields. Leaving puts the real `asp` back and
+`galRefit()`s; Cancel first writes back `GAL_ANCHOR_KEY` as it was.

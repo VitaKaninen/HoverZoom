@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.555.0
+// @version      0.556.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4826,6 +4826,7 @@
     // A still pointer sends no mouseleave, so a wheel or a key is what ends a tip under it.
     window.addEventListener('wheel', function () { if (tipFor || (tipEl && tipEl.parentNode)) hideTip(); }, { capture: true, passive: true });
     window.addEventListener('keydown', function () { if (tipFor || (tipEl && tipEl.parentNode)) hideTip(); }, true);
+    window.addEventListener('keydown', function (e) { if (mv) mv.keys(e); }, true);      // move mode's Enter / Esc, before every other key listener
 
     // How far the frame may grow: the viewport, pinned or touring alike.
     function growBox() {
@@ -12377,12 +12378,14 @@
     const MV_SPOTS = ['c', 'br', 'tl'];     // where the panel sits: centre, else out of the widget's way
     function moving(kind) { return !!mv && (!kind || mv.kind === kind); }
     function mvRect() {
-        const el = mv && mv.kind === 'tw' && tw ? tw.host : null;
+        const el = !mv ? null : mv.kind === 'tw' ? tw && tw.host : galFly && galFly.el;
         return el ? el.getBoundingClientRect() : null;
     }
     function moveStart(kind) {
         if (mv) moveEnd(false);
         if (kind === 'tw' && (!tw || tw.host.style.display === 'none')) return;
+        if (kind === 'gal' && (!galFly || !galCur)) return;
+        if (kind === 'gal' && placed) unplace(true);
         cancel();
         hideTip();
         galMenuHide();
@@ -12413,10 +12416,13 @@
         const pn = document.createElement('div');
         pn.className = 'pn c';
         const h = document.createElement('h3');
-        h.textContent = 'Move the widget';
+        h.textContent = kind === 'gal' ? 'Move and size the gallery picture' : 'Move the widget';
         pn.appendChild(h);
         const ul = document.createElement('ul');
-        ['Drag it anywhere on the screen.', 'It snaps to the dotted lines and to other widgets.', 'Hold Ctrl while dragging to place it freely.', 'Enter saves, Esc cancels.'].forEach(function (t) {
+        (kind === 'gal' ? ['Drag the picture to move it; drag a corner to make it one or two rows tall.',
+            'Portrait and landscape pictures each keep their own size and place: pick one below, then set it.',
+            'It snaps to the dotted lines; hold Ctrl to place it freely.', 'Enter saves, Esc cancels.']
+            : ['Drag it anywhere on the screen.', 'It snaps to the dotted lines and to other widgets.', 'Hold Ctrl while dragging to place it freely.', 'Enter saves, Esc cancels.']).forEach(function (t) {
             const li = document.createElement('li');
             li.textContent = t;
             ul.appendChild(li);
@@ -12424,6 +12430,8 @@
         pn.appendChild(ul);
         const row = document.createElement('div');
         row.className = 'row';
+        const shapes = document.createElement('div');
+        shapes.className = 'row l';
         const btn = function (text, cls, act) {
             const b = document.createElement('button');
             b.textContent = text;
@@ -12432,15 +12440,22 @@
             b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); act(); });
             return b;
         };
+        if (kind === 'gal') {
+            const bp = btn('Portrait', '', function () { moveShape(true); }), bl = btn('Landscape', '', function () { moveShape(false); });
+            shapes.appendChild(bp);
+            shapes.appendChild(bl);
+            pn.appendChild(shapes);
+        }
         row.appendChild(btn('Cancel', '', function () { moveEnd(false); }));
         row.appendChild(btn('OK', 'ok', function () { moveEnd(true); }));
         pn.appendChild(row);
         pn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
         root.appendChild(pn);
-        const before = kind === 'tw' ? tw.host : null;
+        const before = kind === 'tw' ? tw.host : galFlyHost;
         if (before && before.parentNode) before.parentNode.insertBefore(host, before);
         else document.documentElement.appendChild(host);
-        mv = { kind: kind, host: host, root: root, lines: lines, panel: pn, spot: 'c', old: kind === 'tw' ? hzGet(DOCK_KEY, '') : null };
+        mv = { kind: kind, host: host, root: root, lines: lines, panel: pn, spot: 'c', shapes: shapes,
+            old: hzGet(kind === 'tw' ? DOCK_KEY : GAL_ANCHOR_KEY, ''), asp: kind === 'gal' ? galFly.asp : 0 };
         mv.keys = function (e) {
             if (e.key !== 'Enter' && e.key !== 'Escape') return;
             e.preventDefault();
@@ -12448,10 +12463,15 @@
             moveEnd(e.key === 'Enter');
         };
         mv.resize = function () { moveLines(); movePanel(); };
-        window.addEventListener('keydown', mv.keys, true);
         window.addEventListener('resize', mv.resize);
         mv.tick = setInterval(movePanel, 150);      // the widget moves by the dock's drag: keep the panel out of its way
         if (kind === 'tw') tw.box.classList.add('moving');
+        if (kind === 'gal') {
+            galMenuHide();
+            galFly.el.classList.add('edit');
+            galFly.hds.forEach(function (hd) { hd.classList.add('mv'); });
+            moveShapeMark();
+        }
         moveLines();
         movePanel();
         dbg('move mode: ' + kind);
@@ -12467,6 +12487,11 @@
         ln('h', 'top:' + Math.round(H - usDock.STATUS_BAND) + 'px');
         ln('v', 'left:1px'); ln('v', 'left:' + (W - 2) + 'px');
         ln('h', 'top:1px'); ln('h', 'top:' + (H - 2) + 'px');
+        if (mv.kind === 'gal') {     // the rows it lands on, and the gap it keeps from the sides
+            const P = galPagedH(H), pitch = P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0;
+            for (let i = 0; i < P.n; i++) { const t = GAL_GAP + i * pitch; ln('h', 'top:' + Math.round(t) + 'px'); ln('h', 'top:' + Math.round(t + P.h) + 'px'); }
+            ln('v', 'left:' + GAL_GAP + 'px'); ln('v', 'left:' + (W - GAL_GAP) + 'px');
+        }
         if (mv.kind === 'tw') document.querySelectorAll('[data-us-dock]').forEach(function (el) {
             if (el === tw.host || el.hidden || el.style.display === 'none') return;
             const r = el.getBoundingClientRect();
@@ -12476,6 +12501,7 @@
     // The panel in the middle, moved to a corner when the widget comes near it.
     function movePanel() {
         if (!mv) return;
+        mvUnder();
         const r = mvRect(), pn = mv.panel;
         if (!r) return;
         const pad = 24, near = function (spot) {
@@ -12487,17 +12513,44 @@
         pn.className = 'pn ' + spot;
         mv.spot = spot;
     }
+    // The dim stays right under the widget it moves: the gallery restacks its layers as it goes (galSlot).
+    function mvUnder() {
+        const w = !mv ? null : mv.kind === 'tw' ? tw && tw.host : galFlyHost;
+        if (w && w.parentNode && w.previousSibling !== mv.host) w.parentNode.insertBefore(mv.host, w);
+    }
+    // Portrait or landscape: the gallery picture takes that shape's place and size, and a drag now sets that one.
+    function moveShape(port) {
+        if (!moving('gal') || !galFly) return;
+        galFly.asp = port ? 0.75 : 1.5;
+        galHole = galCornerRect(galFly.asp);
+        galFly.k = galHole.k;
+        galUnitPut(galHole);
+        if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
+        moveShapeMark();
+        movePanel();
+    }
+    function moveShapeMark() {
+        const bs = mv && mv.shapes.children, port = !!galFly && (galFly.asp || 1) < 1;
+        if (bs && bs.length === 2) { bs[0].classList.toggle('on', port); bs[1].classList.toggle('on', !port); }
+    }
     function moveEnd(ok) {
         const m = mv;
         if (!m) return;
         mv = null;
         clearInterval(m.tick);
-        window.removeEventListener('keydown', m.keys, true);
         window.removeEventListener('resize', m.resize);
         m.host.remove();
         if (m.kind === 'tw' && tw) {
             tw.box.classList.remove('moving');
             if (!ok) { hzSet(DOCK_KEY, m.old || ''); tw.dock.reload(); }
+        }
+        if (m.kind === 'gal' && galFly) {
+            galEditStop(false);
+            galFly.el.classList.remove('edit');
+            galFly.hds.forEach(function (hd) { hd.classList.remove('mv'); });
+            if (!ok) hzSet(GAL_ANCHOR_KEY, m.old || '');
+            galFly.asp = m.asp;
+            galRefit();      // the real picture's shape, at its place for that shape
         }
         dbg('move mode: ' + (ok ? 'kept' : 'cancelled'));
     }
@@ -16758,7 +16811,8 @@
             '.fly .pic{position:relative;flex:1 1 0;min-height:0}' +
             '.fly img{width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none;opacity:1}.fly.pad .pic img{object-fit:contain}' +
             '.fly.edit{outline:2px dashed #f9e2af;outline-offset:3px}' +
-            '.hd{position:fixed;z-index:6;width:' + GAL_HD + 'px;height:' + GAL_HD + 'px;pointer-events:auto}.hd.tl,.hd.br{cursor:nwse-resize}.hd.tr,.hd.bl{cursor:nesw-resize}' +
+            '.hd{position:fixed;z-index:6;width:' + GAL_HD + 'px;height:' + GAL_HD + 'px;pointer-events:auto;display:none}.hd.mv{display:block}.hd.tl,.hd.br{cursor:nwse-resize}.hd.tr,.hd.bl{cursor:nesw-resize}' +
+            '.hd.mv::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px;background:#f9e2af;box-shadow:0 0 0 1px #1e1e2e}' +
             '.fly .bt{display:none;gap:8px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}' +
             '.fly .bt.ask{display:none;flex-wrap:wrap;justify-content:center;width:max-content;max-width:90%}.fly.asking .bt{display:none}.fly.asking .bt.ask{display:flex}' +
             '.fly .bt.ask b{flex-basis:100%;padding:4px 8px;border-radius:6px;background:#1e1e2e;color:#cdd6f4;font:12px/1.3 system-ui,sans-serif;text-align:center}' +
@@ -17523,7 +17577,7 @@
             el.addEventListener(t, function (e) {
                 e.preventDefault();
                 e.stopPropagation();
-                if (t === 'mousedown' && !galEdit && e.button === 0) galStripDown(e);
+                if (t === 'mousedown' && !galEdit && e.button === 0 && moving('gal')) galEditDown(e);
                 if (t === 'contextmenu' && !galEdit && galFly) galMenuShow(e.clientX, e.clientY);
             });
         });
@@ -18365,13 +18419,12 @@
     function galInfoShow(btn) {
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
-            ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
+            ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · right-click: settings, and Move and size (portrait and landscape each their own)'],
             ['⤓  ✕', 'download every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue; folder and names in Settings → Saving) · close the gallery and everything over it'],
             ['Fullscreen', 'ticked, previews you open here fill the screen; flipping it switches the open one too'],
             ['↗', 'open the gallery\'s page in a new tab · right-click: copy its address'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
-            ['Widget', 'drag it by its background to take it off the picture'],
             ['Page row ◀ ▶', 'a page of thumbnails back or on, closing any preview · with G: pressed (endless), a whole gallery · ↑ ↓, PageUp / PageDown always step pages'],
             ['Picture row ◀ ▶', 'browse, one picture back or on · also ← → and the wheel over the widget (over a preview the wheel zooms) · hold to repeat'],
             ['Numbers', 'click one to type where to go: a page, a gallery (endless: click P: or G: to press it, click the pressed one to type), a picture on the picture row · Enter or a click away goes there if you changed it; Esc, or a click away with nothing changed, does nothing · + = still being read'],
@@ -20545,7 +20598,7 @@
         galOn = true;
         galStripOne = !galEndless();
         const asp = hr.width && hr.height ? hr.width / hr.height : 1;
-        galStripM = pic ? galStripLoad(galAnchorRec(), galPagedRows(vpH())) : { m: 'in', side: 'b' };
+        galStripM = pic ? galStripLoad(galAnchorRec()) : { m: 'in', side: 'b' };
         galHole = galCornerRect(sw && galFly ? galFly.asp : asp);
         galWant = href;
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
@@ -20577,6 +20630,8 @@
 
     // The clicked picture's box on the rows (h tall, pitch apart, n of them): rec.kp (portrait, default 2) or rec.kl (landscape, default 1) rows tall (2 drops to 1 past o.cap), on row rec.gy, the gap around it the cells'; the picture's own width, never under o.minW. Pure.
     function galGridBox(rec, asp, o) {
+        const own = rec.sp && rec.sp[asp < 1 ? 'p' : 'l'];
+        if (own) rec = Object.assign({}, rec, own);
         const G = GAL_GAP, boxH = function (k) { return (k - 1) * o.pitch + o.h; };
         let k = Math.round(+(asp < 1 ? rec.kp : rec.kl)) || (asp < 1 ? 2 : 1);
         k = Math.max(1, Math.min(2, k, o.n));
@@ -20636,18 +20691,12 @@
     }
 
     // The strip's remembered place: in the frame (the default), docked, or out with its own place.
-    function galStripLoad(rec, rows) {
+    function galStripLoad(rec) {
         const s = rec.strip || {};
-        if (s.m === 'out') return { m: 'out', side: 'b', r: galPlace(s, 1, 0, vpW(), vpH(), rows, { w: GAL_STRIP_W, h: galStripH() }) };
-        return { m: s.m === 'dock' ? 'dock' : 'in', side: s.side === 't' ? 't' : 'b' };
+        return { m: 'in', side: s.side === 't' ? 't' : 'b' };     // docked or out on its own: retired v0.556.0 (user), back inside
     }
 
-    function galStripRec(rows) {
-        const m = galStripM;
-        if (m.m !== 'out' || !m.r) return { m: m.m === 'dock' ? 'dock' : 'in', side: m.side };
-        const r = m.r, W = vpW(), H = vpH();
-        return Object.assign({ m: 'out', x: galAnchorAx(r.x, r.w, W), y: galAnchorAx(r.y, r.h, H) }, galEdges(r, W, H, rows));
-    }
+    function galStripRec() { return { m: 'in', side: galStripM.side }; }
 
     const GAL_ANCHOR_KEY = 'hoverZoomGalleryAnchor';     // {last, sites: {host: {x, y, hf}}}: where the clicked picture waits
     function galAnchorDefault() { return { x: { m: 'e', o: -GAL_GAP }, y: { m: 'e', o: -GAL_GAP }, hf: GAL_FLY_FRAC }; }
@@ -20695,6 +20744,7 @@
         galEdit = { el: f.el, u: galUnitRect(), sm: Object.assign({}, galStripM), k: f.k };
         f.el.classList.add('edit');
         galFlyZ();
+        mvUnder();
         galStripPlace();
         hideTip();
     }
@@ -20705,9 +20755,8 @@
         if (!ed) return;
         galEdit = null;
         galFlyZ();
-        ed.el.classList.remove('edit');
+        if (!moving('gal')) ed.el.classList.remove('edit');
         if (!keep || !galFly) {
-            ed.el.classList.remove('asking');
             galStripM = ed.sm;
             if (galFly) { galFly.k = ed.k; galUnitPut(ed.u); } else galStripPlace();
             return;
@@ -20720,8 +20769,9 @@
         if (!galFly) return;
         const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H), k = galFly.k || 1;
         const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
-        const old = galAnchorRec(), port = (galFly.asp || 1) < 1;
-        galAnchorSave({ x: galAnchorAx(u.x, u.w, W), ex: galEdges(u, W, H, rows).ex, kp: port ? k : old.kp, kl: port ? old.kl : k, gy: galGridRow(u.y, k, M), strip: galStripRec(rows) });
+        const old = galAnchorRec(), port = (galFly.asp || 1) < 1, sp = Object.assign({}, old.sp);
+        sp[port ? 'p' : 'l'] = { x: galAnchorAx(u.x, u.w, W), ex: galEdges(u, W, H, rows).ex, gy: galGridRow(u.y, k, M) };     // each shape its own place (user v0.556.0)
+        galAnchorSave(Object.assign({}, old, { kp: port ? k : old.kp, kl: port ? old.kl : k, sp: sp, strip: galStripRec() }));
         galHole = u;
         galStripPlace();
         if (galCur) galPageWork(galCur, galLayout(galCur, galHole));
@@ -20739,8 +20789,6 @@
             const set = galCur, H = vpH();
             if (galFly) dbg('gallery refit', { full: screenFull(), W: vpW(), H: H });
             if (galFly) {
-                const sl = galStripLoad(galAnchorRec(), galAnchorRows(H));
-                if (sl.m === 'out' && galStripM.m === 'out') galStripM.r = sl.r;
                 galHole = galCornerRect(galFly.asp);
                 galFly.k = galHole.k;
                 galUnitPut(galHole);
@@ -20760,53 +20808,15 @@
         el.style.width = Math.round(w) + 'px'; el.style.height = Math.round(h) + 'px';
     }
 
-    // A strip box s against picture box p: which side it docks to, if close enough and overlapping.
-    function galDockFor(s, p) {
-        if (s.x + s.w <= p.x || s.x >= p.x + p.w) return null;
-        if (Math.abs(s.y + s.h - p.y) <= POS_SNAP_EDGE) return 't';
-        if (Math.abs(s.y - (p.y + p.h)) <= POS_SNAP_EDGE) return 'b';
-        return null;
-    }
-
-    // The strip docks to the picture's top or bottom, kept on screen, and asks whether to join them.
-    function galDock(side) {
-        galStripM = { m: 'dock', side: side };
-        const u = galUnitRect(), W = vpW(), H = vpH();
-        galUnitPut({ x: Math.max(0, Math.min(W - u.w, u.x)), y: Math.max(0, Math.min(H - u.h, u.y)), w: u.w, h: u.h });
-        galSave();
-        if (galFly) galFly.el.classList.add('asking');
-    }
-
-    // The question's answer: joined, the strip goes inside the picture's frame; else they stay apart.
-    function galJoin(yes) {
-        if (!galFly) return;
-        galFly.el.classList.remove('asking');
-        if (!yes || galStripM.m !== 'dock') return;
-        const u = galUnitRect();
-        galStripM = { m: 'in', side: galStripM.side };
-        galUnitPut(u);
-        galSave();
-    }
-
-    // The strip comes off the picture: the picture keeps its own box, the strip goes its own way.
-    function galDetach() {
-        const m = galStripM;
-        if (m.m === 'out') return;
-        const u = galUnitRect(), sh = galStripH(), y = m.side === 't' ? u.y + sh : u.y;
-        galStripM = { m: 'out', side: m.side, r: null };
-        galFlyPut(galFly.el, u.x, y, u.w, u.h - sh);
-        galStripPlace();
-    }
-
     // A press on the clicked picture: a click opens or closes the preview (twice: gallery fullscreen); dragged, it moves the picture with any attached strip, or from a corner resizes it (its own shape kept); both snap unless Ctrl is held, and the drop is saved.
     function galEditDown(e) {
         e.preventDefault();
         e.stopPropagation();
         if (e.button !== 0 || !galFly) return;
-        if (galFly.el.classList.contains('asking')) galJoin(false);
+        const edit = moving('gal');      // dragging and resizing only in move mode (user v0.556.0)
         const t0 = e.composedPath()[0], u0 = galUnitRect();
-        let corner = t0 && t0.__hzCorner, on = false;
-        if (!corner) {      // a corner by where it is, whatever took the press (the invisible corners can end up under it)
+        let corner = edit && t0 && t0.__hzCorner, on = false;
+        if (edit && !corner) {      // a corner by where it is, whatever took the press (the invisible corners can end up under it)
             const x = e.clientX, y = e.clientY, k = GAL_HD, L = x <= u0.x + k, Rt = x >= u0.x + u0.w - k, T = y <= u0.y + k, B = y >= u0.y + u0.h - k;
             if ((L || Rt) && (T || B)) corner = (T ? 't' : 'b') + (L ? 'l' : 'r');
         }
@@ -20816,8 +20826,8 @@
         dbg('gallery: corner picture pressed', { corner: corner || 'none: a drag moves it, a click closes the gallery', hit: t0 ? t0.tagName + (t0.className && t0.className.baseVal === undefined ? '.' + t0.className : '') : '?',
             rows: M.n, rowH: Math.round(M.h), pitch: Math.round(M.pitch), k: galFly.k, asp: +asp.toFixed(3), cached: !!galGridM, box: Math.round(u0.w) + '×' + Math.round(u0.h), screen: W + '×' + H });
         const rowY = function (t, k) { return GAL_GAP + Math.max(0, Math.min(M.n - k, M.pitch ? Math.round((t - GAL_GAP) / M.pitch) : 0)) * M.pitch; };
-        let dock = null;
         const move = function (ev) {
+            if (!edit) return;
             if (!on) {
                 if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
                 on = true;
@@ -20826,7 +20836,6 @@
             if (!galEdit) return;       // Esc
             const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
             let l = st.l, t = st.t, w = st.w, h = st.h;
-            dock = null;
             if (corner) {     // 1 or 2 rows: past halfway to the other, it takes it (user)
                 const sy = corner[0] === 'b' ? 1 : -1, want = st.h + sy * dy, h1 = M.h, h2 = M.pitch + M.h;
                 galFly.k = M.n > 1 && want >= (h1 + h2) / 2 ? 2 : 1;
@@ -20838,14 +20847,9 @@
             l = Math.max(0, Math.min(W - w, l));
             t = Math.max(0, Math.min(H - h, t));
             if (!corner && !ev.ctrlKey) {
-                const m = galStripM;
-                dock = m.m === 'out' && m.r ? galDockFor(m.r, { x: l, y: t, w: w, h: h }) : null;
-                if (dock) t = dock === 't' ? m.r.y + m.r.h : m.r.y - h;
-                else {
-                    l = galBoxSnap(l, t, w, h, W, H, rows).x;
-                    if (l - GAL_GAP < M.h) l = GAL_GAP; else if (W - GAL_GAP - w - l < M.h) l = W - GAL_GAP - w;     // no gap too narrow for a cell beside it
-                    t = rowY(t, galFly.k || 1);
-                }
+                l = galBoxSnap(l, t, w, h, W, H, rows).x;
+                if (l - GAL_GAP < M.h) l = GAL_GAP; else if (W - GAL_GAP - w - l < M.h) l = W - GAL_GAP - w;     // no gap too narrow for a cell beside it
+                t = rowY(t, galFly.k || 1);
             } else if (!corner) t = rowY(t, galFly.k || 1);
             l = Math.max(GAL_GAP, Math.min(W - GAL_GAP - w, l));
             galUnitPut({ x: l, y: t, w: w, h: h });
@@ -20853,43 +20857,10 @@
         const up = function () {
             window.removeEventListener('mousemove', move, true);
             window.removeEventListener('mouseup', up, true);
-            if (!on) { if (!corner) galPicTap(); return; }
+            if (!on) { if (!edit) galPicTap(); return; }
             if (!galEdit) return;
             galEditStop(true);
-            if (dock) galDock(dock);
-        };
-        window.addEventListener('mousemove', move, true);
-        window.addEventListener('mouseup', up, true);
-    }
-
-    // A press on the strip's background: dragged, it comes off the picture and moves on its own (snapping unless Ctrl is held); dropped against the picture's top or bottom it docks there.
-    function galStripDown(e) {
-        if (!galFly) return;
-        if (galFly.el.classList.contains('asking')) galJoin(false);
-        const b = galSt.el.getBoundingClientRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H);
-        const st = { x: e.clientX, y: e.clientY, fx: (e.clientX - b.left) / (b.width || 1), oy: e.clientY - b.top };
-        let on = false, dock = null;
-        const move = function (ev) {
-            if (!on) {
-                if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
-                on = true;
-                galEditStart();
-                galDetach();
-            }
-            if (!galEdit) return;       // Esc
-            const p = galFlyRect(), sw = galSt.el.offsetWidth, h = galStripH();
-            let l = Math.max(0, Math.min(W - sw, ev.clientX - st.fx * sw)), t = Math.max(0, Math.min(H - h, ev.clientY - st.oy));
-            dock = ev.ctrlKey ? null : galDockFor({ x: l, y: t, w: sw, h: h }, p);
-            if (!dock && !ev.ctrlKey) { const sn = galBoxSnap(l, t, sw, h, W, H, rows); l = sn.x; t = sn.y; }
-            galStripM.r = dock ? Object.assign(galDockRect(p, dock), { d: 1 }) : { x: l, y: t, w: 0, h: h };
-            galStripPlace();
-        };
-        const up = function () {
-            window.removeEventListener('mousemove', move, true);
-            window.removeEventListener('mouseup', up, true);
-            if (!on || !galEdit) return;
-            galEditStop(true);
-            if (dock) galDock(dock);
+            movePanel();
         };
         window.addEventListener('mousemove', move, true);
         window.addEventListener('mouseup', up, true);
@@ -20970,6 +20941,7 @@
             sep();
         }
         if (!galCur && tw && tw.host.style.display !== 'none') item('Move the widget…', '✥', function () { galMenuHide(); moveStart('tw'); });
+        if (galCur && galFly) item('Move and size the gallery picture…', '✥', function () { galMenuHide(); moveStart('gal'); });
         item('All settings…', '⚙', function () { galMenuHide(); showPanel(); });
         if (galFly) { const gh = galFly.href; item('Open the gallery\'s page in a new tab', '↗', function () { galMenuHide(); openOriginal(gh); }); }
         if (galCur) item('Close the gallery', '✕', function () { galMenuHide(); galHide('menu'); });
@@ -21031,7 +21003,6 @@
             });
             pw.appendChild(bt);
         };
-        pair('bt ask', 'Join the widget to the picture?', 'Join them: the widget goes inside the picture\'s frame', 'Keep them apart', galJoin);
         galToolsBuild(pw, href);
         galEndlessBuild(pw, href);
         el.addEventListener('mousedown', function (e) {
