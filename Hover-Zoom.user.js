@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.562.0
+// @version      0.563.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -18936,7 +18936,7 @@
             if (galMovedAt < galLaidAt) { galStill = { set: set, cell: cell, go: enter }; return; }     // the cells moved under a still pointer: not a hover
             enter();
         });
-        cell.addEventListener('mouseleave', function () { if (!placed && active === p.img) cancel(); });
+        cell.addEventListener('mouseleave', function () { if (!placed && active === p.img) leave(); });
         if (p.item.link) {
             cell.classList.add('go');
             cell.addEventListener('click', function (e) {     // as on its own page: the picture's link
@@ -19436,7 +19436,8 @@
     // Hovering a thumbnail: the ordinary preview of its best original, after the hover delay.
     function galPv(img) {
         if (placed || !img.__hzItem || typingOurs()) return;
-        cancel();
+        leave();
+        lingerWait();
         if (img.__hzItem.hit && !img.__hzItem.hit.video) preDecode(img.__hzItem.hit.url);
         active = img;
         activeShown = img.__hzItem.thumb;
@@ -19463,6 +19464,7 @@
             }
             if (myToken.cancelled || active !== img) { predMiss(img, 'left', t1); return; }
             hideSpinner();
+            if (!hit) lingerStop();
             dbg('gallery preview found', { ms: Math.round(performance.now() - t1), remembered: known, size: hit ? hit.w + 'x' + hit.h : null });
             const it = img.__hzItem;
             if (!hit) {

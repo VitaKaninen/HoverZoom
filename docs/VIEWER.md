@@ -639,7 +639,10 @@ window, and the new one opens with no fade; `holdUntilDecoded`'s release (or a v
 frame (`swapDone`). The new hover ending with no preview calls `lingerStop()`. Any press, key, wheel or context menu
 during a linger closes it first (window capture), or a click meant for the page would land on a dead preview's
 `altButton`. No cross-fade: the user rejected it because the two windows differ in size. Dismissal paths (click,
-Escape) still use `cancel()` and close at once.
+Escape) still use `cancel()` and close at once. Gallery cells have their own hover (`galPv`, the cell's `mouseleave`):
+they call `leave()` / `lingerWait()` / `lingerStop()` the same way (v0.563.0; v0.561.0 missed them, so the user saw no
+effect in galleries). Measured in Chrome on Commons, `leaveDelay` 1000: A→B never off, a swap copy for one frame;
+off 1.1 s after leaving to blank page.
 
 ## The drop shadow needs SPREAD, not just blur
 
