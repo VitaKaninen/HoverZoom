@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.545.0
+// @version      0.546.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -3852,8 +3852,9 @@
             if (top && !token.cancelled) { dbg('hit (the full video behind a teaser clip)', top); emit(top); return top; }
         }
         // Learned per area: a linked page that never holds the original is skipped, bar a recheck. See E15.
-        const ownLink = !skipLinkedPage(el) && el.ownerDocument === document ? linkTarget(el) : null;
-        const lt = ownLink || (!skipLinkedPage(el) && el.ownerDocument === document && !closestAcross(el, 'a[href]') ? cardLink(el) : null);
+        const pv = posterOnly(el);     // a poster video: its caption's link is not its page (E84)
+        const ownLink = !skipLinkedPage(el) && el.ownerDocument === document && !pv ? linkTarget(el) : null;
+        const lt = ownLink || (!skipLinkedPage(el) && el.ownerDocument === document && !pv && !closestAcross(el, 'a[href]') ? cardLink(el) : null);
         const lchain = lt ? domChain(el) : '', lpath = pagePath();
         let lfetched = false, lpage = null;
         const lskip = lt && !token.recheck && !videoPagePlays(lt.href) && areaRule('linkAreas', lchain, lpath) && Math.random() >= LINK_RECHECK;
