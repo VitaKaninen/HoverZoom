@@ -1304,3 +1304,18 @@ pictures coming up. Built as:
   Taking 90 % of what the line delivers is what makes the buffer grow, so a later skip is instant.
 - **Not built, on purpose:** the user's "drop clip samples when a clip page is skipped after ≤ 5" — clips are never
   sampled, and each format has its own line, so clips cannot slow the pictures.
+
+## Move mode (v0.555.0, user)
+
+The widgets move only from their right-click menu ("Move the widget…" → `moveStart('tw')`); a press on them
+never drags (user: the grab areas were a thin border; the move cursor went with them). Move mode (`mv`, one host
+inserted just before the widget's so the widget stays on top, in `ours()`):
+- the page dims (`.dim`, eats every press and wheel) and dashed lines mark the snap targets: the window's centre
+  lines, its edges, the status line (`usDock.STATUS_BAND`) and every other dock widget's box (`moveLines`, redrawn
+  on resize);
+- a panel (`.pn`, dark, rounded) says how it works, with Cancel / OK; Enter saves, Esc cancels. It sits in the
+  middle and moves to the bottom right, else the top left, whenever the widget comes within 24 px of it
+  (`movePanel`, a 150 ms tick and each drop: the dock's drag gives no callback per move);
+- the widget gets `.moving` (dashed outline, children `pointer-events:none`, so a press anywhere on it drags and no
+  button acts); the dock's `handle()` allows the drag only now. Snapping and Ctrl are the dock's.
+- Cancel writes back the `DOCK_KEY` store as it was at the start and `reload()`s the dock (each drop has saved).

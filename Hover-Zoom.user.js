@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.554.0
+// @version      0.555.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -8311,7 +8311,9 @@
         } catch (e) { return false; }
     }
 
+    let mv = null;      // move mode: { kind, host, root, lines, panel, spot, old, keys, resize, tick } (moveStart)
     function ours(node) {
+        if (mv && node === mv.host) return true;
         if (panelHost && (node === panelHost ||
             (panelHost.contains && panelHost.contains(node)))) return true;
         if (tw && node === tw.host) return true;
@@ -12329,7 +12331,7 @@
     const TW_HELP = '◀ ▶  previous / next picture (hold to repeat)\n' +
         'Scroll the wheel here to flip through them\n' +
         'Click the number to type where to go\n' +
-        'Right-click: options';
+        'Right-click: options, and Move to place it';
     let twGalOpen = false;      // a gallery is open: its own strip steps it, so the widget goes
     const TW_WHEEL_PAD = 4;     // px round the widget that still count as over it
     let twWheelAcc = 0;         // wheel travel not yet stepped on, px
@@ -12369,6 +12371,135 @@
         st.sites[pageHost()] = spec;
         st.last = spec;
         hzSet(DOCK_KEY, JSON.stringify(st));
+    }
+
+    // ---- move mode: the widgets move only from their right-click menu (user v0.555.0); the page dims, snap lines show, a panel explains.
+    const MV_SPOTS = ['c', 'br', 'tl'];     // where the panel sits: centre, else out of the widget's way
+    function moving(kind) { return !!mv && (!kind || mv.kind === kind); }
+    function mvRect() {
+        const el = mv && mv.kind === 'tw' && tw ? tw.host : null;
+        return el ? el.getBoundingClientRect() : null;
+    }
+    function moveStart(kind) {
+        if (mv) moveEnd(false);
+        if (kind === 'tw' && (!tw || tw.host.style.display === 'none')) return;
+        cancel();
+        hideTip();
+        galMenuHide();
+        const host = topHost(document.createElement('div'));
+        host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
+        const root = hzShadow(host);
+        const st = document.createElement('style');
+        st.textContent = '.dim{position:fixed;inset:0;background:rgba(0,0,0,.45)}' +
+            '.ln{position:fixed;pointer-events:none;border:0 dashed rgba(137,180,250,.85)}.ln.v{top:0;bottom:0;width:0;border-left-width:1px}.ln.h{left:0;right:0;height:0;border-top-width:1px}' +
+            '.ln.r{border-width:1px;border-radius:6px}' +
+            '.pn{position:fixed;box-sizing:border-box;width:min(360px,calc(100vw - 32px));padding:14px 16px 12px;background:#1e1e2e;border:1px solid #45475a;border-radius:12px;' +
+            'box-shadow:0 8px 28px rgba(0,0,0,.6);font:13px/1.5 system-ui,sans-serif;color:#cdd6f4;transition:opacity .15s ease}' +
+            '.pn.c{left:50%;top:50%;transform:translate(-50%,-50%)}.pn.br{right:16px;bottom:16px}.pn.tl{left:16px;top:16px}' +
+            '.pn h3{margin:0 0 6px;font:600 14px/1.3 system-ui,sans-serif;color:#cdd6f4}.pn ul{margin:0 0 12px;padding-left:18px;color:#bac2de}.pn li{margin:2px 0}' +
+            '.pn .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.pn .row.l{justify-content:flex-start;margin:-4px 0 12px}' +
+            '.pn button{all:unset;padding:5px 14px;border-radius:7px;background:#313244;border:1px solid #45475a;color:#cdd6f4;cursor:pointer;font:13px/1.3 system-ui,sans-serif}' +
+            '.pn button:hover{background:#45475a}.pn button.ok{background:#89b4fa;border-color:#89b4fa;color:#1e1e2e}.pn button.ok:hover{background:#b4befe}' +
+            '.pn button.on{border-color:#89b4fa;color:#89b4fa}';
+        root.appendChild(st);
+        const dim = document.createElement('div');
+        dim.className = 'dim';
+        ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (t) {
+            dim.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+        });
+        root.appendChild(dim);
+        const lines = document.createElement('div');
+        root.appendChild(lines);
+        const pn = document.createElement('div');
+        pn.className = 'pn c';
+        const h = document.createElement('h3');
+        h.textContent = 'Move the widget';
+        pn.appendChild(h);
+        const ul = document.createElement('ul');
+        ['Drag it anywhere on the screen.', 'It snaps to the dotted lines and to other widgets.', 'Hold Ctrl while dragging to place it freely.', 'Enter saves, Esc cancels.'].forEach(function (t) {
+            const li = document.createElement('li');
+            li.textContent = t;
+            ul.appendChild(li);
+        });
+        pn.appendChild(ul);
+        const row = document.createElement('div');
+        row.className = 'row';
+        const btn = function (text, cls, act) {
+            const b = document.createElement('button');
+            b.textContent = text;
+            if (cls) b.className = cls;
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+            b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); act(); });
+            return b;
+        };
+        row.appendChild(btn('Cancel', '', function () { moveEnd(false); }));
+        row.appendChild(btn('OK', 'ok', function () { moveEnd(true); }));
+        pn.appendChild(row);
+        pn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        root.appendChild(pn);
+        const before = kind === 'tw' ? tw.host : null;
+        if (before && before.parentNode) before.parentNode.insertBefore(host, before);
+        else document.documentElement.appendChild(host);
+        mv = { kind: kind, host: host, root: root, lines: lines, panel: pn, spot: 'c', old: kind === 'tw' ? hzGet(DOCK_KEY, '') : null };
+        mv.keys = function (e) {
+            if (e.key !== 'Enter' && e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            moveEnd(e.key === 'Enter');
+        };
+        mv.resize = function () { moveLines(); movePanel(); };
+        window.addEventListener('keydown', mv.keys, true);
+        window.addEventListener('resize', mv.resize);
+        mv.tick = setInterval(movePanel, 150);      // the widget moves by the dock's drag: keep the panel out of its way
+        if (kind === 'tw') tw.box.classList.add('moving');
+        moveLines();
+        movePanel();
+        dbg('move mode: ' + kind);
+    }
+    // The snap lines: the window's centre lines and the status line, its edges, and every other widget's box.
+    function moveLines() {
+        if (!mv) return;
+        const L = mv.lines, W = vpW(), H = vpH();
+        while (L.firstChild) L.firstChild.remove();
+        const ln = function (cls, css) { const d = document.createElement('div'); d.className = 'ln ' + cls; d.style.cssText = css; L.appendChild(d); };
+        ln('v', 'left:' + Math.round(W / 2) + 'px');
+        ln('h', 'top:' + Math.round(H / 2) + 'px');
+        ln('h', 'top:' + Math.round(H - usDock.STATUS_BAND) + 'px');
+        ln('v', 'left:1px'); ln('v', 'left:' + (W - 2) + 'px');
+        ln('h', 'top:1px'); ln('h', 'top:' + (H - 2) + 'px');
+        if (mv.kind === 'tw') document.querySelectorAll('[data-us-dock]').forEach(function (el) {
+            if (el === tw.host || el.hidden || el.style.display === 'none') return;
+            const r = el.getBoundingClientRect();
+            if (r.width && r.height) ln('r', 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px');
+        });
+    }
+    // The panel in the middle, moved to a corner when the widget comes near it.
+    function movePanel() {
+        if (!mv) return;
+        const r = mvRect(), pn = mv.panel;
+        if (!r) return;
+        const pad = 24, near = function (spot) {
+            pn.className = 'pn ' + spot;
+            const p = pn.getBoundingClientRect();
+            return r.right > p.left - pad && r.left < p.right + pad && r.bottom > p.top - pad && r.top < p.bottom + pad;
+        };
+        let spot = MV_SPOTS.find(function (k) { return !near(k); }) || 'c';
+        pn.className = 'pn ' + spot;
+        mv.spot = spot;
+    }
+    function moveEnd(ok) {
+        const m = mv;
+        if (!m) return;
+        mv = null;
+        clearInterval(m.tick);
+        window.removeEventListener('keydown', m.keys, true);
+        window.removeEventListener('resize', m.resize);
+        m.host.remove();
+        if (m.kind === 'tw' && tw) {
+            tw.box.classList.remove('moving');
+            if (!ok) { hzSet(DOCK_KEY, m.old || ''); tw.dock.reload(); }
+        }
+        dbg('move mode: ' + (ok ? 'kept' : 'cancelled'));
     }
 
     // First run: on top of Forum Stumbler's bar when it is on the page, the window's corner when not.
@@ -12460,7 +12591,8 @@
                 host.style.bottom = 'auto';
                 setTimeout(twNearAgain, 0);
             },
-            onDrag: function (on) { if (on) { hideTip(); cancel(); } } });
+            handle: function () { return moving('tw'); },      // only in move mode (user v0.555.0)
+            onDrag: function (on) { if (on) { hideTip(); cancel(); } else movePanel(); } });
         if (typeof GM_addValueChangeListener === 'function') {
             try {
                 GM_addValueChangeListener(DOCK_KEY, function (name, o, n, remote) { if (remote && tw) tw.dock.reload(); });
@@ -12614,10 +12746,11 @@
     function twCss() {
         return [
             ':host{all:initial}',
+            '.tw.moving{outline:2px dashed #89b4fa;outline-offset:3px}.tw.moving *{pointer-events:none}',
             '.tw{display:flex;flex-direction:column;align-items:stretch;box-sizing:border-box;border-radius:8px;',
             '--tw-row:' + VCTL_H + 'px;',
             'background:var(--bg);border:1px solid var(--border);box-shadow:var(--shadow);',
-            'font:13px/16px ' + usDock.FONT + ';color:var(--text);white-space:nowrap;cursor:move;',
+            'font:13px/16px ' + usDock.FONT + ';color:var(--text);white-space:nowrap;',
             'user-select:none;transition:opacity .15s ease}',
             '.tr{display:flex;align-items:center;justify-content:center;gap:' + NAV_GAP + 'px;height:var(--tw-row);padding:0 ' + TW_PAD + 'px}',
             '.tp{display:none}',
@@ -20836,6 +20969,7 @@
             item('Load all of a gallery\'s originals when it opens', !!cfg.galleryLoadAll, function () { galLoadAllSet(!cfg.galleryLoadAll); galMenuShow(x, y); });
             sep();
         }
+        if (!galCur && tw && tw.host.style.display !== 'none') item('Move the widget…', '✥', function () { galMenuHide(); moveStart('tw'); });
         item('All settings…', '⚙', function () { galMenuHide(); showPanel(); });
         if (galFly) { const gh = galFly.href; item('Open the gallery\'s page in a new tab', '↗', function () { galMenuHide(); openOriginal(gh); }); }
         if (galCur) item('Close the gallery', '✕', function () { galMenuHide(); galHide('menu'); });

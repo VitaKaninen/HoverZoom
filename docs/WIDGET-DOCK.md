@@ -12,6 +12,10 @@ folder: the `monkey-root` launch entry, `python -m http.server 8740 --directory 
 
 ## Behaviour (all decided by the user, 2026-09-22)
 
+- **Hover Zoom drags only in move mode** (user v0.555.0): its `handle()` returns `moving('tw')`, so a press on the
+  widget never drags; the widget's right-click menu "Move the widget…" starts `moveStart('tw')` (HZ
+  `docs/TOUR.md` "Move mode"). The dock itself is unchanged; Forum Stumbler and RNFP still drag freely.
+
 - **Anchors are only ever chosen by the user's drop.** Growth, pushes and window resizes never
   create or change one.
 - **Window anchor: three zones per axis** (start / centre / end thirds). The point measured depends on
