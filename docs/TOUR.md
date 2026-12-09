@@ -41,8 +41,10 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   Appearance → Widget colours: two sample widgets and three picture-mark samples over a sample preview, a picker per
   colour, one reset for everything). Tabs Dark / Light, and Gallery while *The gallery's widget has its own colours*
   (`galleryOwnColors`; `galScheme()`; the gallery set is the dark set with `widgetColors.gallery` over it). Below,
-  the picture marks (`markColors`, GALLERY.md "Picture mark colours"). Pointing at a colour's label blinks what it
-  paints black/red every 300 ms in the samples (user v0.541.0; *Button under the pointer* blinks the buttons).
+  the picture marks (`markColors`, GALLERY.md "Picture mark colours"). Pointing at a colour's label paints what it
+  paints red in the samples until the pointer leaves (user v0.542.0 dropped v0.541.0's blinking; *Button under the pointer*
+  reddens the buttons). The Gallery tab swaps the two widget samples for a gallery picture with its strip (`.gm`). The two
+  debug-only colours (`muted`, `done`) are not in the editor (user v0.542.0); they keep their defaults.
   `twPaint(el, scheme)` sets the CSS variables; `twCss()` is the one stylesheet, also worn by the samples. The
   gallery's strip always takes the dark set: it sits on the gallery's dark veil.
 - **The page row** (`◀ Page n / N ▶`, v0.321.0, user): a page is a screen of WHOLE pictures from the counter's own
@@ -63,7 +65,7 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   `/search-photos/standing/` is 27 galleries to 73 photos (27 %), so it keeps the widget.
   The idle pages (`twPg`, `{y, h}` only) are retaken with every count, including the one a late duplicate triggers,
   or the row judges a list the counter no longer shows.
-- **The idle widget always shows the start number** `twStartAt` (`twStartOf`: the first picture at or below the top of the screen; `1 / N` on arrival, `21 / 50` after Page ▶ past 20). The wheel button and the wheel over the widget open at that number; ▶ at number+1, ◀ at number−1 (wrapping) — `tourFromStart(dir, same)` (v0.316.0, user). `twWarmFirst` only warms entry 0, so a start elsewhere resolves cold. **→ / ← do the same as ▶ / ◀** (`tourKeyStart`, default on):
+- **The idle widget always shows the start number** `twStartAt` (`twStartOf`: the first picture at or below the top of the screen; `1 / N` on arrival, `21 / 50` after Page ▶ past 20). The wheel over the widget opens at that number; ▶ at number+1, ◀ at number−1 (wrapping) — `tourFromStart(dir, same)` (v0.316.0, user). `twWarmFirst` only warms entry 0, so a start elsewhere resolves cold. **→ / ← do the same as ▶ / ◀** (`tourKeyStart`, default on):
   window bubble phase, so a page that preventDefaults or stops → keeps it; not while focus is in a
   form control, media, or a slider/tab/menu role. Starting from a chosen picture = hover or pin it.
 - **The first picture is resolved on landing** (`twWarmFirst`, from `twRefresh` whenever the widget
@@ -88,7 +90,8 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   no key handler of its own (checked twice, 2026-09-22).
 - **The wheel over the widget steps** (`T41`, `E72`; v0.317.0 replaced the ⇅ reach and armed state,
   user: over a preview zooms, off it scrolls the page and closes a pinned window, over the widget
-  flips). `twWheelZone(x, y, TW_WHEEL_PAD)` tests the widget box. ⇅ click starts / closes.
+  flips). `twWheelZone(x, y, TW_WHEEL_PAD)` tests the widget box. The ⇅ button was removed (user v0.542.0): ◀ ▶ and
+  the wheel start a browse, ✕ / Esc / a click away close it.
   **Lit without a move** (v0.172.0): `twPtr` is the last pointer seen (move, trusted mouseover, wheel),
   saved to sessionStorage on `pagehide` and restored on the next page in the tab if <30 s old and the
   window is the same size; `twNearAgain()` re-tests it whenever the widget is shown or docked.

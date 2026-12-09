@@ -13,7 +13,7 @@ a good idea built in one place goes everywhere it makes sense.
 | A press away from a box goes only if the value changed, and does nothing else | `twAsk` (`twAskEatUntil`) | zoom box (`commitZoomField` in `onBoxDown`) | applied v0.426.0; teach box n/a (a dialog with its own buttons); rate box n/a (a menu: a press away closes it) | VIEWER.md zoom field |
 | Going to another page closes any preview first | `twPageBtn` | page row ◀ ▶ (both widgets), ↑ ↓, PageUp/PageDown, typed page / gallery | applied v0.426.0 (keys: user's answer); typed picture keeps the browse | TOUR.md page row |
 | ▶ with no page after says so | `galNoMore` | page widget's ▶ (`twNoMore`) | applied v0.426.0; ◀ at the first page: neither widget (not asked) | TOUR.md page row |
-| Tooltips via `setTip`, terse, none on ◀ ▶ | `setTip` | no `.title =` left; gallery ◀ ▶ lost theirs, ⇅ gained one | applied v0.426.0 (user) | VIEWER.md tooltips |
+| Tooltips via `setTip`, terse, none on ◀ ▶ | `setTip` | no `.title =` left; gallery ◀ ▶ lost theirs | applied v0.426.0 (user) | VIEWER.md tooltips |
 | One label per setting everywhere | — | Settings panel, right-click menu, manager menu, gallery buttons | applied v0.426.0 | SETTINGS.md |
 | Destructive buttons `confirm()` | miss log Clear | Reset to defaults, colours reset, request log Clear, rule-health Clear, learned-gallery Forget | applied v0.426.0; activity Clear and list-row ✕ n/a | SETTINGS.md |
 | One home per help text | ⓘ box (`galInfoShow`) | right-click menu's "Using the gallery" lines (duplicated, drifted) | replaced by a menu item opening ⓘ, v0.426.0 | GALLERY.md tooltips |

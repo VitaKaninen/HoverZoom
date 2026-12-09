@@ -943,7 +943,7 @@ about a second in Chrome, different in Firefox, and settable from neither CSS no
 `title`: `setTip(el, text)` now replaces every one of them, and `TIP_DELAY_MS` (300 ms) is what all
 of them wait — except a help tip given its own `delay` (the widget's, `TW_HELP_MS`, 1 s).
 
-- **A still pointer sends no `mouseleave`,** so a tip over a control the wheel is working (the ⇅
+- **A still pointer sends no `mouseleave`,** so a tip over a control the wheel is working (the old ⇅
   button) stayed up for ever (v0.171.0). Any `wheel` or `keydown` hides the tip (window capture);
   `twWheel` calls `hideTip()` itself, because its `stopImmediatePropagation` can outrank that listener.
 
@@ -957,7 +957,7 @@ of them wait — except a help tip given its own `delay` (the widget's, `TW_HELP
 - **Above the element by default, below only when there is no room**, clamped to the viewport; a tip
   below sits under the pointer and over whatever widget is docked beneath.
 - **Tips stay terse**, and ◀ ▶ have none on either widget — asked by the user 2026-09-23, reconfirmed v0.426.0 (the
-  gallery's had gained some in v0.424.0). ⇅ has one ("Start / stop the browse"); its icon does not say it.
+  gallery's had gained some in v0.424.0).
 - **`hideTip()` is called from `hideViewer()` and the top of `onBoxDown`.** A capture listener on
   `.box` calls `stopPropagation()`, so a `mousedown` on a non-control child never reaches that
   child's own listener — the tip's self-teardown cannot be relied on there.

@@ -600,7 +600,7 @@ Turn Endless back on afterwards.
      row; Saving → Convert to JPEG shows a row of format ticks with JPEG unticked and greyed out,
      Don't convert hides it; ? shows the help and a second
      press goes back to the tab you were on; reload with the panel open and it comes back on the same tab. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
-9b.6 **◀ ▶ have no tooltips** on either widget; ⇅ says "Start / stop browsing".
+9b.6 **◀ ▶ have no tooltips** on either widget; the widget has no ⇅ button (v0.542.0).
 9b.7 **Destructive buttons ask.** Settings → Reset to defaults, the request log's Clear, a learned-gallery Forget:
      each asks first; Cancel leaves everything as it was.
 9b.8 **Edit as text** on any Settings list. **Expect:** only the text box shows (no entry list or add row); Done
@@ -719,7 +719,7 @@ Turn Endless back on afterwards.
      outside). **Expect:** the picture shrinks into its thumbnail and a dark blue border stays round it, however you
      move, until the pointer is on that thumbnail; hovering another picture, the new preview is over the border, not
      under it. Start a browse from the widget's ▶: it flies out of its thumbnail, opaque all the way (v0.540.0).
-     Colours (v0.541.0): point at each colour's name: **Expect** the parts it paints blink black/red in the samples.
+     Colours (v0.541.0): point at each colour's name: **Expect** the parts it paints turn red in the samples and go back when the pointer leaves; no blinking. Tick the gallery box and open its tab: **Expect** a gallery picture with its strip instead of the two widgets; no debug-mode colours listed.
      Change *Frames and rings*: the gallery's picture frame, its ring in the gallery and this border take it; *Corner
      mark* only the corner marks; *Edge* only the widget. Tick *The gallery's widget has its own colours*: a Gallery tab
      appears and its colours change only the gallery's widget. Reset: everything back, the marks one dark blue. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.541.0
+// @version      0.542.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4033,7 +4033,6 @@
     const ICON_NOPLAY = ['M8 5.5v13l10-6.5z', 'M4.5 19.5l15-15'];
     const ICON_PREV = 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z';      // chevrons: only ▶ play is a solid triangle (user v0.529.0); same paths in Forum Stumbler
     const ICON_NEXT = 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z';
-    const ICON_WHEEL = 'M7 3l-4 5h3v13h2V8h3L7 3zm10 18l4-5h-3V3h-2v13h-3l4 5z';
     const ICON_CLOSE = 'M6.4 5L12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z';
     const ICON_RETRY = 'M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z';
     const ICON_FIND = 'M10 3a7 7 0 0 1 5.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-1 2h2v2h2v2h-2v2H9v-2H7V9h2V7z';
@@ -12298,7 +12297,7 @@
 
     let tw = null;              // { host, box, prev, count, next, dock, rect, near }
     let twPics = 0;             // pictures on the page by the cheap count, capped at 2
-    let twStartAt = 0;          // the index the idle widget shows and the wheel / ⇅ open at: the first picture on screen
+    let twStartAt = 0;          // the index the idle widget shows and the wheel opens at: the first picture on screen
     let twDoorN = 0;            // gallery covers on the page (settled doors); at TW_GAL_SHARE of all the widget hides
     const TW_GAL_SHARE = 0.3;
     let twTotal = -1;          // the real count: at load, when scrolling stops, and when the pointer nears the widget
@@ -12311,7 +12310,7 @@
     let twLoadTimer = 0;
     const TW_HELP_MS = 1000;    // the widget's help waits longer than a button's tip
     const TW_HELP = '◀ ▶  previous / next; hold to repeat\n' +
-        'Wheel over the widget flips; ⇅ starts or stops browsing\n' +
+        'Wheel over the widget flips\n' +
         'Click a number to type where to go\n' +
         'Drag to move; Ctrl: no snapping · right-click for options';
     let twGalOpen = false;      // a gallery is open: its own strip steps it, so the widget goes
@@ -12391,8 +12390,6 @@
         twHoldOn(prev, -1);
         twHoldOn(next, 1);
         const playB = playBtnMake('vbtn');
-        const wheel = mkVBtn(ICON_WHEEL, 'Start / stop browsing', twWheelClick);
-        wheel.classList.add('wheel');
         const load = document.createElement('span');
         load.className = 'load';
         const row = document.createElement('div');
@@ -12401,7 +12398,6 @@
         row.appendChild(count);
         row.appendChild(playB);
         row.appendChild(next);
-        row.appendChild(wheel);
         const dlb = document.createElement('span'), dlRingEl = dlRing();
         dlb.className = 'vbtn dlb';
         dlb.appendChild(dlRingEl);
@@ -12421,7 +12417,7 @@
         box.appendChild(pageRow);
         box.appendChild(row);
         sr.appendChild(box);
-        tw = { host: host, box: box, pageRow: pageRow, pgNum: pgNum, prev: prev, count: count, num: num, dup: dup, dead: deadEl, next: next, wheel: wheel, dl: dlb, dlRing: dlRingEl, load: load, dock: null, rect: null, near: false };
+        tw = { host: host, box: box, pageRow: pageRow, pgNum: pgNum, prev: prev, count: count, num: num, dup: dup, dead: deadEl, next: next, dl: dlb, dlRing: dlRingEl, load: load, dock: null, rect: null, near: false };
         // A pointer already resting where the widget appears sends no mousemove, only this.
         host.addEventListener('mouseover', function (e) { twNear(e.clientX, e.clientY); });
         host.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); galMenuShow(e.clientX, e.clientY); });
@@ -12626,7 +12622,6 @@
             '.tw .vbtn{box-sizing:border-box;height:24px;border-radius:5px;color:var(--text);background:var(--btn);border:1px solid var(--border)}',
             '.tw .vbtn:hover{background:var(--btnHover)}',
             '.tw .vbtn.faint:hover{background:var(--btn)}',
-            '.tw .vbtn.wheel.armed,.tw .vbtn.wheel.armed:hover{background:var(--accent);border-color:var(--accent);color:var(--bg)}',
             '.tw .vbtn.dlb{display:none}.tw .vbtn.dlb.on{display:flex}.tw .vbtn.dlb svg{width:18px;height:18px;fill:none}',
             PLAY_CSS,
         ]).join('');
@@ -12821,8 +12816,6 @@
             (left ? 'Skipped ' + leftOut + ' — Settings → Browse → Browsing includes. Hovering still plays them.\n' : '') + TW_HELP;
         tw.prev.classList.toggle('faint', !n);      // faint only with nothing to show; at either end a press wraps
         tw.next.classList.toggle('faint', !n);
-        tw.wheel.classList.toggle('faint', !n);
-        tw.wheel.classList.toggle('armed', !!(tour && tour.on && placed));
         const pg = twPagesNow() || twPg, np = pg.starts.length;
         const vk = vpW() + 'x' + vpH();
         if (pg.worthAt !== vk) { pg.worthAt = vk; pg.worth = pagesWorth(pg, vpW(), vpH()); }     // the list is retaken on every count, so this is fresh
@@ -12892,19 +12885,6 @@
         if (!r.width) return false;
         pad = Math.max(0, +pad || 0);
         return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
-    }
-
-    // The wheel button: close a running browse; start one at the pinned picture; else start at the first.
-    function twWheelClick() {
-        if (placed && view) {
-            if (tour && tour.on) { unplace(); return; }
-            if (!tour) tourStart();
-            tourTurnOn();
-            tourSync();
-            twSync();
-            return;
-        }
-        tourFromStart(1, true);
     }
 
     // Window capture, bound at boot so it runs before onPinWheel and galWheel: over the widget the wheel steps
@@ -13549,7 +13529,7 @@
         }, function () { if (twWarm === w) w.res = null; });
     }
 
-    // With nothing pinned: opens at the widget's number (`same`: the wheel and ⇅), one past / before it (▶ ◀), or at `index` (a typed number).
+    // With nothing pinned: opens at the widget's number (`same`: the wheel), one past / before it (▶ ◀), or at `index` (a typed number).
     async function tourFromStart(dir, same, index) {
         dir = dir < 0 ? -1 : 1;
         if (placed || twStarting || !siteEnabled() || CAPTCHA_HERE) return;
@@ -24000,8 +23980,8 @@
         // The widget colour editor: two sample widgets over a sample preview, a picker for each colour, light and dark pages apart.
         const WC_LABELS = [
             ['bg', 'Background'], ['border', 'Edge and button edges'], ['btn', 'Buttons'], ['btnHover', 'Button under the pointer'],
-            ['text', 'Numbers and arrows'], ['accent', 'Highlight (typing box, running ⇅)'], ['dup', 'Skipped: duplicates, clips or videos left out (2)'],
-            ['dead', 'Broken links ⚠'], ['muted', 'Pictures loaded (debug mode)'], ['done', 'All loaded (debug mode)']];
+            ['text', 'Numbers and arrows'], ['accent', 'Highlight (typing box, running slideshow)'], ['dup', 'Skipped: duplicates, clips or videos left out (2)'],
+            ['dead', 'Broken links ⚠']];
         const MARK_LABELS = [['mark', 'Frames and rings: the gallery’s picture, where it sits in the gallery, the border a closed preview leaves'],
             ['rim', 'The thin outer line of that border'], ['ready', 'Corner mark: loaded ahead']];
         function widgetColorsEditor() {
@@ -24066,7 +24046,14 @@
             sh.className = 'wcmocks';
             const msr = hzShadow(sh);
             const mst = document.createElement('style');
-            mst.textContent = twCss() + '.mocks{display:flex;gap:14px;align-items:flex-end}.tw{cursor:default}.pg,.count{cursor:default}';
+            mst.textContent = twCss() + '.mocks{display:flex;gap:14px;align-items:flex-end}.tw{cursor:default}.pg,.count{cursor:default}' +
+                '.gm{width:170px;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
+                'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6)}.gm[hidden],.mocks[hidden]{display:none}' +
+                '.gm .gp{height:82px;background:linear-gradient(135deg,#4c6a92 0%,#8fb3c9 45%,#e0c48a 75%,#b9785a 100%);background-size:cover;background-position:center}' +
+                '.gm .gs{display:flex;flex-direction:column;padding:3px 4px;background:var(--bg);color:var(--text);font:12px/1 system-ui,sans-serif}' +
+                '.gm .r{display:flex;align-items:center;justify-content:space-between;gap:4px;height:24px}' +
+                '.gm .b{flex:none;display:flex;align-items:center;justify-content:center;width:20px;height:22px;box-sizing:border-box;border-radius:5px;background:var(--btn);border:1px solid var(--border)}' +
+                '.gm .b svg{width:16px;height:16px;fill:currentColor}.gm .t{flex:1;text-align:center;white-space:nowrap}';
             msr.appendChild(mst);
             const mocks = document.createElement('div');
             mocks.className = 'mocks';
@@ -24107,33 +24094,38 @@
                     r.appendChild(c);
                 }
                 r.appendChild(mkVBtn(ICON_NEXT, null, noop));
-                const wh = mkVBtn(ICON_WHEEL, null, noop);
-                wh.classList.add('wheel');
-                if (running) wh.classList.add('armed');
-                r.appendChild(wh);
-                const ld = document.createElement('span');
-                ld.className = 'load' + (running ? ' done' : '');
-                ld.textContent = running ? 'all loaded' : '9 loaded';
-                r.appendChild(ld);
                 b.appendChild(pr);
                 b.appendChild(r);
                 mocks.appendChild(b);
                 return b;
             }
             const mA = mock(false), mB = mock(true);
+            const gm = document.createElement('div');
+            gm.className = 'gm';
+            const gp = document.createElement('div');
+            gp.className = 'gp';
+            gm.appendChild(gp);
+            const gs = document.createElement('div');
+            gs.className = 'gs';
+            [['Page 2 / 6'], ['5 / 17']].forEach(function (t) {
+                const r = document.createElement('div');
+                r.className = 'r';
+                const b = function (icon) { const e = document.createElement('span'); e.className = 'b'; e.appendChild(mkIcon(icon)); return e; };
+                const tx = document.createElement('span');
+                tx.className = 't';
+                tx.textContent = t[0];
+                r.appendChild(b(ICON_PREV)); r.appendChild(tx); r.appendChild(b(ICON_NEXT));
+                gs.appendChild(r);
+            });
+            gm.appendChild(gs);
+            msr.appendChild(gm);
             stage.appendChild(sh);
             dlg.appendChild(stage);
 
-            // Pointing at a colour blinks what it paints, black and red, until the pointer leaves.
-            let blinkT = 0;
-            const blinkStop = function () { clearInterval(blinkT); blinkT = 0; paintAll(); };
+            // Pointing at a colour paints what it paints red until the pointer leaves.
+            const blinkStop = function () { paintAll(); };
             const blinkOn = function (lab, apply) {
-                lab.addEventListener('mouseenter', function () {
-                    blinkStop();
-                    let n = 0;
-                    apply('#ff0000');
-                    blinkT = setInterval(function () { n++; apply(n % 2 ? '#000000' : '#ff0000'); }, 300);
-                });
+                lab.addEventListener('mouseenter', function () { paintAll(); apply('#ff0000'); });
                 lab.addEventListener('mouseleave', blinkStop);
             };
             const colourBox = function (into, text, value, onSet, apply) {
@@ -24158,7 +24150,7 @@
             WC_LABELS.forEach(function (lk) {
                 const key = lk[0] === 'btnHover' ? 'btn' : lk[0];      // the mock's buttons are not under the pointer: blink the buttons
                 inputs[lk[0]] = colourBox(grid, lk[1], null, function (v, save) { setColor(lk[0], v, save); }, function (c) {
-                    [mA, mB].forEach(function (el) {
+                    [mA, mB, gm].forEach(function (el) {
                         el.style.setProperty('--' + key, c);
                         ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + key, c); });
                     });
@@ -24177,7 +24169,10 @@
                     cfg.markColors = Object.assign({}, cfg.markColors || {}, { [lk[0]]: v });
                     paintAll();
                     if (save) saveSettings();
-                }, function (c) { marks.style.setProperty('--wc' + lk[0], c); });
+                }, function (c) {
+                    marks.style.setProperty('--wc' + lk[0], c);
+                    if (lk[0] === 'mark') { gm.style.setProperty('--hzb', c); gm.style.setProperty('--darkreader-border--hzb', c); }
+                });
             });
 
             function setColor(k, v, save) {
@@ -24192,6 +24187,10 @@
             function paintAll() {
                 twPaint(mA, scheme);
                 twPaint(mB, scheme);
+                twPaint(gm, 'gallery');
+                galMarkVars(gm);
+                gm.hidden = scheme !== 'gallery';
+                mocks.hidden = scheme === 'gallery';
                 stage.classList.toggle('light', scheme === 'light');
                 fake.style.border = cfg.borderWidth > 0 ? cfg.borderWidth + 'px solid ' + cfg.borderColor : 'none';
                 fake.style.borderRadius = CORNER_RADIUS + 'px';

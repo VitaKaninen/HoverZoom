@@ -37,7 +37,7 @@ only — no URLs, no page function names — so the user can paste it from a pri
   Bing 6 ms a step; Wikipedia list 4 ms; Guardian gallery ~1 ms. Page scrolling costs us <1% everywhere
   (`twRecount` ~0.15 ms an event); Flickr's own scripts blocked ~1 s during the same scroll. Commons (120 px
   thumbs) and Lemmy list pages show no widget — under the 128 px `tourMinDisplayed` floor, by design.
-  Harness: dispatch `WheelEvent`s at the ⇅ button's centre from `javascript_tool`; listen for
+  Harness: dispatch `WheelEvent`s at the widget's count from `javascript_tool`; listen for
   `hover-zoom:perf-report`. Screenshots of Claude's own tabs (pane, Claude in Chrome) are allowed since 2026-11-26.
 - **Everyone's side:** a `long-animation-frame` observer (Chrome/Edge 123+; the Browser pane lacks it)
   buckets script time in frames >50 ms by source — Hover Zoom (matched against our own stack URL),
