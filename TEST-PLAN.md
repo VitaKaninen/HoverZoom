@@ -531,12 +531,13 @@ Turn Endless back on afterwards.
      press ↓ (or PageDown). **Expect:** the preview closes and the next page shows. Again with a typed page number
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
      number still moves the browse instead.
-9b.1a **Two fullscreens** (v0.538.0, `G17`). Open a gallery, hover a picture, click it, press the preview's ⛶.
-     **Expect:** the picture fullscreen; close it (✕): the gallery is windowed again. Press the clicked picture's top
-     ⛶ (cells inside corners): **Expect** the gallery fullscreen; pin a preview, close it: still fullscreen; ↓ / ▶ on
-     the page row: still fullscreen. Press the bottom ⛶: browse fullscreen, its corners point in; press it again:
-     the browse closes, the gallery still fullscreen, and the button has not moved. Press the top ⛶: fullscreen ends,
-     the gallery stays open. Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
+9b.1a **Two fullscreens** (v0.539.0, `G17`). Open a gallery. Click the clicked picture once: **Expect** after a
+     moment the preview opens, flying out of its thumbnail; click again: it closes and flies back. Press the preview's
+     ⛶: the picture fullscreen; close it (✕): the gallery is windowed again. Double-click the clicked picture:
+     **Expect** the gallery fullscreen and no preview; pin a preview, close it: still fullscreen; ↓ / ▶ on the page
+     row: still fullscreen. Press ⛶ (bottom right): browse fullscreen, its corners point in; double-click the clicked
+     picture: the gallery's fullscreen is off but the preview stays fullscreen; close it: windowed gallery. Press ⛶
+     again, close it: back where it was. Double-click: fullscreen ends, the gallery stays open. Windowed, press the bottom ⛶: **Expect** the browse fullscreen and the gallery under it
      NOT fullscreen once it closes. With a fullscreen browse up, ✕ on the clicked picture once: **Expect** everything
      closes, back on the page of galleries. `f` does nothing (v0.474.0). Throughout, the thumbnails and the clicked picture
      keep one size windowed and fullscreen (only how many fit changes), and a corner drag resizes it in fullscreen too.
@@ -712,9 +713,10 @@ Turn Endless back on afterwards.
      sidebar's pictures, and ▶ steps through them. Off again: pinning a reply's picture and pressing → still browses
      the replies.
 
-11b.19 **Closing flies back** (v0.538.0, `E83`). Pin a picture, browse a few, close (✕ / Esc / a click outside).
-     **Expect:** the picture shrinks into its thumbnail and a blue border stays round it until you move the mouse
-     after a moment. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
+11b.19 **Closing flies back** (v0.538.0, v0.539.0, `E83`). Pin a picture, browse a few, close (✕ / Esc / a click
+     outside). **Expect:** the picture shrinks into its thumbnail and a dark blue border stays round it, however you
+     move, until the pointer is on that thumbnail. Start a browse from the widget's ▶: it flies out of its thumbnail.
+     Colours → change *Edge*: the gallery's picture frame and this border take it; Reset: both go back. The same from fullscreen, and in a gallery (to the gallery's thumbnail). A hover preview that
      closes does not fly.
 11b.20 **Closing past the page** (v0.538.0, `E83`). On a paged site, browse past the last picture into the next
      page's pictures, then close. **Expect:** the browser loads that page, scrolls to the picture and borders it;

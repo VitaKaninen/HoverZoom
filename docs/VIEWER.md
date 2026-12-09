@@ -1513,8 +1513,12 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   `leaveFull` relayouts it; a fullscreen being left by `restoreFull` stashes its rect in `backFullRect` first.
   `backGo` waits for `fullscreenchange` (≤ 800 ms) when the document is still leaving our fullscreen (`!galScreen`),
   or the target rect is the fullscreen page's. Then `backFly`: a `data-hz-pop` popover ghost `<img>` from the window's
-  rect to the picture's (`GAL_FLY_MS`), then `backMark`: a `#89b4fa` ring that follows scroll, dropped by a pointer
-  move after `BACK_MARK_MS`, a press, a key or the wheel (user asked for a border, not a blink). Video: border only.
+  rect to the picture's (`ghostFly`, `GAL_FLY_MS`), then `backMark`: a ring in the shared edge colour (`hzEdge`,
+  `docs/GALLERY.md` "One edge colour") with a light 1 px rim (dark blue alone vanished on dark pages), following
+  scroll, dropped only when the pointer is on that picture (user v0.539.0). Video: border only.
+- **Opening** (`arriveFly`, v0.539.0, user: show where a browse starts): `tourFromStart` flies a copy from the
+  thumbnail to the window, a task after `place()` so a caller's `enterFull` has run; the window fades in under it.
+  Hover previews never fly.
   Off screen (not a gallery cell): `scrollIntoView` centre first.
 - **`quick` (no flight)**: `twPageBtn`, a typed page/gallery, `galChainStep`'s switch, `galHide`, `bigChipOpen`, the
   page reset. The user wants a page step's close instant; a closing gallery takes its cells with it.

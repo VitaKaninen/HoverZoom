@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.538.0
+// @version      0.539.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6631,7 +6631,6 @@
 
     // ---- closing a pinned preview: the picture flies back to its place and keeps a border (user)
 
-    const BACK_MARK_MS = 1500;          // the border outlives pointer moves this long, then the next move takes it
     const LAND_KEY = 'hzLandOn';        // sessionStorage: {u: page, k: [addresses], t} for the picture a close went to
     let backMarkEl = null, backMarkOff = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
 
@@ -6667,15 +6666,19 @@
             try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* stays */ }
             r = el.getBoundingClientRect();
         }
-        const f = b.from;
-        if (!b.src || !f) { backMark(el); return; }
+        if (!b.src || !b.from) { backMark(el); return; }
+        ghostFly(b.src, b.from, r, 0.6, function () { backMark(el); });
+    }
+
+    // A copy of the picture flying between two rects over everything, then gone.
+    function ghostFly(src, f, r, endOpacity, done) {
         const h = document.createElement('div');
         h.setAttribute('popover', 'manual');
         h.setAttribute('data-hz-pop', '');
         h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:none;overflow:visible;' +
             'z-index:2147483647;pointer-events:none';
         const im = document.createElement('img');
-        im.src = b.src;
+        im.src = src;
         im.style.cssText = 'position:fixed;left:' + f.left + 'px;top:' + f.top + 'px;width:' + f.width + 'px;height:' + f.height + 'px;margin:0;' +
             'transform-origin:0 0;transition:transform ' + GAL_FLY_MS + 'ms ease,opacity ' + GAL_FLY_MS + 'ms ease';
         hzShadow(h).appendChild(im);
@@ -6683,11 +6686,19 @@
         try { h.showPopover(); } catch (e) { /* no popover API */ }
         void im.offsetWidth;
         im.style.transform = 'translate(' + (r.left - f.left) + 'px,' + (r.top - f.top) + 'px) scale(' + (r.width / f.width) + ',' + (r.height / f.height) + ')';
-        im.style.opacity = '0.6';
-        setTimeout(function () { h.remove(); backMark(el); }, GAL_FLY_MS + 20);
+        im.style.opacity = String(endOpacity);
+        setTimeout(function () { h.remove(); if (done) done(); }, GAL_FLY_MS + 20);
     }
 
-    // A border round the picture the window closed on, until the pointer moves after BACK_MARK_MS, a press, a key or the wheel.
+    // A browse that opens away from the pointer: the picture flies out of its thumbnail, so the start is seen (user).
+    function arriveFly(el) {
+        if (!el || !el.isConnected || !mediaEl || !box || !box.classList.contains('on')) return;
+        const f = el.getBoundingClientRect(), r = mediaEl.getBoundingClientRect();
+        if (!(f.width > 0 && f.height > 0 && r.width > 0) || f.bottom < 0 || f.top > vpH()) return;
+        ghostFly(el.currentSrc || el.src || (mediaEl === imgEl ? imgEl.currentSrc : ''), f, r, 0, null);
+    }
+
+    // A border round the picture the window closed on, until the pointer is on that picture (user); the shared edge colour.
     function backMark(el) {
         backMarkDrop();
         if (!el || !el.isConnected) return;
@@ -6695,31 +6706,30 @@
         h.setAttribute('popover', 'manual');
         h.setAttribute('data-hz-pop', '');
         const ring = document.createElement('div');
-        ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid #89b4fa;border-radius:4px;box-shadow:0 0 0 2px rgba(17,17,27,.7);pointer-events:none';
+        ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid ' + hzEdge().c + ';border-radius:4px;' +
+            'box-shadow:0 0 0 1px rgba(137,180,250,.75),0 0 8px 2px ' + hzEdge().g + ';pointer-events:none';     // a light rim: dark blue alone vanishes on a dark page
         hzShadow(h).appendChild(ring);
         h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible;' +
             'z-index:2147483647;pointer-events:none';
         document.documentElement.appendChild(h);
         try { h.showPopover(); } catch (e) { /* no popover API */ }
+        let r = null;
         const put = function () {
             if (!el.isConnected) { backMarkDrop(); return; }
-            const r = el.getBoundingClientRect();
+            r = el.getBoundingClientRect();
+            ring.style.display = r.width > 0 ? '' : 'none';
             ring.style.left = (r.left - 4) + 'px'; ring.style.top = (r.top - 4) + 'px';
             ring.style.width = (r.width + 8) + 'px'; ring.style.height = (r.height + 8) + 'px';
         };
         put();
-        const at = performance.now();
-        const move = function () { if (performance.now() - at > BACK_MARK_MS) backMarkDrop(); };
-        const end = function () { backMarkDrop(); };
+        const move = function (e) { put(); if (r && r.width > 0 && holds(r, e.clientX, e.clientY)) backMarkDrop(); };
         window.addEventListener('scroll', put, true);
         window.addEventListener('resize', put);
         document.addEventListener('mousemove', move, true);
-        ['mousedown', 'keydown', 'wheel'].forEach(function (t) { document.addEventListener(t, end, true); });
         backMarkOff = function () {
             window.removeEventListener('scroll', put, true);
             window.removeEventListener('resize', put);
             document.removeEventListener('mousemove', move, true);
-            ['mousedown', 'keydown', 'wheel'].forEach(function (t) { document.removeEventListener(t, end, true); });
         };
     }
     function backMarkDrop() {
@@ -13581,6 +13591,7 @@
         showViewer(res, pointer);
         place();
         twSync();
+        setTimeout(function () { requestAnimationFrame(function () { if (tour && tour.el === el) arriveFly(el); }); }, 0);     // after a caller's enterFull
         if (fromPage && el.isConnected) tourRest(el, displayed, myToken);
         else if (cutPre) tourRest(el, displayed, myToken, res);
         const now = tourEntries();
@@ -15241,7 +15252,9 @@
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
-    let galFullBtn = null, galCloseBtn = null, galScrBtn = null;      // the clicked picture's ⛶ (browse), ✕ and top ⛶ (gallery)
+    let galFullBtn = null, galCloseBtn = null;      // the clicked picture's ⛶ (the preview's fullscreen) and ✕
+    const GAL_DBL_MS = 300;             // a second release on the clicked picture this soon is a double click
+    let galTapTimer = 0, galTapAt = 0;
     const GAL_ROW_HIDE_MS = 1000;       // the pointer rests this long on the page row before the preview hides (user)
     let galRowSince = 0, galRowTimer = 0;
     let galGridM = null;                   // the rows the clicked picture last sat on: {h, pitch, n}
@@ -16492,11 +16505,22 @@
         if (host) host.style.visibility = on && left <= 0 ? 'hidden' : '';
     }
 
+    // The edge colour every frame of ours shares: the widget's own "Edge" colour (dark set) when the user set one, else #063685; privacy's tint over both.
+    function hzEdge() {
+        const t = privTint();
+        if (t) return { c: drKeep(t), g: drKeep('rgba(203,166,247,.55)') };
+        const own = ((cfg.widgetColors && cfg.widgetColors.dark) || {}).border;
+        const hex = /^#[0-9a-f]{6}$/i.test(own || '') ? own : '#063685';
+        const n = parseInt(hex.slice(1), 16);
+        return { c: drKeep(hex), g: drKeep('rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.55)'), hex: hex };
+    }
+
     // The corner picture's frame and the cell marks: Dark Reader's own rendering of #89b4fa, pinned so it does not convert it again.
     function galMarkVars(el) {
         if (!el) return;
-        const t = privTint();
-        [['hzm', t ? drKeep(t) : '#063685'], ['hzmg', t ? drKeep('rgba(203,166,247,.55)') : 'rgba(6,54,133,.55)']].forEach(function (v) {
+        const t = privTint(), b = hzEdge();
+        [['hzm', t ? drKeep(t) : '#063685'], ['hzmg', t ? drKeep('rgba(203,166,247,.55)') : 'rgba(6,54,133,.55)'],
+            ['hzb', b.c], ['hzbg', b.g]].forEach(function (v) {
             el.style.setProperty('--' + v[0], v[1]);
             ['bg', 'text', 'border'].forEach(function (t) { el.style.setProperty('--darkreader-' + t + '--' + v[0], v[1]); });     // Dark Reader's copy of the sheet reads these
         });
@@ -16544,7 +16568,7 @@
             'background:var(--btn);border:1px solid var(--accent);border-radius:4px;outline:none;cursor:text}' +
             '.strip .askw{display:block;white-space:nowrap;text-overflow:clip;font-size:11px;cursor:default}.strip .askw input.ask{width:3.5em;margin:0 3px}' +
             '.strip .t{cursor:text;flex:1 1 auto;min-width:0;padding:0 3px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}' +
-            '.strip.own{border:3px solid var(--hzm);box-shadow:0 0 14px 2px var(--hzmg),0 8px 22px rgba(0,0,0,.6)}' +
+            '.strip.own{border:3px solid var(--hzb);box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6)}' +
             '.strip.edit:not(.in){outline:2px dashed #f9e2af;outline-offset:3px}' +
             '.fly .strip{position:relative;z-index:auto;flex:none;width:auto;border:0;border-radius:0;box-shadow:none}' +
             '.fly.over .strip{position:absolute;left:0;right:0;bottom:0;background:rgba(17,17,27,.82)}.fly.overt .strip{top:0;bottom:auto}' +
@@ -16561,8 +16585,8 @@
             '.veil.on{opacity:1}' +
             '.blur{position:fixed;inset:0;backdrop-filter:blur(0) grayscale(0);transition:backdrop-filter ' + GAL_FADE_MS + 'ms ease}' +
             '.blur.on{backdrop-filter:blur(6px) grayscale(.6)}' +
-            '.fly{position:fixed;z-index:3;box-sizing:border-box;border:3px solid var(--hzm);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
-            'box-shadow:0 0 14px 2px var(--hzmg),0 8px 22px rgba(0,0,0,.6);transform-origin:0 0;cursor:pointer;pointer-events:auto}' +
+            '.fly{position:fixed;z-index:3;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
+            'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6);transform-origin:0 0;cursor:pointer;pointer-events:auto}' +
             '.fly{display:flex;flex-direction:column}' +
             '.fly.on{transition:transform ' + GAL_FLY_MS + 'ms ease,opacity ' + GAL_FLY_MS + 'ms ease}' +
             '.fly .pic{position:relative;flex:1 1 0;min-height:0}' +
@@ -18085,11 +18109,27 @@
         if (x) try { const p = x.call(document); if (p && p.catch) p.catch(function () { /* stays */ }); } catch (e) { /* stays */ }
     }
 
-    // Top ⛶ on the clicked picture: the gallery's fullscreen on and off; off leaves any fullscreen preview too (user).
+    // A click on the clicked picture opens or closes the preview; a double click is the gallery's fullscreen (user).
+    function galPicTap() {
+        const now = performance.now();
+        if (galTapTimer && now - galTapAt < GAL_DBL_MS) { clearTimeout(galTapTimer); galTapTimer = 0; galScreenToggle(); return; }
+        galTapAt = now;
+        clearTimeout(galTapTimer);
+        galTapTimer = setTimeout(function () { galTapTimer = 0; galPreviewToggle(); }, GAL_DBL_MS);
+    }
+    function galPreviewToggle() {
+        if (!galCur) return;
+        if (placed) { unplace(); return; }
+        const at = galFullAt(galCur);
+        dbg('gallery: click on the picture, browse from picture ' + (at + 1), { of: galCur.pics.length });
+        tourFromStart(1, true, at);
+    }
+
+    // The gallery's fullscreen on and off; never touches the preview's (user: no crossover).
     function galScreenToggle() {
-        if (screenFull()) { if (galScreen) galScreenLeave(); else leaveFull(); }
-        else if (galCur) { galScreenOn(); galRefit(); }
-        galFullSync();
+        if (!galScreen) { if (galCur) { galScreenOn(); galRefit(); } return; }
+        if (fullPrev) { galScreenDone(); return; }      // the preview keeps the screen; closing it then leaves
+        galScreenLeave();
     }
 
     // ✕ on the clicked picture: everything closes at once, back to the page (user; was one level a press, v0.475.0).
@@ -18097,20 +18137,14 @@
         galHide('hole');
     }
 
-    // The clicked picture's ⛶ ⛶ ✕ icons and tips for what a press does now.
+    // The clicked picture's ⛶ and ✕ icons and tips for what a press does now.
     function galFullSync() {
-        const b = galFullBtn, x = galCloseBtn, g = galScrBtn, sl = fullActive(), sf = screenFull();
-        const IN = 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6', OUT = 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6';
+        const b = galFullBtn, x = galCloseBtn, sl = fullActive();
         if (x) setTip(x, 'Close the gallery and everything open over it');
-        if (g && g.__hzPath) {
-            g.__hzPath.setAttribute('d', sf ? IN : OUT);
-            setTip(g, sf ? 'Leave fullscreen' + (sl ? ' (the preview closes too)' : '') : 'Gallery fullscreen');
-        }
         if (!b) return;
         const p = b.__hzPath;
-        if (p) p.setAttribute('d', sl ? IN : OUT);
-        setTip(b, sl ? 'Stop browsing fullscreen' + (galScreen ? '; the gallery stays fullscreen' : '')
-            : 'Browse fullscreen, from the picture in the preview (else the first on this page)');
+        if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
+        setTip(b, sl ? 'Leave the fullscreen preview' : 'Fullscreen preview, from the picture in the preview (else the first on this page)');
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -18166,8 +18200,8 @@
     function galInfoShow(btn) {
         const b = btn.getBoundingClientRect();
         galMenuShow(b.left, b.top, [
-            ['The picture in the corner', 'click: close · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
-            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · browse fullscreen, from the picture in the preview (else the first on this page) · close the gallery'],
+            ['The picture in the corner', 'click: open or close the preview · double-click: fullscreen on and off · drag: move · drag a corner: resize (Ctrl: no snapping) · right-click: settings'],
+            ['⤓ ⛶ ✕', 'save every picture of this gallery not saved yet (once its page is read; never the rest of the endless queue) · the preview fullscreen, from the picture in the preview (else the first on this page) · close the gallery and everything over it'],
             ['↗', 'open the gallery\'s page in a new tab'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
             ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
@@ -19428,28 +19462,19 @@
             function () { galDownloadAll(href); }, null, true);
         const xb = galCloseBtn = tool('✕', '', galCloseStep);
         xb.addEventListener('mouseenter', galFullSync);
-        const icon = function (b, grid) {
+        const icon = function (b) {
             const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
             svg.setAttribute('viewBox', '0 0 24 24');
             svg.setAttribute('class', 'fsi');
             fp.setAttribute('fill', 'none'); fp.setAttribute('stroke', 'currentColor'); fp.setAttribute('stroke-width', '2.4');
             fp.setAttribute('stroke-linecap', 'round'); fp.setAttribute('stroke-linejoin', 'round');
             svg.appendChild(fp);
-            if (grid) {     // the gallery's: four cells inside the corners
-                const gp = document.createElementNS(NS, 'path');
-                gp.setAttribute('d', 'M9.5 9.5h2v2h-2zM12.5 9.5h2v2h-2zM9.5 12.5h2v2h-2zM12.5 12.5h2v2h-2z');
-                gp.setAttribute('fill', 'currentColor'); gp.setAttribute('stroke', 'none');
-                svg.appendChild(gp);
-            }
             b.appendChild(svg);
             b.__hzPath = fp;
             b.addEventListener('mouseenter', galFullSync);
         };
         const fb = galFullBtn = tool('', '', function () { galFullStart(); }, low);
-        icon(fb, false);
-        const gb = galScrBtn = tool('', '', function () { galScreenToggle(); });
-        bar.insertBefore(gb, xb);
-        icon(gb, true);
+        icon(fb);
         pw.addEventListener('mouseenter', galFullSync);
         galFullSync();
         pw.appendChild(bar);
@@ -20622,7 +20647,7 @@
         galStripPlace();
     }
 
-    // A press on the clicked picture: a click closes the gallery; dragged, it moves the picture with any attached strip, or from a corner resizes it (its own shape kept); both snap unless Ctrl is held, and the drop is saved.
+    // A press on the clicked picture: a click opens or closes the preview (twice: gallery fullscreen); dragged, it moves the picture with any attached strip, or from a corner resizes it (its own shape kept); both snap unless Ctrl is held, and the drop is saved.
     function galEditDown(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -20677,7 +20702,7 @@
         const up = function () {
             window.removeEventListener('mousemove', move, true);
             window.removeEventListener('mouseup', up, true);
-            if (!on) { if (!corner) galHide('hole'); return; }
+            if (!on) { if (!corner) galPicTap(); return; }
             if (!galEdit) return;
             galEditStop(true);
             if (dock) galDock(dock);
@@ -24096,6 +24121,7 @@
                 fake.style.borderRadius = CORNER_RADIUS + 'px';
                 twTheme();
                 if (galSt) twPaint(galSt.el, 'dark');
+                [galHost, galTopHost, galFlyHost].forEach(galMarkVars);
             }
             function draw() {
                 const p = twPalette(scheme);

@@ -702,10 +702,12 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   (`galMove`, `galFlyZ`), at the end of `layout()` (a page step swaps the picture under a still pointer: it must start
   hidden), of `galStripText` (the row resizes) and after the corner picture's flight (`galFlyOut`, endless switching). A pinned preview's bar buttons and zoom cluster shift left off
   the corner picture and the strip (`barFlyShift` in `layoutChrome`), or they sit under something raised over them.
-- **A left click or middle press on it closes** (v0.294.0: middle had stopped closing once the hole
-  left the card — the document handler's middle branch only `preventDefault`s presses on our layer;
-  the `.fly` listener closes and sets `galMidAt` so `galMidEat` eats the auxclick). Left closes on
-  release without a 4 px move (`galEditDown`), since a drag moves it.
+- **A left click opens or closes the preview, a double click is the gallery's fullscreen** (user v0.539.0; a left
+  click closed the gallery v0.294.0–v0.538.0). On release without a 4 px move (`galEditDown` → `galPicTap`), since a
+  drag moves it; the click waits `GAL_DBL_MS` (300 ms) for a second (`galPreviewToggle`: `unplace`, else
+  `tourFromStart` at `galFullAt`), and a second cancels it for `galScreenToggle` (the press's activation still
+  covers `requestFullscreen`). **A middle press closes the gallery** (v0.294.0: the `.fly` listener closes and sets
+  `galMidAt` so `galMidEat` eats the auxclick).
 - **Tooltips:** short ones on the picture's buttons (⤓ ↗ ✕ ⛶ ⓘ, Endless mode, Show all galleries; user v0.423.0
   reversed v0.339.0's none), none on the picture, its corners or ◀ ▶ (user v0.426.0, as the page widget). The full
   help is the ⓘ box (`galInfoShow`), its one home; the right-click menu opens it ("What the buttons and numbers mean").
@@ -786,7 +788,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   `?page=2`: the same 10 loaded in 2-5 ms, an unloaded control file 325 ms. The disk cache keeps them
   across pages there, so loading originals a page ahead is worth it in Chrome; other browsers' cache
   settings decide for themselves, and the `nextwarm` rows answer that per browser.
-- **Picture tools** (`galToolsBuild`, user v0.328.0, `G10`): ⤓ ⛶ ✕ in `.tools` (the gallery's ⛶, v0.538.0), ⛶ in `.tools.low` (bottom-right, v0.366.0; in fullscreen it leaves) (v0.365.0: ↗ moved to the right-click menu;
+- **Picture tools** (`galToolsBuild`, user v0.328.0, `G10`): ⤓ ✕ in `.tools`, ⛶ in `.tools.low` (bottom-right, v0.366.0; in fullscreen it leaves) (v0.365.0: ↗ moved to the right-click menu;
   ⛶ `galFullStart` asks `requestFullscreen` inside the press — a later call has no user activation — then
   `twGoTo(0)` / `tourFromStart(1, true, 0)` and `enterFull` once the preview is up; ✕ = `galHide('hole')`) inside the clicked
   picture's `.pic`, inset `GAL_HD + 4` from the right so the invisible resize corner stays reachable.
@@ -1157,6 +1159,10 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   (`user` false) never holds. Endless never wraps: at the queue's ends it stops for good, note "… of the last/first
   gallery" (none with the stop off), and the strip's ▶ (◀) is faint (`picOn`/`picBack`). No note on a switch (a
   "Gallery n of N" one was dropped: it read as the endstop).
+- **One edge colour** (`hzEdge`, user v0.539.0): the clicked picture's frame, the detached strip's border (`--hzb`,
+  `--hzbg`) and the close border (`backMark`) take the widget colours' dark *Edge* when the user set one, else
+  `#063685`; privacy's tint over all. Reset in the colour editor clears it, and `paintAll` re-runs `galMarkVars` (the
+  user found the gallery's border kept a changed colour after Reset). The cell marks keep `--hzm`.
 - **Gallery fullscreen** (`galScreen`, `G17`, user v0.470.0): only `galScreenOn` sets it — the clicked picture's top ⛶
   (`galScreenToggle`). `enterFull` no longer does (v0.538.0, user: entering a fullscreen picture must not make the
   gallery fullscreen; before, any fullscreen entered with a gallery open belonged to it). `fullPrev`/`fullActive()` stay the *preview's* fullscreen; `screenFull()` (either) is what gallery layout,
@@ -1164,10 +1170,11 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `exitFullscreen`, scroll lock kept); `galScreenLeave` (Esc in `onPinKey`, `galHide`) and
   `onFullChange` with no fullscreen element (the browser's own Esc) end it. Never key gallery layout off `fullActive()`:
   with no preview up it is false while the screen is still the gallery's.
-- **Two ⛶ and ✕ on the clicked picture** (user v0.538.0: one button doing two jobs moved out from under the pointer
-  when it left fullscreen; before, v0.475.0, ⛶ never left fullscreen and ✕ backed out one level). Top ⛶ (`galScrBtn`,
-  four cells inside its corners, between ⤓ and ✕): `galScreenToggle` — `screenFull()` → leave (`galScreenLeave`, else
-  `leaveFull` for a fullscreen preview alone); windowed → `galScreenOn`. Bottom ⛶ (`galFullStart`) only the browse:
+- **⛶ and ✕ on the clicked picture; the gallery's fullscreen is the double click** (user v0.538.0: one button doing
+  two jobs moved out from under the pointer when it left fullscreen; v0.539.0: the top ⛶ it then got went for the
+  double click). The two fullscreens never cross (user): `galScreenToggle` on → `galScreenOn` (the document is
+  already fullscreen under a fullscreen preview: only the flag); off under a fullscreen preview → `galScreenDone`
+  (flag only, the preview keeps the screen); else `galScreenLeave`. ⛶ (`galFullStart`) only the preview:
   `fullActive()` → `leaveFull`, else `galDocFull()` asks the document fullscreen inside the press (a later
   `enterFull` has no user activation), then a browse from `galFullAt` and `enterFull`; no browse → `galDocFullDrop`.
   ✕ (`galCloseStep`) = `galHide('hole')`: everything at once. `galFullSync` draws each ⛶'s corners in while what it
