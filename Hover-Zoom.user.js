@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.543.0
+// @version      0.544.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2554,8 +2554,17 @@
     // What this element is actually showing right now — the only URL that exists for it without a probe.
     function shownUrl(el) {
         if (el.tagName === 'IMG') return el.currentSrc || el.src;
-        if (el.tagName === 'VIDEO') return el.currentSrc || el.src || null;
+        if (el.tagName === 'VIDEO') return el.currentSrc || el.src || (posterOnly(el) ? el.poster : null);
         return backgroundUrl(el);
+    }
+
+    // A <video> that has loaded nothing and names no source, only a poster: a still until the site's click builds its player (E84).
+    function posterOnly(v) {
+        if (!v || v.tagName !== 'VIDEO' || !v.getAttribute('poster') || v.currentSrc || v.getAttribute('src')) return false;
+        if (v.networkState !== 0 && v.networkState !== 3) return false;
+        const ss = v.getElementsByTagName('source');
+        for (let i = 0; i < ss.length; i++) if (ss[i].getAttribute('src')) return false;
+        return true;
     }
 
     function blocked(url) {
@@ -8390,7 +8399,7 @@
         if (!n || !n.querySelectorAll) return null;
         const vs = n.querySelectorAll('video');
         for (let i = 0; i < vs.length; i++) {
-            if (gifLike(vs[i])) continue;
+            if (gifLike(vs[i]) || posterOnly(vs[i])) continue;
             const r = vs[i].getBoundingClientRect();
             if (r.width < 2 || r.height < 2) return vs[i];
         }
@@ -8419,7 +8428,7 @@
         const vids = document.getElementsByTagName('video');
         for (let i = 0; i < vids.length; i++) {
             const v = vids[i].getBoundingClientRect();
-            if (v.width < 2 || v.height < 2) continue;   // not laid out; contains nothing
+            if (v.width < 2 || v.height < 2 || posterOnly(vids[i])) continue;   // not laid out, or only a poster: contains nothing
             if (gifLike(vids[i])) {
                 out.push({ what: 'clip, ' + secsOf(vids[i]), rect: v, gif: true, el: vids[i] });
                 continue;
@@ -8476,7 +8485,7 @@
     // Returns WHY a real player on THIS page covers this element, or null.
     function playerSurfaceReason(el) {
         const own = el.closest && el.closest('video');
-        if (own && own !== el && !gifLike(own)) return 'inside a <video>';
+        if (own && own !== el && !gifLike(own) && !posterOnly(own)) return 'inside a <video>';
         const over = overVideoSurface(el);
         if (over) return 'over a laid-out <video> rectangle (' + over + ')';
         let n = el;
@@ -8500,7 +8509,7 @@
         const vids = document.getElementsByTagName('video');
         for (let i = 0; i < vids.length; i++) {
             const r = vids[i].getBoundingClientRect();
-            if (r.width < 2 || r.height < 2) return true;
+            if ((r.width < 2 || r.height < 2) && !posterOnly(vids[i])) return true;
         }
         return false;
     }
@@ -9429,6 +9438,7 @@
     // The first gate that refuses this element, named with the setting behind it; null when none does.
     function refusal(el) {
         let why;
+        if (el.tagName === 'VIDEO' && posterOnly(el)) return blocked(el.poster) ? 'its poster URL matches the block list' : null;
         if (el.tagName === 'VIDEO') {
             if (!videoPreviewsOn()) return 'a <video>, and playing is stopped in this tab (the bar\'s play button)';
             if (teaserFor(el)) return 'a card\'s teaser clip: its picture previews the full video';

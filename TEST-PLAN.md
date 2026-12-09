@@ -600,6 +600,7 @@ Turn Endless back on afterwards.
      row; Saving → Convert to JPEG shows a row of format ticks with JPEG unticked and greyed out,
      Don't convert hides it; ? shows the help and a second
      press goes back to the tab you were on; reload with the panel open and it comes back on the same tab. The gallery's menu ends with "ⓘ What the buttons and numbers mean", which opens the ⓘ box.
+9b.5w **Wikipedia video** (v0.544.0, `E84`): on en.wikipedia.org/wiki/Red_panda hover the bamboo video. **Expect** the poster in the preview, then the video playing (1920×1080); dismiss it and click the page's video: **Expect** Wikipedia's own player opens. Local copy: `test-pages/wiki-video.html`.
 9b.6 **◀ ▶ have no tooltips** on either widget; the widget has no ⇅ button (v0.542.0).
 9b.7 **Destructive buttons ask.** Settings → Reset to defaults, the request log's Clear, a learned-gallery Forget:
      each asks first; Cancel leaves everything as it was.
