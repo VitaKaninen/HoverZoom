@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.556.0
+// @version      0.557.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15460,6 +15460,7 @@
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
     let galCloseBtn = null;      // the clicked picture's ✕
+    const GAL_TAP_SLOP = 10;            // px a press on the clicked picture may travel and still be a click
     const GAL_DBL_MS = 300;             // a second release on the clicked picture this soon is a double click
     let galTapTimer = 0, galTapAt = 0;
     const GAL_ROW_HIDE_MS = 1000;       // the pointer rests this long on the page row before the preview hides (user)
@@ -20826,8 +20827,9 @@
         dbg('gallery: corner picture pressed', { corner: corner || 'none: a drag moves it, a click closes the gallery', hit: t0 ? t0.tagName + (t0.className && t0.className.baseVal === undefined ? '.' + t0.className : '') : '?',
             rows: M.n, rowH: Math.round(M.h), pitch: Math.round(M.pitch), k: galFly.k, asp: +asp.toFixed(3), cached: !!galGridM, box: Math.round(u0.w) + '×' + Math.round(u0.h), screen: W + '×' + H });
         const rowY = function (t, k) { return GAL_GAP + Math.max(0, Math.min(M.n - k, M.pitch ? Math.round((t - GAL_GAP) / M.pitch) : 0)) * M.pitch; };
+        let far = false;
         const move = function (ev) {
-            if (!edit) return;
+            if (!edit) { if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) > GAL_TAP_SLOP) far = true; return; }
             if (!on) {
                 if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 4) return;
                 on = true;
@@ -20854,10 +20856,13 @@
             l = Math.max(GAL_GAP, Math.min(W - GAL_GAP - w, l));
             galUnitPut({ x: l, y: t, w: w, h: h });
         };
-        const up = function () {
+        const up = function (ev) {
             window.removeEventListener('mousemove', move, true);
             window.removeEventListener('mouseup', up, true);
-            if (!on) { if (!edit) galPicTap(); return; }
+            if (!on) {
+                if (!edit && !far && Math.hypot(ev.clientX - st.x, ev.clientY - st.y) <= GAL_TAP_SLOP) galPicTap();
+                return;
+            }
             if (!galEdit) return;
             galEditStop(true);
             movePanel();

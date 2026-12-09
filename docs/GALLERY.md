@@ -1083,6 +1083,12 @@ page loads of the site (`splitVisit` at boot), whichever ends first; each push-b
 This is back-off logic without a request log, against REQUEST-LOG.md's rule — the user asked for it directly.
 Test: `test-pages/split-save.html` (TESTING.md "Clips and videos fixture" for the `/big/` route).
 
+## A dragged press on the clicked picture is no click (v0.557.0, user)
+
+Outside move mode, `galEditDown` calls `galPicTap()` only if the press never travelled over `GAL_TAP_SLOP` (10 px,
+user's figure) from where it went down — checked per press, so a double click needs both presses still. Without it a
+press-and-drag opened or closed the preview.
+
 ## The strip never leaves the picture (v0.556.0, user)
 
 Docking the strip against the picture, taking it off on its own and the "join them?" question are retired
