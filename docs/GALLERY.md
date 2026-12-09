@@ -715,7 +715,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
 - **Tooltips:** short ones on the picture's buttons (⤓ ↗ ✕ ⓘ, Fullscreen, Endless; user v0.423.0
   reversed v0.339.0's none). Plain words: what it does, and where to set it up (⤓ names Settings → Saving). They go by
   themselves once read (`wTip`, user v0.552.0: they stayed too long; the page widget's too), none on the picture, its corners or ◀ ▶ (user v0.426.0, as the page widget). The full
-  help is the ⓘ box (`galInfoShow`), its one home; the right-click menu opens it ("What the buttons and numbers mean").
+  help is the ⓘ box (`galInfoShow`), its one home.
 - **The menu stays over the raised picture**: `galTopHost` is in `<html>` after `<body>`, so it is over everything
   in `<body>`; `galMenuShow` also moves it last in `<html>` before showing (v0.339.0: the menu was under the
   picture and the strip while the pointer was on them).
@@ -726,9 +726,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   finds a non-inert page element after our first layer in `<body>` and moves our layers, and our own widget
   and panel if they were behind it, after it. It skips the move while a clip plays (a moved `<video>` pauses).
   z max − 1 is never safe for a layer the user must reach: a page at z max beats it wherever it sits.
-- **Right-click = our menu** (`galMenuShow`, `.menu` in the layer; also on the strip): ✓ toggles for
-  `galleryChips`, `galleryTicks`,
-  `gallerySavedMarks` (also in Settings → Galleries), `galleryMiddle`, then Close the gallery.
+- **Right-click = our menu** (`galMenuShow`, `.menu` in the layer; also on the strip). **Nothing the picture already
+  has** (user v0.559.0: Endless's three states, ↗ the page, ✕ close and ⓘ help were dropped as repeats). Left: Load
+  all, Endless (only with no gallery open: then no box shows it), Move…, All settings.
   Closed by any press outside it or Esc.
 - **Move or resize, always on** (user v0.303.0: snapping made the old lock-in mode and its ✓ / ✕
   unneeded): a drag of the picture moves the unit; a drag from a corner resizes it (the picture's
@@ -1059,6 +1059,14 @@ A queue that ends clean is still a pointer toast (`dlqEndSay`).
   the tab (`recording()`), so a later ⤓ there queues them again.
 - Doors' rings exist only on doors carrying a ▦ chip (the chip's pill is where they go); a gallery queued from a
   door without one has no door ring.
+
+## Where the next preview starts (v0.559.0, user)
+
+A pinned preview of a gallery picture leaves `set.at` on it, and the next start (widget ◀ ▶ / wheel via
+`galStartAt`, the picture's click via `galFullAt`) begins there. `startForget` clears it (`set.at = -1` → the page's
+first) `START_FORGET_MS` (10 s) after `unplace`, or at once when the pointer clears the close border (`backMark`).
+A new pin sets it again and stops the timer. On a plain page the start is `twStartOf` (top of the screen) and has no
+memory to forget.
 
 ## Downloads manager (v0.558.0, user 2026-12-09)
 

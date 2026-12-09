@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.558.0
+// @version      0.559.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6648,6 +6648,7 @@
         enableWheelZoom();
         if (!tour) { tourStart(); tourSync(); }     // a tour begun from the widget brings its own
         if (galCur && galOwns(active)) { const i = galShownAt(galCur); if (i >= 0) { galCur.at = i; galPageNote(galCur); } }
+        clearTimeout(startForgetT);
         reflow();       // the controls appear with `placed`, and minFrameW() grows with them
         layout();
         showBar();
@@ -6665,6 +6666,8 @@
         try { if (fullActive()) leaveFull(); } finally { unplacing = false; }
         placed = false;
         tourEnd();
+        clearTimeout(startForgetT);
+        startForgetT = setTimeout(startForget, START_FORGET_MS);
         drag = null;
         tap = null;
         box.classList.remove('placed', 'drag');
@@ -6676,6 +6679,15 @@
     }
 
     // ---- closing a pinned preview: the picture flies back to its place and keeps a border (user)
+
+    // The next start forgets the closed preview's picture: after START_FORGET_MS, or once the pointer clears its border (user v0.559.0).
+    const START_FORGET_MS = 10000;
+    let startForgetT = 0;
+    function startForget() {
+        clearTimeout(startForgetT);
+        startForgetT = 0;
+        if (galCur && !placed) galCur.at = -1;
+    }
 
     const LAND_KEY = 'hzLandOn';        // sessionStorage: {u: page, k: [addresses], t} for the picture a close went to
     let backMarkEl = null, backMarkOff = null, backMarkPut = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
@@ -6770,7 +6782,7 @@
         };
         put();
         backMarkPut = put;
-        const move = function (e) { put(); if (r && r.width > 0 && holds(r, e.clientX, e.clientY)) backMarkDrop(); };
+        const move = function (e) { put(); if (r && r.width > 0 && holds(r, e.clientX, e.clientY)) { backMarkDrop(); startForget(); } };
         window.addEventListener('scroll', put, true);
         window.addEventListener('resize', put);
         document.addEventListener('mousemove', move, true);
@@ -16826,7 +16838,6 @@
             '.fly .tools span:hover{background:#313244;color:var(--hzacc,#89b4fa)}' +
             '.fly .tools span.on:not(.fd){background:#313244;color:var(--hzacc,#89b4fa);opacity:1}' +
             '.fly .fsi{display:block;width:14px;height:14px;flex:none}.fly .tools .dn{font-weight:normal}.fly .tools .dn:not(:empty){margin-left:5px}' +
-            '.fly .endl.br{left:auto;right:' + (GAL_HD + 4) + 'px;align-items:flex-end}' +
             '.fly .tools span{pointer-events:auto}' +
             '.fly .tools span:not(.fd){opacity:.6;transition:opacity .15s ease}.fly:hover .tools span:not(.fd){opacity:1}' +     // ✕ ⛶ rest at 60 %, as the preview's ✕ (user)
             '.fly .tools .fd,.fly .endl>*,.fly .endl>.hzst{opacity:0;pointer-events:none;transition:opacity .15s ease}' +
@@ -18293,12 +18304,10 @@
         else galHqAhead(set);
     }
 
-    // Where ⛶ starts: the gallery picture in the preview, else the first picture of the page on screen.
+    // Where the picture's click starts: the gallery picture in the preview, else the remembered one (galStartAt), else the page's first.
     function galFullAt(set) {
         const k = galShownAt(set);
-        if (k >= 0) return k;
-        const p = set.pages && set.pages[set.page];
-        return p ? p[0] : 0;
+        return k >= 0 ? k : galStartAt(set);
     }
 
     // ⛶ on the clicked picture: a switch, not an action — previews pinned or opened in a gallery go fullscreen while it is on (user).
@@ -18401,12 +18410,9 @@
         [fk, lb, info, tab].forEach(function (b) {
             ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { b.addEventListener(t, eat); });
         });
+        bar.appendChild(fk);        // Fullscreen above Endless, bottom-left (user v0.559.0)
         bar.appendChild(lb);
         pw.appendChild(bar);
-        const br = document.createElement('div');
-        br.className = 'endl br';
-        br.appendChild(fk);
-        pw.appendChild(br);
         const top = document.createElement('div');
         top.className = 'endl top';
         top.appendChild(info);
@@ -18424,7 +18430,7 @@
             ['Fullscreen', 'ticked, previews you open here fill the screen; flipping it switches the open one too'],
             ['↗', 'open the gallery\'s page in a new tab · right-click: copy its address'],
             ['R  P  D', 'memory: RAM held, full-size pictures preloaded for the next steps (estimate), disk this site stores · spelled out while the picture is hovered'],
-            ['Right-click', 'settings (Load all is there), and open the gallery\'s page in a new tab'],
+            ['Right-click', 'Load all, moving and sizing this picture, and all settings'],
             ['Page row ◀ ▶', 'a page of thumbnails back or on, closing any preview · with G: pressed (endless), a whole gallery · ↑ ↓, PageUp / PageDown always step pages'],
             ['Picture row ◀ ▶', 'browse, one picture back or on · also ← → and the wheel over the widget (over a preview the wheel zooms) · hold to repeat'],
             ['Numbers', 'click one to type where to go: a page, a gallery (endless: click P: or G: to press it, click the pressed one to type), a picture on the picture row · Enter or a click away goes there if you changed it; Esc, or a click away with nothing changed, does nothing · + = still being read'],
@@ -21181,23 +21187,13 @@
         m.appendChild(xb);
         if (galCur || (galMarksHere() && galSiteOn())) {
             label('Galleries');
-            if (galCur) {       // the Endless box's three states
-                const on = !!cfg.galleryEndless;
-                item('Endless mode', { radio: on && !galLast }, function () { if (on) galLastSet(false); else galEndlessSet(true); galMenuShow(x, y); });
-                item('Endless mode: stop after this gallery (Last)', { radio: on && galLast }, function () { if (!on) galEndlessSet(true); galLastSet(true); galMenuShow(x, y); });
-                item('Endless mode off', { radio: !on }, function () { if (on) galEndlessSet(false); galMenuShow(x, y); });
-            } else item('Endless mode', !!cfg.galleryEndless, function () { galEndlessSet(!cfg.galleryEndless); galMenuShow(x, y); });
+            if (!galCur) item('Endless mode', !!cfg.galleryEndless, function () { galEndlessSet(!cfg.galleryEndless); galMenuShow(x, y); });     // open, the picture's own box has it (user v0.559.0)
             item('Load all of a gallery\'s originals when it opens', !!cfg.galleryLoadAll, function () { galLoadAllSet(!cfg.galleryLoadAll); galMenuShow(x, y); });
             sep();
         }
         if (!galCur && tw && tw.host.style.display !== 'none') item('Move the widget…', '✥', function () { galMenuHide(); moveStart('tw'); });
         if (galCur && galFly) item('Move and size the gallery picture…', '✥', function () { galMenuHide(); moveStart('gal'); });
         item('All settings…', '⚙', function () { galMenuHide(); showPanel(); });
-        if (galFly) { const gh = galFly.href; item('Open the gallery\'s page in a new tab', '↗', function () { galMenuHide(); openOriginal(gh); }); }
-        if (galCur) item('Close the gallery', '✕', function () { galMenuHide(); galHide('menu'); });
-        if (galFly) item('What the buttons and numbers mean', 'ⓘ', function () {      // the ⓘ box is the one home of the gallery's help
-            galInfoShow({ getBoundingClientRect: function () { return { left: x, top: y, right: x, bottom: y }; } });
-        });
         if (galTopHost.nextSibling) document.documentElement.appendChild(galTopHost);     // last in the tree: over the raised picture, which shares its z
         m.hidden = false;
         const b = m.getBoundingClientRect();
