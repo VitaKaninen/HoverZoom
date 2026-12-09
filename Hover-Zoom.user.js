@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.564.0
+// @version      0.565.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -20473,10 +20473,10 @@
     const DL_NOTE_MS = 8000;
     const DL_CSS = ':host{all:initial}' +
         '.w{position:relative;width:400px;min-width:300px;max-width:calc(100vw - 8px);max-height:min(75vh,600px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e1e2e;color:#cdd6f4;overflow:hidden;' +
+        'border:1px solid #45475a;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.55);font:12px/16px system-ui,sans-serif}' +
         '.grip{position:absolute;bottom:0;width:14px;height:14px;z-index:2}.grip.l{left:0;cursor:nesw-resize}.grip.r{right:0;cursor:nwse-resize}' +
         '.grip.r::after,.grip.l::after{content:"";position:absolute;bottom:3px;width:7px;height:7px;border-bottom:2px solid #6c7086}.grip.r::after{right:3px;border-right:2px solid #6c7086}.grip.l::after{left:3px;border-left:2px solid #6c7086}' +
         '.bd{flex:1 1 auto;min-height:0}.go .dl.off{background:#45475a;color:#a6adc8}' +
-        'border:1px solid #45475a;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.55);font:12px/16px system-ui,sans-serif}' +
         '.hd{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid #313244;cursor:move;user-select:none}' +
         '.hd .ti{font-weight:600}.hd .sp{flex:1}' +
         '.hd .clr{flex:none;margin-left:10px;padding:1px 8px;border:1px solid #585b70;border-radius:4px;color:#cdd6f4;cursor:pointer;user-select:none}.hd .clr:hover{background:#313244}' +
@@ -20509,7 +20509,7 @@
         '.j.ok .t{color:#a6e3a1}.j.ok .bar i.pd{background:#a6e3a1}.j.bad .t{color:#f38ba8}' +
         '.j .bar{display:flex}.j .bar i{flex:none;height:100%}.j .bar i.pd{background:var(--hzacc,#89b4fa)}.j .bar i.pf{background:#f38ba8}' +
         '.j .nt{color:#f9e2af;font-size:11px;margin-top:2px}.j .nt:empty{display:none}' +
-        '.fl{margin-top:4px;display:flex;flex-direction:column;cursor:default;max-height:300px;overflow:auto;overscroll-behavior:contain}.fl:empty,.fl[hidden]{display:none}' +
+        '.fl{margin-top:4px;display:flex;flex-direction:column;cursor:default}.fl:empty,.fl[hidden]{display:none}' +
         '.fr{display:flex;align-items:center;gap:6px;padding:2px 0}' +
         '.fr img{width:28px;height:28px;object-fit:cover;border-radius:3px;flex:none;background:#313244}' +
         '.bt{flex:none;cursor:pointer;color:var(--hzacc,#89b4fa);padding:1px 4px;border-radius:3px;user-select:none;white-space:nowrap}.bt:hover{background:#45475a}' +
@@ -20847,16 +20847,18 @@
         dlOnes().forEach(function (o) { ents.push({ k: 'o:' + o.id, made: o.made, one: o }); });
         svRows.forEach(function (r) { ents.push({ k: 'r:' + r.made + r.name, made: r.made + 1e12, row: r }); });     // in flight: on top
         ents.sort(function (a, b) { return b.made - a.made; });
+        W.empty.hidden = ents.length > 0;
+        if (W.list.firstChild !== W.empty) W.list.insertBefore(W.empty, W.list.firstChild);
+        let prev = W.empty;
         ents.forEach(function (e) {
             live.add(e.k);
             let b = W.blocks.get(e.k);
             if (!b) { b = e.row ? { el: e.row.el } : e.job ? dlJobBlock(e.job) : dlOneBlock(e.one); W.blocks.set(e.k, b); }
-            W.list.appendChild(b.el);       // in order
+            if (b.el !== prev.nextSibling) W.list.insertBefore(b.el, prev.nextSibling);       // moved only when out of place, or the list's scroll is lost
+            prev = b.el;
             if (e.job) dlJobPaint(b, e.job);
         });
         W.blocks.forEach(function (b, k) { if (!live.has(k)) { b.el.remove(); W.blocks.delete(k); } });
-        W.empty.hidden = ents.length > 0;
-        W.list.insertBefore(W.empty, W.list.firstChild);
         dlWinPlace();
     }
 
@@ -20903,7 +20905,7 @@
         [top, bar, t, nt, cq, fl].forEach(function (e) { el.appendChild(e); });
         fl.__act = function () { /* a press in the list never folds it */ };
         el.__act = function () { if (dlOpen.has(job.id)) dlOpen.delete(job.id); else dlOpen.add(job.id); dlPaint(); };
-        return { el: el, pause: pause, stop: stop, x: x, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, cq: cq, cqt: cqt, sig: '' };
+        return { el: el, pause: pause, stop: stop, x: x, retry: retry, pd: pd, pf: pf, t: t, nt: nt, fl: fl, cq: cq, cqt: cqt, rows: null };
     }
 
     // One file's word, colour class and buttons, from its state and its job's: Saved green, Downloading blue, Pending grey, Paused yellow, Cancelled and Failed red.
@@ -20967,33 +20969,50 @@
         setTip(b.t, open ? 'Click: hide the list' : 'Click: list every file');
         b.fl.hidden = !open;
         const prog = open ? dlqMap(DLQ_PROG, job.id) : {}, urls = open ? dlqMap(DLQ_URL, job.id) : {};
-        const sig = open ? JSON.stringify([st, halt, errs, asks, prog, urls]) : '';
-        if (sig === b.sig) return;
-        b.sig = sig;
-        while (b.fl.firstChild) b.fl.firstChild.remove();
-        if (!open) return;
-        for (let i = 0; i < st.length; i++) {
+        if (!open) { if (b.rows) { b.rows = null; while (b.fl.firstChild) b.fl.firstChild.remove(); } return; }
+        const old = b.rows || new Map(), rows = new Map(), keep = new Set();
+        let prev = null;
+        for (let i = 0; i < st.length; i++) {      // a row is rebuilt only when its own file changed, in place, or the list's scroll is lost
             const c0 = st[i];
             if (c0 === '5' || asks[i] === '5') continue;
             const c = asks[i] != null && asks[i] !== '0' && asks[i] !== '8' ? asks[i] : c0;      // asked for, not yet taken: shown as asked
-            const it = job.items[i] || {}, e = errs[i] || {}, r = document.createElement('div');
             const again = (asks[i] === '0' || asks[i] === '8') || ((c === '0' || c === '1') && !!errs[i]);
+            const rs = JSON.stringify([c, halt, again, errs[i] || null, prog[i] || 0, urls[i] || '']);
+            let o = old.get(i);
+            if (!o || o.sig !== rs) {
+                const nr = { r: dlFileRow(job, i, c, halt, again, errs[i] || {}, prog[i], urls[i]), sig: rs };
+                if (o && o.r.parentNode === b.fl) o.r.replaceWith(nr.r);
+                o = nr;
+            }
+            rows.set(i, o);
+            keep.add(o.r);
+            const want = prev ? prev.nextSibling : b.fl.firstChild;
+            if (o.r !== want) b.fl.insertBefore(o.r, want);
+            prev = o.r;
+        }
+        Array.from(b.fl.children).forEach(function (r) { if (!keep.has(r)) r.remove(); });
+        b.rows = rows;
+    }
+
+    // One file's row in an open entry: thumbnail, name, bar while downloading, state word, its buttons.
+    function dlFileRow(job, i, c, halt, again, e, p, url0) {
+        {
+            const it = job.items[i] || {}, r = document.createElement('div');
             const fs = dlFileState(c, halt, again);
             r.className = 'fr ' + fs.k;
             const im = document.createElement('img');
             im.loading = 'lazy';
             try { im.src = new URL(it.thumb, it.base || job.href).href; } catch (x) { /* no thumbnail */ }
             r.appendChild(im);
-            const url = urls[i] || e.url || it.direct || it.link || dlAbs(it.thumb, it.base || job.href);
+            const url = url0 || e.url || it.direct || it.link || dlAbs(it.thumb, it.base || job.href);
             const nm = document.createElement('div'), nn = document.createElement('span'), sw = document.createElement('span');
             nm.className = 'nm';
             nn.className = 'mid';
             let base = '';
             try { base = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || ''); } catch (x) { base = ''; }
             dlMidName(nn, base || '#' + (i + 1));
-            setTip(nn, '#' + (i + 1) + '\n' + url + (urls[i] ? '\nSaved as: ' + saveName(url, job.href) : '') + '\nRight-click: its address, file name and page');
+            setTip(nn, '#' + (i + 1) + '\n' + url + (url0 ? '\nSaved as: ' + saveName(url, job.href) : '') + '\nRight-click: its address, file name and page');
             nm.appendChild(nn);
-            const p = prog[i];
             if (fs.k === 'run') {
                 const pb = document.createElement('div'), pi = document.createElement('i');
                 pb.className = 'pb' + (p > 0 ? '' : ' wait');
@@ -21032,7 +21051,7 @@
                 if (e.n >= 2 && !job.page) btn('Page', 'bt', 'Open the gallery’s page and scroll to this picture, to see what is wrong with it', function () { dlqFindOpen(job, i, e); });
             }
             btn('✕', 'x', 'Take it off the list' + (fs.k === 'run' || fs.k === 'dim' ? '; it is not downloaded' : ''), function () { dlqItems(job, [i], '5'); });
-            b.fl.appendChild(r);
+            return r;
         }
     }
     function dlAbs(u, base) { try { return new URL(u, base).href; } catch (e) { return u || ''; } }

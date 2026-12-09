@@ -1133,7 +1133,11 @@ vanish after 4 s; the widget's ring is always shown.
 - **The window** (user v0.564.0): wholly on screen (`dlWinPlace`), resized from either bottom corner (`dlWinResize`,
   `dlWinSize`; the opposite edge stays — the browser's `resize` grew rightwards and `dlWinPlace` then shifted it back,
   so it ran from the pointer); the list scrolls under an open gallery (`panelOwns` counts `dlHost`, or `galWheel`
-  eats the wheel). Right-click: the page can be copied as well as opened.
+  eats the wheel). Right-click: the page can be copied as well as opened. **One scroller, `.bd`**: the file list has
+  no height cap of its own, so a taller window shows more files. **Paints never rebuild what did not change**
+  (v0.565.0): `dlWinPaint` moves a block only when out of place, `dlJobPaint` keeps each file's row (`b.rows`, keyed
+  by index, `dlFileRow`) and replaces it only when its own state/progress changed — a full rebuild each progress
+  write (1 s) reset the scroll to the top, by wheel and by the bar alike.
 - **Rate:** `dlSpin` turns the widget's and the doors' rings once per saved picture (Web Animations, skipped while
   one turn runs).
 - Fixture: `door-search.html` now keeps menu commands in `window.__menu` (`__menu.Downloads()` opens the window).

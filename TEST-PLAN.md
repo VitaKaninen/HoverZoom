@@ -619,6 +619,8 @@ Turn Endless back on afterwards.
      tick all three and Download: **one** entry, the page you are on does not move; the entry also holds the other
      pictures of the gallery's page. In the open gallery, scroll the Downloads list with the wheel; drag either bottom
      corner: it resizes and stays under the pointer; it opens wholly on screen. Right-click a file: copy its page.
+     (v0.565.0) While files download, expand an entry and scroll down its files, by wheel and by dragging the bar:
+     it stays where you left it (it jumped back to the top). Make the window taller: the file list fills it.
 9b.5j **Move mode** (v0.560.0). Gallery picture → right-click → Move and size. **Expect:** dashed lines at once (no
      drag needed), the picture bright and the rest dim, no flashing while the pointer crosses it. Drag: any edge snaps
      to any line; a corner sizes it freely, snapping to lines; Ctrl held: no snap, and Ctrl never closes the gallery.
