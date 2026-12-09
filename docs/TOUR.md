@@ -1258,7 +1258,8 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
   row before ▶ (user v0.528.0: left of next; the widget hides in a gallery). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
   status-bar button, no button on the clicked picture (user). Space toggles it while a preview is pinned (a clip with no
   slideshow keeps Space as its own play/pause). Right-click ▶: `playAsk()`, a box to type the seconds; its host is in
-  `ours()` (or the preview's press-off-closes eats the outside press) and its input in `capOwns()` (or 0 - + zoom).
+  `ours()` (or the preview's press-off-closes eats the outside press; the gallery's hole test asks `ours()` too — the box
+  opens over the clicked picture, and a press in it closed the gallery as a press on the hole until v0.547.0) and its input in `capOwns()` (or 0 - + zoom).
 - **Every step restarts the wait** (`playStepped()` at the end of `tourGo`), the user's too. A step that went
   nowhere (a seam hold, `STEP_GAP_MS` after a user press) re-arms — `playAfter()`, which first waits out `wallBusy`:
   a step at a list's end runs `tourWall` async, and before v0.528.0 nothing re-armed after it, so the slideshow sat
