@@ -475,6 +475,16 @@ one is up. That is also what `GM_addValueChangeListener` has always done for ano
 `openPanel()` carries `.body`'s `scrollTop` across the rebuild, or a ⊘ press throws the reader
 back to the top of the panel.
 
+## Dark Reader is switched off inside our UI (v0.560.0, user: "make sure we are always protecting our GUI")
+
+`hzShadow` → `drGuard(root)`: a `MutationObserver` on the root's children sets `media="not all"` and `sheet.disabled`
+on every `<style>` whose class holds `darkreader` (its sync copies, inline and override sheets sit beside ours), and
+disables every adopted sheet (we adopt none); `topRestack` re-runs it (`drOffAll`), since adopting fires no mutation.
+Our UI is dark already, so our own sheets and inline colours then stand as written. Why: the move-mode panel's
+buttons came out white under Dark Reader, after the var-copy fixes below kept missing new UI. The `--darkreader-*`
+copies and `paintOver` below are kept (harmless). Checked in the pane against a fake `style.darkreader` and adopted
+sheet only; not yet against a real Dark Reader. Filter / Filter+ mode inverts the whole page and nothing here helps.
+
 ## Dark Reader and the widgets (v0.406.0)
 
 Dark Reader copies a shadow root's stylesheet into a `style.darkreader--sync` sheet beside it, rewriting `var(--bg)` to

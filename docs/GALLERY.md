@@ -1091,8 +1091,30 @@ vanish after 4 s; the widget's ring is always shown.
   (30 days) goes. **Clear history** (`dlClearHistory`) leaves running and paused jobs.
 - **Privacy:** entries made in privacy mode carry `priv` and go once privacy mode is off; Forget (`forgetSince` →
   `dlForget`) drops history made since then. The keys stay `STORE_FREE_PREFIX` (the queue must cross tabs).
-- **Failures:** an entry with failures expands on click (`dlOpen`); right-click a failed picture or a failed single →
-  `dlMenuShow`: address and file name (copy), its page (open). `dlEat` routes `contextmenu` to `__menu`.
+- **An entry** (v0.560.0, user): ✕ (left) cancels and drops it, then Pause / Resume (also Resume for a cancelled one);
+  a click on it lists **every** file (`dlOpen`, `.fl` scrolls at 300 px): state, **Retry** on any saved, failed or
+  left-out one (a saved one saves again; the browser's default `uniquify` gives the second copy a new name), ✕ takes
+  it off the list (state `5`: never downloaded, not counted, its row hidden). The user's case: pause a gallery, take
+  off the big movie, resume. Right-click any row → `dlMenuShow`: address and file name (copy), its page (open).
+  `dlEat` routes `contextmenu` to `__menu`. A single save's entry has ✕ too (`hzDel(DL_ONE + id)`).
+- **Retry / remove from any tab** (`dlqItems(job, idx, '0'|'5')`): a running job (`dlqActive`) is asked through
+  `DLQ_RETRY` / `DLQ_RM` and its working tab takes them (`dlqTakeAsks` → `d.retry` / `d.remove`, which cuts an
+  in-flight item by `ctl.i`; `mark` never overwrites a `5`); a paused, cancelled or finished job is written at once
+  by the asking tab (nobody else writes it then), and a retry clears `ended`. `dlqTick` counts a job with asks waiting
+  as work. Before v0.560.0 a finished job's Retry failed was never taken (it had nothing left, so no tab ran it).
+- **No "open the downloads folder" / "show on disk"**: a userscript has no API for either (`GM_download` returns no
+  file id; the browser's `downloads.show` is the extension's, not exposed to scripts). Asked of the user v0.560.0.
+- **Clear history** sits left of ✕ with a border (misclicks closing the window, user). It asks first, in a row under
+  the header, with **Also take the saved ⤓ marks off every picture, on every site** (`dlClearMarks`: `hzDel` of
+  `GAL_SAVED_KEY` and `GAL_SAVEDFROM_KEY`, the marks on this page and the open gallery's `.svd`s).
+- **Everything else on the page needs the page scrolled to its bottom** (v0.560.0, user), or lazy and endless pages
+  hide most of it. Ticked with the page more than half a screen from its bottom (`dlPageAtEnd`), a red note under the
+  ticks says so. Download then: the window stays, Download becomes **Cancel**, `dlScanStart` scrolls 0.9 screen per
+  `DL_SCAN_STEP_MS` (60) until at the bottom with the height unchanged `DL_SCAN_QUIET_MS` (1.5 s; cap
+  `DL_SCAN_MAX_MS` 2 min, then what loaded), sets `galSelfScrollAt` each step (or an open gallery closes), then
+  `dlPageAll` and scrolls back to where the user was. Cancel or closing the window: nothing is queued, a failed
+  history entry explains (`long`: wraps), both ⤓ blink red twice (`dlBlinkRed`) and their tips start "Not
+  downloaded: …" (`dlFailWhy`) until the window opens again. `dlScan`/`dlFailWhy` are `var`: `dlPaint` runs at boot.
 - **Rate:** `dlSpin` turns the widget's and the doors' rings once per saved picture (Web Animations, skipped while
   one turn runs).
 - Fixture: `door-search.html` now keeps menu commands in `window.__menu` (`__menu.Downloads()` opens the window).
@@ -1138,8 +1160,8 @@ picture: `docs/TOUR.md` "Move mode".
 ## Endless (v0.359.0, user; INTERACTION.md `G12`)
 
 `cfg.galleryEndless` (remembered; ☐ Endless at the clicked picture's bottom-left (Show all galleries, `galleryEndlessViewed` / `galEndlessViewedSet`, only in the menu and Settings since v0.433.0 (user), tip `GAL_ALL_TIP`: the traffic it costs),
-one word, swapped on hover for "Endless mode" / "Show all galleries" (`.s`/`.l`; user v0.424.0: keep it short, they
-run the picture very small); ⓘ ↗ top-left (`.endl.top`), `galEndlessBuild`. ✕ and ⛶ rest at 60 %, full while the picture is hovered (user v0.427.0, as the preview's ✕); every
+one word, its tip says the rest (user v0.560.0: the hover swap to "Endless mode" / "Fullscreen mode" is gone;
+v0.424.0: keep it short, they run the picture very small); ⓘ ↗ top-left (`.endl.top`), `galEndlessBuild`. ✕ and ⛶ rest at 60 %, full while the picture is hovered (user v0.427.0, as the preview's ✕); every
 other button there and ⤓ is hidden until the picture is hovered, then fully shown (`.fd`; user v0.424.0). The readout
 always shows. ⤓ greyed (page not read yet) is by colour, never opacity, or it fights the fade. Also the
 right-click menu and the panel; on by default since v0.387.0, user). Code: `galEndless` … `galInfoShow`, after `galPageStep`.

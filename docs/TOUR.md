@@ -1328,3 +1328,17 @@ the corner handles are hidden (`.hd.mv`). The panel's **Portrait / Landscape** (
 sample shape (0.75 / 1.5) and lay the picture out at that shape's place; `galSave` writes the drop into `rec.sp.p` or
 `rec.sp.l` (`{x, ex, gy}`), which `galGridBox` lays over the shared fields. Leaving puts the real `asp` back and
 `galRefit()`s; Cancel first writes back `GAL_ANCHOR_KEY` as it was.
+
+**Free again** (v0.560.0, user: "snap and resize it to any gridline, like it used to be"): in move mode a drag snaps
+any edge to any line drawn (`galBoxSnap`), a corner sizes it freely, its shape kept, the moving edge snapping to the
+nearest line (`galSnapTo`), Ctrl for no snapping. The lines drawn are exactly `galLines` (window edges, `GAL_GAP`
+margins, centre, `galAnchorRows` row tops/bottoms/gap middles). The drop saves `sp.p`/`sp.l` = `{f: 1, k, x, y, ex, ey,
+h}` (`h` left out when both y edges sit on lines, so the size follows them); `galFreeRec` → `galCornerRect` places it
+with `galPlace`, and `galLayout` lays the rows around it (`galBars`) instead of fitting it to whole rows. A place
+saved before v0.560.0 (no `f`) still uses `galGridBox`.
+- In move mode the picture stays raised over the preview (`galFlyZ`) and `mvUnder()` runs right after each
+  `galSlot`: a 150 ms tick later, the dim flashed over the picture as the pointer crossed it (user v0.559.0).
+  `moveStart('gal')` raises it at once, so the lines show before the first drag.
+- A Ctrl tap closes a peek gallery (`galKeyDown`) — not in move mode, where Ctrl is free placing (user pressed Ctrl,
+  the gallery closed). Closing the gallery (`galHide`) or the widget hiding (`twRefresh`) in move mode is
+  `moveEnd(false)`: nothing set is kept.

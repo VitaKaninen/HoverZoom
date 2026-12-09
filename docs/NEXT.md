@@ -6,6 +6,12 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **v0.560.0 (2026-12-09), not live-tested by the user: TEST-PLAN 9b.5i, 9b.5j, 9b.5k.** Asked the user: a userscript
+  cannot open the downloads folder or show a file on disk (GALLERY.md "Downloads manager"); offered opening the
+  browser's own Downloads page instead (unverified that the manager can open `chrome://downloads`). The gallery
+  hover blink fix (VIEWER.md, cover kept until `imgEl` loads) is a guess — the pane would not open a gallery to
+  watch it; ask for the `cover kept` debug lines if it still blinks. The Dark Reader guard is unchecked against a
+  real Dark Reader.
 - **Handoff 2026-12-09 (session hit 363k; user's batch, built v0.550.0–v0.556.0; last question to the user: none open):** focus rules gone (E82), timing box +
   250 ms row fade, gallery picture's ☐ Fullscreen / line icons / short self-hiding tips (`wTip`), closed gallery's card
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md

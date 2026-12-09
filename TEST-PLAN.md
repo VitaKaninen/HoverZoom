@@ -604,6 +604,29 @@ Turn Endless back on afterwards.
      middle-click save stays listed after it ends. Newest on top; Clear history empties all but running/paused.
      In privacy mode: entries go when privacy mode ends, and Forget clears them. The widget's ⤓ ring is always
      there and turns once per saved picture.
+
+9b.5i **Downloads manager, entries and the page scroll** (v0.560.0). Start a gallery download, press **Pause**,
+     click the entry. **Expect:** every file listed (Waiting / Saved / failed reason), each with ✕; saved, failed and
+     left-out ones with Retry. ✕ two waiting ones: they vanish and the count drops; **Resume**: they are never saved.
+     Retry a saved one: a second copy lands with a new name. ✕ at the entry's left: the entry goes and its download
+     stops. **Clear history**: sits left of ✕ with a border, asks first with the "also take the saved ⤓ marks off"
+     box; ticked, the blue ⤓ marks leave this page's pictures (and other sites' after a reload). On a long page at
+     its top, tick **Everything else on the page**: a red note says it will scroll first. Download: the button turns
+     red **Cancel**, the page runs to its bottom fast, waits ~1.5 s, then the "Page: …" entry appears and the page
+     scrolls back. Again, and press Cancel (or ✕ the window) mid-scroll: nothing queued, the widget's ⤓ blinks red
+     twice, its tip starts "Not downloaded", and the window lists a red entry explaining why. Scrolled to the bottom
+     first: no note, no scroll.
+
+9b.5j **Move mode** (v0.560.0). Gallery picture → right-click → Move and size. **Expect:** dashed lines at once (no
+     drag needed), the picture bright and the rest dim, no flashing while the pointer crosses it. Drag: any edge snaps
+     to any line; a corner sizes it freely, snapping to lines; Ctrl held: no snap, and Ctrl never closes the gallery.
+     OK, close and reopen: same place and size. Close the gallery during move mode: reopened, the old place is back.
+     With Dark Reader on: the panel's buttons are dark, like the rest. Fullscreen / Endless boxes: one word each, no
+     wider on hover.
+
+9b.5k **Gallery hover blink** (v0.560.0). In a gallery, hover pictures one after another. **Expect:** each preview
+     appears without a blink. Opening a browse or fullscreen preview no longer flies out of the thumbnail; closing
+     one still flies back. If it still blinks: debug on, send the `cover kept` / `window shown after decoding` lines.
 9b.5e **⤓ saves a large video** (v0.514.0). ⤓ a gallery holding a video over 50 MB on pmatehunter (~400 KB/s cap).
      **Expect:** it saves after several minutes, not "no answer in 120 s"; unplug the network mid-file: it fails
      about 2 minutes later with "no bytes arrived for 120 s".

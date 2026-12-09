@@ -690,7 +690,10 @@ and paints it with `showCover()`, because `imgEl`'s own `src` is a new request t
 no disk cache, or Chromium's memory cache (measured in the pane: a held gallery original fetched
 again, 270 ms), does not serve from the held copy. `galPv` starts `preDecode()` on mouseenter so the
 decode overlaps the hover delay. `showCover`'s safety drop is 10 s, not 3, so a slow refetch is
-still covered. Unmeasured: decode time of a 20 MP AVIF in a visible browser — a hidden pane never
+still covered. **The cover never drops while `imgEl` has not loaded** (v0.560.0): `imgEl.decode()` can refuse early
+(a `src` change, a refetch), and dropping then showed an empty frame for a moment — a candidate for the user's
+"gallery hovers blink" (only gallery hovers use a held copy). Debug line `cover kept: the window's own picture has
+not loaded yet`. Unverified as the cause. Unmeasured: decode time of a 20 MP AVIF in a visible browser — a hidden pane never
 resolves `decode()`.
 
 **`hot` is set by `layout()` and MUST be cleared by `hideViewer()`.** `layout()` stops running once
@@ -1519,11 +1522,9 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   rect to the picture's (`ghostFly`, `GAL_FLY_MS`), then `backMark`: a ring in the shared edge colour (`hzEdge`,
   `docs/GALLERY.md` "One edge colour") with a light 1 px rim (dark blue alone vanished on dark pages), following
   scroll, dropped only when the pointer is on that picture (user v0.539.0). Video: border only.
-- **Opening** (`arriveFly`, v0.539.0, user: show where a browse starts): `tourFromStart` flies a copy from the
-  thumbnail to the window, a task after `place()` so a caller's `enterFull` has run; opaque both ways (user); the
-  window fades in under it. The close border hides while any preview is up (`backMarkPut` from `showViewer` /
-  `hideViewer`): it is a top-layer popover, over the preview otherwise.
-  Hover previews never fly.
+- **Opening never flies** (user v0.560.0 reverted v0.539.0's `arriveFly`: only closing a pinned or fullscreen
+  preview flies). The close border hides while any preview is up (`backMarkPut` from `showViewer` / `hideViewer`):
+  it is a top-layer popover, over the preview otherwise. Hover previews never fly.
   Off screen (not a gallery cell): `scrollIntoView` centre first.
 - **`quick` (no flight)**: `twPageBtn`, a typed page/gallery, `galChainStep`'s switch, `galHide`, `bigChipOpen`, the
   page reset. The user wants a page step's close instant; a closing gallery takes its cells with it.
