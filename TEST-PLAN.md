@@ -532,7 +532,7 @@ Turn Endless back on afterwards.
      (click P, type 3, Enter). On a page with the widget's page row, the same with ↓ and ▶. A typed *picture*
      number still moves the browse instead.
 9b.1c **Cursor on a preview** (v0.548.0, `E40`). Pin a picture: **Expect** the plain arrow over it, zoomed in or not, and on its status bar; a resize arrow on its edges. Keep the mouse still over it 2 s: **Expect** the cursor disappears; any move brings it back.
-9b.1t **Timing box in a gallery** (v0.547.0). Open a gallery, right-click its ▶, click the box's up/down arrows and type in it, with and without a slideshow running: **Expect** the seconds change and the gallery stays open; a press outside the box only closes the box.
+9b.1t **Timing box in a gallery** (v0.547.0). Open a gallery, right-click its ▶, click the box's up/down arrows and type in it, with and without a slideshow running: **Expect** the seconds change and the gallery stays open; a press outside the box only closes the box. With a slideshow running and the pointer on the box (over the page row) (v0.551.0): **Expect** the preview stays in view, the slideshow keeps stepping, and a shorter time shortens the wait already running (its ring jumps ahead).
 9b.1a **Two fullscreens** (v0.539.0, `G17`). Open a gallery. Click the clicked picture once: **Expect** after a
      moment the preview opens, flying out of its thumbnail; click again: it closes and flies back. Press the preview's
      ⛶: the picture fullscreen; close it (✕): the gallery is windowed again. Double-click the clicked picture:
@@ -704,7 +704,7 @@ Turn Endless back on afterwards.
      **Expect:** the widgets fade there too; a sudden move over the browser brings them back, focused or not (v0.550.0).
 11b.14 **Settings window ✕** (v0.534.0): top right of the title bar, beside ?. **Expect:** closes the window.
 11b.15 **Page numbers hide the preview** (v0.534.0, delay v0.538.0). Gallery open, preview pinned, sweep the pointer
-     across the strip's page row. **Expect:** no flash. Rest on it: the preview hides after 1 s, windowed and fullscreen.
+     across the strip's page row. **Expect:** no flash. Rest on it: the preview fades out after 1 s over a quarter second, and back in when you leave the row, windowed and fullscreen (v0.551.0).
      Click its ▶: the preview closes at once, no flight back. Settings → Galleries → untick *Pointing at the page numbers hides the preview*:
      the preview stays.
 11b.17 **The focusing click acts** (v0.550.0; eaten v0.535.0–v0.549.0). Fullscreen gallery with a preview pinned;

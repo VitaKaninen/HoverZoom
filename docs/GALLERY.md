@@ -698,8 +698,10 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   coordinates, not `:hover`: a preview over the picture takes the pointer's hover itself.
   **Only the page strip hides the preview** (setting `galleryRowHides`, default on, user v0.534.0; user v0.384.0, "nowhere else"; v0.382.0–v0.383.0 hid it on the whole
   corner picture; v0.384.0 the whole strip): once the pointer has rested `GAL_ROW_HIDE_MS` (1 s, user v0.538.0: crossing
-  the row flashed the screen) on the strip's **page row** (`.r.pg`, not the picture row) the preview's host is
-  `visibility:hidden`, windowed and fullscreen (`galStripHidesPreview`, `galRowSince` + one timer for the rest). Re-tested on every pointer move
+  the row flashed the screen) on the strip's **page row** (`.r.pg`, not the picture row) the preview's host fades
+  out over `GAL_ROW_FADE_MS` (250, user v0.551.0) and back in the same (`galRowFade`; `visibility:hidden` only once
+  faded, so the gone window takes no presses), windowed and fullscreen. Never while the slideshow's timing box is open
+  (user v0.551.0: the box sits over the row, so testing a delay hid the preview) (`galStripHidesPreview`, `galRowSince` + one timer for the rest). Re-tested on every pointer move
   (`galMove`, `galFlyZ`), at the end of `layout()` (a page step swaps the picture under a still pointer: it must start
   hidden), of `galStripText` (the row resizes) and after the corner picture's flight (`galFlyOut`, endless switching). A pinned preview's bar buttons and zoom cluster shift left off
   the corner picture and the strip (`barFlyShift` in `layoutChrome`), or they sit under something raised over them.

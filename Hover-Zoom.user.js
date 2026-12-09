@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.550.0
+// @version      0.551.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -11960,6 +11960,24 @@
         playSync(true);
     }
 
+    // The delay changed mid-wait: the running wait ends at the new pace, counted from when it began (user v0.551.0).
+    function playRepace() {
+        if (!play || !play.on || play.due) { playSync(); return; }
+        clearTimeout(play.timer);
+        play.pace = playPace();
+        const left = Math.max(0, play.t0 + play.pace - Date.now());
+        play.timer = setTimeout(function () { if (play) { play.due = true; playTry(); } }, left);
+        playSync();
+        playBtns.forEach(function (b) {
+            const ring = b.__ring;
+            ring.style.transition = 'none';
+            ring.setAttribute('stroke-dasharray', Math.min(100, (Date.now() - play.t0) / play.pace * 100) + ' 100');
+            void ring.getBoundingClientRect();
+            ring.style.transition = 'stroke-dasharray ' + left + 'ms linear';
+            ring.setAttribute('stroke-dasharray', '100 100');
+        });
+    }
+
     // Every step lands here, the user's too: the wait starts again from the new picture.
     function playStepped() {
         if (!play) return;
@@ -12168,7 +12186,7 @@
             if (!(v >= 0.5 && v <= 600)) return;
             cfg.playDelay = Math.round(v * 10) / 10;
             saveSettings();
-            playSync();
+            playRepace();
         };
         inp.addEventListener('input', keep);
         inp.addEventListener('keydown', function (e) {
@@ -12191,12 +12209,14 @@
         box.style.top = top + 'px';
         inp.focus();
         inp.select();
+        galStripHidesPreview();
     }
 
     function playAskClose() {
         if (!playAskHost) return;
         playAskHost.remove();
         playAskHost = playAskEl = null;
+        galStripHidesPreview();
         hideTip();
     }
 
@@ -16507,13 +16527,30 @@
     // The preview steps out of sight once the pointer has rested GAL_ROW_HIDE_MS on the strip's page row, fullscreen too; nowhere else.
     function galStripHidesPreview() {
         const row = galStripBox() && galSt.pgP.parentNode, r = row && row.getBoundingClientRect();
-        const on = !!r && r.width > 0 && !galEdit && cfg.galleryRowHides !== false && holds(r, galPt.x, galPt.y);
+        const on = !!r && r.width > 0 && !galEdit && !playAskHost && cfg.galleryRowHides !== false && holds(r, galPt.x, galPt.y);
         const now = performance.now();
         if (!on) { galRowSince = 0; clearTimeout(galRowTimer); galRowTimer = 0; }
         else if (!galRowSince) galRowSince = now;
         const left = on ? GAL_ROW_HIDE_MS - (now - galRowSince) : 0;
         if (on && left > 0 && !galRowTimer) galRowTimer = setTimeout(function () { galRowTimer = 0; galStripHidesPreview(); }, left + 5);
-        if (host) host.style.visibility = on && left <= 0 ? 'hidden' : '';
+        galRowFade(on && left <= 0);
+    }
+    // The preview fades out of sight or back over GAL_ROW_FADE_MS; hidden for events only once it has gone.
+    const GAL_ROW_FADE_MS = 250;
+    let galRowOut = false, galRowFadeT = 0;
+    function galRowFade(out) {
+        if (!host || out === galRowOut) return;
+        galRowOut = out;
+        clearTimeout(galRowFadeT);
+        host.style.transition = 'opacity ' + GAL_ROW_FADE_MS + 'ms ease';
+        if (out) {
+            host.style.opacity = '0';
+            galRowFadeT = setTimeout(function () { if (galRowOut) host.style.visibility = 'hidden'; }, GAL_ROW_FADE_MS);
+        } else {
+            host.style.visibility = '';
+            void host.getBoundingClientRect();
+            host.style.opacity = '';
+        }
     }
 
     // The picture marks as drawn: privacy's tint over mark and ready; every value through drKeep, or a dark-mode extension re-darkens it.
