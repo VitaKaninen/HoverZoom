@@ -6,6 +6,32 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-09 (user's batch, built v0.550.0–v0.555.0 so far):** focus rules gone (E82), timing box +
+  250 ms row fade, gallery picture's ☐ Fullscreen / line icons / short self-hiding tips (`wTip`), closed gallery's card
+  border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
+  "Move mode"). **Still to build, in this order:**
+  1. **Gallery widget move mode.** Retire dragging/resizing the clicked picture outside move mode (no drag by its
+     background, no corner handles) and retire the strip's split/dock/join (`galStripM` 'dock'/'out', `galJoin`,
+     `galDock`; everyone back to 'in'; drop `cursor:move` on `.strip`). Right-click menu "Move and size the gallery
+     picture…" → `moveStart('gal')`: same dim / dashed snap lines (the rows it lands on) / panel; drag moves, corners
+     resize. Panel gets **Portrait** and **Landscape** buttons: each shape keeps its OWN size and position (today
+     `galAnchorRec` shares x/row and only `kp`/`kl` row counts differ) — switching shows that shape's box. OK keeps,
+     Cancel restores. Window resize mid-move must not break.
+  2. **Downloads manager** (the Downloads window becomes a full manager; GALLERY.md "Downloads window"):
+     - Cancel needs no `confirm()` (`dlqAsk`); beside it a **Pause** that becomes **Resume**. A cancelled entry stays,
+       its name struck through in red, with Resume still there.
+     - Newest entry on top; entries kept **30 days** (all kinds), then dropped. **Clear history** button.
+       Middle-click single saves become entries too (they vanish after 4 s today).
+     - Done entries say **100 %** in green with the picture count. A failed/partial one expands on click to list what
+       failed; right-click a failed picture → its URL, its file name, and the **gallery page's URL** (to visit).
+     - **Privacy mode:** history kept for the session only; Forget clears it.
+     - **⤓ (gallery picture and page widget) opens the manager under the pointer** instead of starting at once. At its
+       top: a **Download** button and checkboxes (not radio — they combine), remembered: **Gallery images**,
+       **Gallery videos**, **All images and video on the page** = every non-banner picture/video on the page, even
+       ones the browse/gallery leaves out (user 2026-12-09). Default: the two gallery boxes ticked.
+     - While downloading, the widget's ⤓ ring shows the rate: a spin per completed download (or similar).
+  3. Docs/TEST-PLAN for each, as usual. Not yet live-tested by the user: TEST-PLAN 9b.1m, 9b.1v, 9b.1w, 9b.1z, 9b.1t,
+     11b.12, 11b.17.
 - **Fullscreen hiding (v0.534.0)**: one mechanism now (GALLERY.md "fsIdleSec"); not live-tested — TEST-PLAN
   11b.12–11b.16. If the user still sees the widgets come back or not fade, ask which browser and whether a gallery was open.
 - **The "Waiting on the user" list**: the user doesn't know what these are — ask them **one at a time**, in plain
