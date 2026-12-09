@@ -674,13 +674,14 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   rule below for fullscreen only): `galFlyZ` raises it whenever `screenFull() && placed && !fsAsleep`. After
   `fsIdleSec` (2 s) of a still pointer off it, the page widget, `galFlyHost` and the strip fade to 0 (`fsSleep`) and
   the picture drops under the preview; a sudden move wakes them (`fsWake`, document `mousemove`). 0 keeps them up. In
-  `fsFadeInSec` 0.15, out `fsFadeOutSec` 0.4 (Browse tab). Only a move `ptrOnScene()` accepts counts: the browser the
-  focused window, and not over another window of ours (settings, Downloads, a note) — user v0.529.0.
+  `fsFadeInSec` 0.15, out `fsFadeOutSec` 0.4 (Browse tab). Only a move `ptrOnScene()` accepts counts: not over another window of ours (settings, Downloads, a note) — user
+  v0.529.0; the browser need not be focused (v0.550.0).
   **Only with a fullscreen preview** (`fsActive()` = `fullPrev` and the box up, user v0.537.0): a fullscreen gallery
   with no preview or a windowed one keeps its widgets up; a preview opening starts the wait (`fsPreviewUp`), one closing wakes them a task later (a browse
   step's re-show must not).
   **Only a sudden move counts** (user v0.534.0: a hand resting on the mouse kept bringing them back): `fsDeliberate`,
-  `FS_WAKE_PX` 50 covered within `FS_WAKE_MS` 300; a tremor or slow drift neither wakes them nor restarts the wait.
+  `FS_WAKE_PX` 50 covered within `FS_WAKE_MS` 300; a tremor or slow drift neither wakes them nor restarts the wait, except a move
+  onto a faded widget, which always wakes them (v0.550.0).
   **The fade is the only thing that hides them in fullscreen with a preview pinned** (user v0.534.0: two mechanisms
   fought): `galFlyZ` ignores the pointer there (the "under the preview unless the pointer is on it" rule below is
   for a page only), the widget's 25 % dim is gone, and `fsSleep` fades whether or not the browser has focus (it used

@@ -1503,7 +1503,7 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   one too many — the bar's and the gallery picture's stay). The bar's ⛶ sets `playKeepAt`, so its fullscreen change
   leaves a slideshow running (user: toggle without pausing); `onBoxDown` does not pause on it.
 - **The bar reacts only to the preview under the pointer** (`onMove`: `ptrOnScene(e) && e.target === host`): the
-  settings panel over the window, or the browser not the focused window, leaves the bar as it is (user v0.529.0:
+  settings panel over the window leaves the bar as it is (user v0.529.0:
   test a setting without the window reacting under the panel). Its fade settings sit in the Preview tab.
 - **The bar's buttons and zoom cluster move left of the page widget** as well as the gallery's corner picture and
   strip (`barFlyShift`; user: on a normal page they went under the widget and could not be reached).
@@ -1532,15 +1532,8 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   while a lazy page fills. User chose this over scrolling to the next-page link: showing pictures of a page you are not
   on surprised them. Following live is impossible: a page load ends fullscreen and this script instance.
 
-## The focusing press · `E82`
+## The focusing press · `E82` (retired v0.550.0)
 
-User (v0.535.0): clicking the browser to bring it forward closed or pinned things, and in a fullscreen gallery there
-is nowhere safe to click, so the taskbar was the only way back. `focusEat` (window capture, registered before every
-other window press listener — keep it first) eats `pointerdown`/`mousedown` and that press's `click`/`auxclick`/
-`dblclick`/`contextmenu` (`focusEatUntil`, cleared by the next press) when `focusPress()`: `!document.hasFocus()`
-or the window's `focus` event under `FOCUS_PRESS_MS` (300) ago — Chrome fires `focus` before the `mousedown` that
-caused it, so `hasFocus()` alone is already true there. A `focus` coming back from an iframe of the page does not
-count (`focusToFrame`, read a task after `blur`). Only where the press would act on ours (`ours()`, `placed`,
-`galCur`, `screenFull()`); a plain page's own click is never eaten. `mouseup` is not eaten (`releaseSliders`).
-The Browser pane reports `hasFocus()` false while the chat has focus: there every synthetic press is eaten; test
-with real clicks.
+v0.535.0–v0.549.0 ate the press that brought the browser forward (`focusEat`) and ignored moves while the browser
+was not focused (`ptrOnScene`). User v0.550.0: both removed; the trouble they answered came from missing features.
+A click into an unfocused browser acts at once.

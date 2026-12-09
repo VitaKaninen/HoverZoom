@@ -692,24 +692,24 @@ Turn Endless back on afterwards.
 11b.11 **Fullscreen fade.** In a fullscreen gallery with a fullscreen preview, keep the pointer still 2 s off the
      corner picture. **Expect:** the corner picture and strip (and the page widget, outside a gallery) fade out; a
      move brings them back over the preview; resting on them keeps them. With the settings panel open over the
-     preview, moving on the panel changes nothing (bar and widgets stay as they were); nor does moving over the
-     browser while another program is the active window.
+     preview, moving on the panel changes nothing (bar and widgets stay as they were). Moving over the browser while
+     another program is the active window wakes them as usual (v0.550.0).
      Set *seconds the widgets take to fade out* to 2 and *come back* to 1. **Expect:** both are slow, visible fades,
      for the corner picture too — never a jump (v0.530.0).
 11b.12 **Only a sudden move wakes them** (v0.534.0). Faded as in 11b.11, rest a hand on the mouse, nudge it a few
      pixels, drift it slowly across the screen. **Expect:** nothing comes back. Flick it. **Expect:** they come back.
+     Drift slowly onto where the corner picture was. **Expect:** it comes back (v0.550.0).
 11b.13 **One hiding rule in fullscreen** (v0.534.0). Fullscreen gallery, preview pinned, widgets awake: point at the
      corner picture and away. **Expect:** it stays over the preview (no hover swap). Click another program, wait 2 s.
-     **Expect:** the widgets fade there too; pointing at the browser brings nothing back until it is focused and a
-     sudden move is made.
+     **Expect:** the widgets fade there too; a sudden move over the browser brings them back, focused or not (v0.550.0).
 11b.14 **Settings window ✕** (v0.534.0): top right of the title bar, beside ?. **Expect:** closes the window.
 11b.15 **Page numbers hide the preview** (v0.534.0, delay v0.538.0). Gallery open, preview pinned, sweep the pointer
      across the strip's page row. **Expect:** no flash. Rest on it: the preview hides after 1 s, windowed and fullscreen.
      Click its ▶: the preview closes at once, no flight back. Settings → Galleries → untick *Pointing at the page numbers hides the preview*:
      the preview stays.
-11b.17 **The focusing click** (v0.535.0). Fullscreen gallery with a preview pinned; click another program, then
-     click anywhere on the browser. **Expect:** the browser comes forward and nothing else happens; the next click
-     acts. On a plain page with nothing of ours open, the first click acts on the page as usual.
+11b.17 **The focusing click acts** (v0.550.0; eaten v0.535.0–v0.549.0). Fullscreen gallery with a preview pinned;
+     click another program, then click a button of ours on the browser. **Expect:** the browser comes forward and the
+     button acts on that same click.
 11b.18 **Only a fullscreen preview fades them** (v0.537.0). Fullscreen gallery, open a preview and make it
      fullscreen, let the widgets fade, close the preview. **Expect:** the corner picture and strip come back and stay
      up however long the pointer rests. With a windowed preview pinned in the fullscreen gallery they never fade.
