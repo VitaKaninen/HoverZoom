@@ -6,7 +6,7 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **Handoff 2026-12-09 (user's batch, built v0.550.0–v0.555.0 so far):** focus rules gone (E82), timing box +
+- **Handoff 2026-12-09 (session hit 363k; user's batch, built v0.550.0–v0.556.0; last question to the user: none open):** focus rules gone (E82), timing box +
   250 ms row fade, gallery picture's ☐ Fullscreen / line icons / short self-hiding tips (`wTip`), closed gallery's card
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
   "Move mode"). **Still to build, in this order:**
