@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.534.0
+// @version      0.535.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -10011,6 +10011,32 @@
         e.preventDefault();
         e.stopImmediatePropagation();
     }
+    // ---- the press that brings the browser window forward does nothing else, while ours is on screen (user v0.535.0)
+    const FOCUS_PRESS_MS = 300;         // a press this soon after the window took focus is the press that gave it
+    let focusAt = 0, focusToFrame = false, focusEatUntil = 0;
+    if (isTopFrame) {
+        window.addEventListener('focus', function () { if (!focusToFrame) focusAt = Date.now(); focusToFrame = false; });
+        window.addEventListener('blur', function () {
+            focusAt = 0;
+            setTimeout(function () { const a = document.activeElement; focusToFrame = !!a && a.tagName === 'IFRAME' && document.hasFocus(); }, 0);
+        });
+    }
+    // A press that is only focusing the window, landing where it would act on something of ours.
+    function focusPress(e) {
+        if (!isTopFrame) return false;
+        const focusing = !document.hasFocus() || (focusAt && Date.now() - focusAt < FOCUS_PRESS_MS);
+        return !!focusing && (ours(e.target) || placed || !!galCur || screenFull());
+    }
+    function focusEat(e) {
+        if (e.type === 'pointerdown' || e.type === 'mousedown') {
+            if (!focusPress(e)) { if (e.type === 'mousedown') focusEatUntil = 0; return; }
+            focusEatUntil = Date.now() + 1500;
+            if (e.type === 'mousedown') { claimClick(); dbg('a press that brought the window forward: ignored'); }
+        } else if (Date.now() > focusEatUntil) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+    ['pointerdown', 'mousedown', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { CAP_TARGET.addEventListener(t, focusEat, true); });     // before every other window listener
     CAP_TARGET.addEventListener('mousedown', function (e) { galInfoPress(e); }, true);      // first of all: a press that closes the ⓘ box reaches nothing else
     CAP_TARGET.addEventListener('mousedown', function (e) { missPress(e); actPress(); }, true);       // records only: never stops or prevents
     ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { CAP_TARGET.addEventListener(t, function (e) { galInfoAfter(e); }, true); });

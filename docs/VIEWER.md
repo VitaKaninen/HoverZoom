@@ -1507,3 +1507,16 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   test a setting without the window reacting under the panel). Its fade settings sit in the Preview tab.
 - **The bar's buttons and zoom cluster move left of the page widget** as well as the gallery's corner picture and
   strip (`barFlyShift`; user: on a normal page they went under the widget and could not be reached).
+
+## The focusing press · `E82`
+
+User (v0.535.0): clicking the browser to bring it forward closed or pinned things, and in a fullscreen gallery there
+is nowhere safe to click, so the taskbar was the only way back. `focusEat` (window capture, registered before every
+other window press listener — keep it first) eats `pointerdown`/`mousedown` and that press's `click`/`auxclick`/
+`dblclick`/`contextmenu` (`focusEatUntil`, cleared by the next press) when `focusPress()`: `!document.hasFocus()`
+or the window's `focus` event under `FOCUS_PRESS_MS` (300) ago — Chrome fires `focus` before the `mousedown` that
+caused it, so `hasFocus()` alone is already true there. A `focus` coming back from an iframe of the page does not
+count (`focusToFrame`, read a task after `blur`). Only where the press would act on ours (`ours()`, `placed`,
+`galCur`, `screenFull()`); a plain page's own click is never eaten. `mouseup` is not eaten (`releaseSliders`).
+The Browser pane reports `hasFocus()` false while the chat has focus: there every synthetic press is eaten; test
+with real clicks.

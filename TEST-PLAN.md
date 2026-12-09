@@ -698,6 +698,9 @@ Turn Endless back on afterwards.
 11b.15 **Page numbers hide the preview** (v0.534.0). Gallery open, preview pinned, point at the strip's page row.
      **Expect:** the preview hides. Settings → Galleries → untick *Pointing at the page numbers hides the preview*:
      the preview stays.
+11b.17 **The focusing click** (v0.535.0). Fullscreen gallery with a preview pinned; click another program, then
+     click anywhere on the browser. **Expect:** the browser comes forward and nothing else happens; the next click
+     acts. On a plain page with nothing of ours open, the first click acts on the page as usual.
 11b.16 **Browse every picture** (v0.534.0). On a forum thread with replies and a sidebar, note the widget's count;
      Settings → Browse → tick *Browse every picture on the page*. **Expect:** the count grows by the replies' and
      sidebar's pictures, and ▶ steps through them. Off again: pinning a reply's picture and pressing → still browses
