@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.552.0
+// @version      0.553.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -19158,7 +19158,7 @@
             const r = galHoleRect(galFly.pic);
             if (r.bottom < 0 || r.top > vpH()) galFly.pic.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
-        galFlyBack();
+        galFlyBack(!look);
         if (galSt) galSt.el.hidden = true;
         galChipsSync();
         if (twGalOpen) { twGalOpen = false; twRefresh(); }
@@ -20962,7 +20962,8 @@
     }
 
     // Back to the card, wherever it is now; off screen or gone, it fades out instead.
-    function galFlyBack() {
+    // The clicked picture flies back to its card; mark: a closed gallery's card keeps the close border, as a preview's picture does (user v0.553.0).
+    function galFlyBack(mark) {
         const f = galFly;
         if (!f) return;
         galFly = null;
@@ -20978,7 +20979,10 @@
         if (onScreen) el.style.transform = galFlyFrom(r, { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height) });
         else el.style.opacity = '0';
         el.classList.add('back');
-        setTimeout(function () { el.remove(); }, GAL_FLY_MS + 60);
+        setTimeout(function () {
+            el.remove();
+            if (mark && !galCur && !galLook && !galWant && f.pic.isConnected) backMark(f.pic.closest('picture') || f.pic);
+        }, GAL_FLY_MS + 60);
         void H;
     }
 

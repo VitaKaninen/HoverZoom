@@ -666,7 +666,8 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   shape, ≤ 40 % wide. `galFlyOut` copies the card's picture into `.fly` (outside the sets, blue
   border) and animates `transform` from the card's box (`GAL_FLY_MS` 320). `galFlyBack` (every
   `galHide`, and a switch to another door) flies it back to the card's box **as it is now**, or
-  fades it when the card is off screen. `galFlyUpgrade` swaps in the full-size original: the gallery
+  fades it when the card is off screen. A gallery that closes (not a hover look, not a switch) then leaves `backMark` on its
+  card, the preview's close border, gone once the pointer is on it (`galFlyBack(mark)`, user v0.553.0). `galFlyUpgrade` swaps in the full-size original: the gallery
   item that is this picture (same URL, `sameStem`, or `galSameFile` — one file name ends with the
   other, nsfw.xxx prefixes `amateur-`) → `galLinkedHit`, else the card's URL-rule candidates. The yellow
   ring and Close tab of v0.292.0 are gone (user: blue again).
