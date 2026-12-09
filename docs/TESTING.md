@@ -388,6 +388,10 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   (clear sessionStorage) then shows `80` on every chip with no frame.
 - `test-pages/door-whole.html`: 12 doors to `gallery-whole.html?w=N` (static, script inside, frames report); learns
   `hzHtmlWhole` (localStorage on fixtures). Clear `sessionStorage` (`hzNoFrame` from other fixtures) and `hzHtmlWhole` first.
+- **A new gallery fixture shows no ▦ chip until** galleries are on for the site — 8 confirmed galleries, or seed
+  `hoverZoomSettings.galleryHosts = {localhost: {user: true}}` — and its pictures pass `galBigSize` (≥ 600 px long
+  side; `/many/x.jpg?w=800&h=600`, display size in `width`/`height`). Then a real hover on the door and a left-click on
+  the chip opens the gallery in the Browser pane. The gallery's shadow root is closed: `elementFromPoint` sees only its host.
 - `test-pages/door-search.html`: doors d1-d8 (d6 → `door-big.html`, 240 static; d7 → `door-grow.html`,
   150 mounted 10 per scroll; d8 → `gallery-shapes.html`, no declared sizes, `G16`), leaves l1-l2.
   `/many/<name>.jpg` takes `?w=&h=` (size) and `?slow=` (seconds), cached 10 min — bump the fixture's names for a cold run. Seed a door rule in `hoverZoomSettings.doorAreas` to skip learning.

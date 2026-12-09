@@ -644,6 +644,13 @@ they call `leave()` / `lingerWait()` / `lingerStop()` the same way (v0.563.0; v0
 effect in galleries). Measured in Chrome on Commons, `leaveDelay` 1000: A→B never off, a swap copy for one frame;
 off 1.1 s after leaving to blank page.
 
+Why galleries flashed and pages did not (checked 2026-12-09, pane, `leaveDelay` 0, i.e. v0.560.0's behaviour): not a
+longer gap — cell→cell the window was off 56–75 ms, page picture→picture 157–181 ms. A gallery's preview sits in one
+place over cells that touch, so a gap reads as the window blinking; on a page each preview opens somewhere new after
+the pointer crosses blank page. Ruled out: a re-layout moving the cell from under a still pointer (the cell's
+`mouseleave` has no `galMovedAt < galLaidAt` check, unlike its `mouseenter`) — every leave measured followed a real
+move, and no re-layout landed during a hover. Keep the close delay; it is the fix.
+
 ## The drop shadow needs SPREAD, not just blur
 
 `0 8px 32px rgba(0,0,0,.55)` looks like almost nothing however far the numbers are pushed,
