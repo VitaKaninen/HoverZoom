@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.535.0
+// @version      0.536.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6333,6 +6333,7 @@
         box.classList.add('on');
         if (mediaEl === imgEl) holdUntilDecoded(res.display || res.url);
         showBar();
+        fsPreviewUp();
     }
 
     const DECODE_WAIT_MS = 1500;    // longest a new window stays invisible waiting for its picture to decode
@@ -6543,6 +6544,7 @@
         closeVol();
         box.classList.remove('on', 'hot', 'pan', 'drag', 'full');
         syncSavedMark();
+        setTimeout(function () { if (fsAsleep && !fsActive()) fsWake(); }, 0);      // the preview went: a fullscreen gallery's widgets come back and stay
         box.style.cursor = '';      // onMove writes this inline over the bands; see hitRegion
         if (gripEl) { gripEl.classList.remove('hot'); gripEl.style.cursor = ''; }
         clearTimeout(hideTimer);
@@ -12098,7 +12100,7 @@
         if (e && e.clientX !== undefined) {
             if ((e.clientX === fsPt.x && e.clientY === fsPt.y) || !ptrOnScene(e)) return;
             fsPt.x = e.clientX; fsPt.y = e.clientY;
-            if (screenFull() && !fsDeliberate(e.clientX, e.clientY)) return;
+            if (fsActive() && !fsDeliberate(e.clientX, e.clientY)) return;
         }
         clearTimeout(fsIdleT);
         fsIdleT = 0;
@@ -12108,11 +12110,15 @@
             if (galFly) galFlyZ();      // moved while still invisible; a move kills a running fade
             setTimeout(function () { if (!fsAsleep) fsFade(false); }, 0);
         }
-        if (screenFull() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
+        if (fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
     }
+    // The fade applies only while a preview is on screen: a fullscreen gallery alone keeps its widgets up (user v0.536.0).
+    function fsActive() { return screenFull() && !!box && box.classList.contains('on'); }
+    // A preview came up: the wait starts, unless it is already running or they are faded.
+    function fsPreviewUp() { if (!fsAsleep && !fsIdleT && fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000); }
     function fsSleep() {
         fsIdleT = 0;
-        if (!screenFull() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
+        if (!fsActive() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
         fsAsleep = true;
         const ms = fsFade(true);
         if (galFly) fsZT = setTimeout(function () { if (fsAsleep && galFly) galFlyZ(); }, ms);
