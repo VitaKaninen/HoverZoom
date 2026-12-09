@@ -1249,7 +1249,7 @@ screen size. The user rejected that; do not bring resolution back into it.
 
 The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`; IDs `S27`, `T44`, `T45`, `E81`.
 
-- **It is exactly a press of ▶ every `playDelay` s (default 5)**: `playTry()` calls `tourNav(1, false, true)`, so every
+- **It is exactly a press of ▶ every `playDelay` s (default 7)**: `playTry()` calls `tourNav(1, false, true)`, so every
   rule of a user step holds — the once-per-end hold, Endless crossing, Last, post end. Nothing else about browsing
   changes (user: "everything else stays exactly the way it is now").
 - **The one button** is ▶/❚❚ (`playBtnMake`): on the widget between the count and ▶, and on the gallery strip's picture

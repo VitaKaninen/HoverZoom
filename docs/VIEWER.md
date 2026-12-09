@@ -629,6 +629,18 @@ hidden, see [`TESTING.md`](TESTING.md).)*
 `--fade`, `--barfade`, border, radius, shadow — in one function, called from `showViewer()` and
 from the panel's `persist()`, so a change made while a preview is up lands on it (`E33`).
 
+## Close delay · `E85`
+
+A hover preview whose picture the pointer leaves (`onOut`, `onOver` on nothing or on another picture) goes through
+`leave()`, not `cancel()`: all hover state ends at once, but the window lingers (`lingerOn`) for `cfg.leaveDelay` ms
+before `hideViewer()`. A new hover starting meanwhile (`lingerWait`) extends that to `LINGER_MAX_MS`; its `paint()` /
+`showViewer()` calls `lingerSwap()`, which lays a still copy of the old picture over the page (`swapShot`), hides the
+window, and the new one opens with no fade; `holdUntilDecoded`'s release (or a video's open) drops the copy in the same
+frame (`swapDone`). The new hover ending with no preview calls `lingerStop()`. Any press, key, wheel or context menu
+during a linger closes it first (window capture), or a click meant for the page would land on a dead preview's
+`altButton`. No cross-fade: the user rejected it because the two windows differ in size. Dismissal paths (click,
+Escape) still use `cancel()` and close at once.
+
 ## The drop shadow needs SPREAD, not just blur
 
 `0 8px 32px rgba(0,0,0,.55)` looks like almost nothing however far the numbers are pushed,

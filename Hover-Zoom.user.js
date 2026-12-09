@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.560.0
+// @version      0.561.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -249,8 +249,9 @@
         // when to zoom
         activation: 'hover',        // 'hover' (the hotkey holds previews back) | 'modifier' (only while it is held)
         modifierKey: 'ctrl',        // the hotkey: 'ctrl' | 'alt' | 'shift'
-        hoverDelay: 120,            // ms before resolving
-        galleryMiddle: false,       // a middle-click on a result opens its gallery (else the ▦ chip's click does)
+        hoverDelay: 50,             // ms before resolving
+        leaveDelay: 100,            // ms a hover preview stays after the pointer leaves its picture; the next picture's takes its place
+        galleryMiddle: true,        // a middle-click on a result opens its gallery (else the ▦ chip's click does)
         galleryRowHides: true,      // the pointer on the gallery widget's page row hides the preview
         galleryOpenFull: false,     // a preview pinned or opened in a gallery goes fullscreen (the clicked picture's ⛶ switch)
         dlGalImages: true,          // the Downloads window's ticks: a gallery's pictures, its videos, everything else on the page
@@ -268,7 +269,7 @@
         smallAvatars: true,         // a small, square picture whose original is big
         smallEmoji: true,           // an emoji: a plain enlargement beside the pointer at EMOJI_SIZE
         sizeGate: false,            // only preview when the original is bigger than what is drawn
-        videoMode: 'clips',         // what the browse takes: 'none' pictures | 'clips' + clips | 'all' + full videos (browseTakes)
+        videoMode: 'all',           // what the browse takes: 'none' pictures | 'clips' + clips | 'all' + full videos (browseTakes)
         skipFurniture: true,        // never preview the page's own furniture: its background, a
         siteMode: 'blacklist',      // 'blacklist' | 'whitelist'
         siteList: [],               // hostnames, matched by suffix
@@ -282,15 +283,15 @@
         galleryOwnColors: false,    // the gallery's widget takes widgetColors.gallery over the dark set
         markColors: {},             // { mark, rim, ready: '#hex' } over MARK_DEFAULTS: the picture frames, rings and corner marks
         tourKeyStart: true,         // → (←) with nothing open starts the browse at the first (last) picture
-        playDelay: 5,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
+        playDelay: 7,               // s: the slideshow presses ▶ this often at the least; the line may slow it (TOUR.md §20)
         picFade: 'fade',            // a step's change of picture: 'fade' (cross-fade) | 'dip' (through the background) | 'off'
-        picFadeSec: 0.5,
-        fsIdleSec: 2,               // fullscreen: the widgets fade once the pointer rests this long; 0 = never
-        fsFadeInSec: 0.15,          // their fade back in on a move
+        picFadeSec: 0.3,
+        fsIdleSec: 1.5,             // fullscreen: the widgets fade once the pointer rests this long; 0 = never
+        fsFadeInSec: 0.4,           // their fade back in on a move
         fsFadeOutSec: 0.4,          // their fade out
         barRestFade: true,          // the status bar fades once the pointer rests off it
-        barRestSec: 0.5,
-        barFadeSec: 0.25,
+        barRestSec: 2,
+        barFadeSec: 0.5,
 
         // placed mode
         displayScale: 1,            // the OS display scaling, divided back out of the readout
@@ -302,12 +303,12 @@
         borderColor: '#45475a',
         barMode: 'hover',           // 'always' | 'hover' (only once pinned) | 'off' — the status bar
         smoothing: 'auto',          // 'auto' | 'pixelated' | 'crisp-edges' — image-rendering
-        saveConvert: 'off',         // saving converts to: 'off' | 'png' | 'jpg' | 'webp'
-        saveConvertTypes: ['avif'], // the real formats saveConvert applies to (CONVERT_FROM)
+        saveConvert: 'jpg',         // saving converts to: 'off' | 'png' | 'jpg' | 'webp'
+        saveConvertTypes: ['avif', 'webp', 'jxl'], // the real formats saveConvert applies to (CONVERT_FROM)
         saveRename: 'always',       // 'off' | 'meaningless' (0001.jpg, image.jpg) | 'always'
         saveRenameV2: true,         // migrated: a stored 'meaningless' (the old default) became 'always' once
         saveNameTemplate: '[site] - [page_title] - [orig_name]',
-        saveFolder: '',             // subfolder of the browser's download folder, same terms as the name, / between parts
+        saveFolder: 'Hover Zoom/',       // subfolder of the browser's download folder, same terms as the name, / between parts
         saveFolderAsked: false,     // the first save without a dialog asks for saveFolder
         referrerSites: [],          // sites to load previews from WITHOUT a referrer
         videoDelays: {},            // host -> {ms, rules, samples, fixes, user}: wait for the page's
@@ -6328,6 +6329,7 @@
     }
 
     function showViewer(res, pointer) {
+        lingerSwap();
         if (active) titlesHide(active);
         buildViewer();
         hzRaise();
@@ -6380,11 +6382,12 @@
         box.style.transition = 'none';
         box.style.opacity = '0';
         void box.offsetWidth;
-        box.style.transition = '';
+        if (!swapShot) box.style.transition = '';       // swapping for a lingering one: no fade in
         box.style.opacity = '';
         box.classList.add('on');
         if (backMarkPut) backMarkPut();
         if (mediaEl === imgEl) holdUntilDecoded(res.display || res.url);
+        else swapDone();
         showBar();
         fsPreviewUp();
     }
@@ -6409,6 +6412,7 @@
             if (!box) return;
             box.classList.remove('wait');
             if (decoded && held && view && view.url === url) showCover(im);     // paint from memory; imgEl's own load may refetch
+            swapDone();
             dbg('window shown after decoding', { ms: Math.round(performance.now() - t0), held: !!held, decoded: !!decoded });
         };
         im.decode().then(function () { go(true); }, function () { go(false); });
@@ -6592,6 +6596,9 @@
     let hideTimer = 0;          // one teardown at a time, or an older hide clears a newer fade
 
     function hideViewer() {
+        lingerOn = false;
+        clearTimeout(lingerT);
+        swapDone();
         if (!tzNoteHref) titlesBack();
         if (!box) return;
         if (vidEl) vidEl.pause();   // sound must not outlive the window; setMedia() restarts it
@@ -7424,7 +7431,7 @@
         if (cfg.saveFolderAsked) return;
         const v = window.prompt('Hover Zoom: save pictures into which folder?\n\nIt is made inside your browser\'s download folder; / makes subfolders, ' +
             'and terms like [site] and [page_title] fill in as in the file name. Leave it empty (or Cancel) to save into the download folder itself. ' +
-            'Change it later under Settings, Saving.', 'Hover Zoom/[site]/[page_title]');
+            'Change it later under Settings, Saving.', cfg.saveFolder || 'Hover Zoom/[site]/[page_title]');
         cfg.saveFolder = v == null ? '' : v.trim();
         cfg.saveFolderAsked = true;
         saveSettings();
@@ -9719,8 +9726,50 @@
         disableWheelZoom();
         resetBar();
         hideSpinner();
+        const soft = leaveSoft;
+        leaveSoft = false;
+        if (soft && box && box.classList.contains('on') && view && +cfg.leaveDelay > 0) { lingerStart(); return; }
         hideViewer();
     }
+
+    // ---- the pointer left the picture: its preview stays leaveDelay ms, and a preview opening in that time takes its place with no gap. VIEWER.md "Close delay".
+    var leaveSoft = false, lingerOn = false, lingerT = 0, swapShot = null;
+    function leave() { leaveSoft = true; cancel(); leaveSoft = false; }
+    function lingerStart() { lingerOn = true; clearTimeout(lingerT); lingerT = setTimeout(lingerStop, +cfg.leaveDelay); }
+    function lingerStop() { if (lingerOn) hideViewer(); }
+    // The pointer is on another picture: the last preview waits for its preview, up to LINGER_MAX_MS.
+    function lingerWait() { if (lingerOn) { clearTimeout(lingerT); lingerT = setTimeout(lingerStop, LINGER_MAX_MS); } }
+    const LINGER_MAX_MS = 1500;
+    // The lingering preview gives way to a new one: a still copy of it stays on screen until the new one can paint.
+    function lingerSwap() {
+        if (!lingerOn) return;
+        swapDone();
+        const shot = mediaEl === imgEl && imgEl.getAttribute('src') && !imgEl.hidden ? swapCopy() : null;
+        hideViewer();
+        swapShot = shot;
+    }
+    function swapCopy() {
+        const r = box.getBoundingClientRect(), ir = imgEl.getBoundingClientRect();
+        if (!(r.width > 0 && ir.width > 0)) return null;
+        const bs = getComputedStyle(box), bl = parseFloat(bs.borderLeftWidth) || 0, bt = parseFloat(bs.borderTopWidth) || 0;
+        const w = document.createElement('div'), c = imgEl.cloneNode(false);
+        w.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483647;box-sizing:border-box;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height +
+            'px;border-radius:' + bs.borderRadius + ';background:' + bs.backgroundColor + ';border:' + bs.borderTopWidth + ' ' + bs.borderTopStyle + ' ' + bs.borderTopColor;
+        c.removeAttribute('id');
+        c.removeAttribute('class');
+        c.style.cssText = 'position:absolute;display:block;margin:0;max-width:none;max-height:none;transform:none;left:' + (ir.left - r.left - bl) + 'px;top:' + (ir.top - r.top - bt) + 'px;width:' + ir.width + 'px;height:' + ir.height + 'px';
+        w.appendChild(c);
+        root.appendChild(w);
+        return w;
+    }
+    // The new preview is up (or gone): drop the still copy and give the window its fade back.
+    function swapDone() {
+        if (!swapShot) return;
+        swapShot.remove();
+        swapShot = null;
+        if (box) { void box.offsetWidth; box.style.transition = ''; }
+    }
+    ['mousedown', 'keydown', 'wheel', 'contextmenu'].forEach(function (t) { window.addEventListener(t, function () { if (lingerOn) hideViewer(); }, true); });
 
     // Only arm the suppression when the pointer is actually ON the picture — `onOut` is the only
     // thing that lifts it, so armed from anywhere else it strands until the next enter-and-leave.
@@ -9848,14 +9897,14 @@
             if (lateCover(e.target, e.clientX, e.clientY)) return;
             if (playerReplaced(e.clientX, e.clientY)) return;
             selfClosed('the picture is no longer under the pointer', e.clientX, e.clientY);
-            cancel();
+            leave();
             return;
         }
         if (el === suppressed) return;      // dismissed; stays down until the pointer leaves
         if (el === active) return;
 
         if (active) selfClosed('something else took its place: ' + el.tagName, e.clientX, e.clientY);
-        cancel();
+        leave();
         const displayed = sizeOf(el);
         const small = smallKind(el, displayed);
         if (small === 'emoji') { emojiHover(el, displayed); return; }     // an emoji may be tinier than minDisplayed
@@ -9879,6 +9928,7 @@
         if (avArea) areaApply('avatarAreas', areaTouch, chain, path);
         let avSeen = false;     // a hit here proved an avatar
         const keyed = cfg.activation === 'modifier';     // the user asked for it: no grace, no learned wait
+        lingerWait();
         ruleMs = keyed ? 0 : vdHoldFor(activeChain, activePath);
         holdMs = keyed ? 0 : Math.max(ruleMs, PLAYER_GRACE_MS);
         holding = true;
@@ -9897,6 +9947,7 @@
         let heldHit = null;     // the best hit so far, kept back until the wait is over
         let resolving = false;  // the resolve has started; the ring belongs to it, not to the wait
         function paint(hit) {
+            lingerSwap();
             if (view && box.classList.contains('on')) upgradeViewer(hit);
             else { showViewer(hit, pointer); dockSpinner(); hwStart(el); hsNote(el); }
             if (pinOnShow === el) { pinOnShow = null; place(); }
@@ -9912,6 +9963,7 @@
             if (!myToken.done) { if (resolving) showSpinner(); return; }   // hits paint directly from here
             if (myToken.small) bigChipShow(el, myToken.small);
             if (myToken.failure) await showFallback(el, myToken, myToken.failure);
+            if (active === el) lingerStop();
         }, holdMs);
         timer = setTimeout(async function () {
             const sheet = await sheetCheck(el, displayed);
@@ -9955,6 +10007,7 @@
                 clearTimeout(stillT);
                 if (vloadStill && active === el) { vloadStill = false; vloadSync(); }     // nothing better came: the thumbnail stays, not loading
                 if (!myToken.cancelled && !holding) hideSpinner();
+                if (!holding && active === el) lingerStop();      // nothing came for this one: the last one goes
             }
         }, keyed ? 0 : cfg.hoverDelay);
     }
@@ -10158,7 +10211,7 @@
         if (lateCover(to, e.clientX, e.clientY)) return;
         if (playerReplaced(e.clientX, e.clientY)) return;
         selfClosed('the pointer is still on it', e.clientX, e.clientY);
-        cancel();
+        leave();
     }
 
     // Something the page put over the picture AFTER the hover. A player wins, as it does
@@ -24866,7 +24919,10 @@
         syncHk();
         num('hoverDelay', 'Delay (ms)',
             'How long the pointer has to rest on a picture before its preview starts loading. ' +
-            'Lower opens quicker; higher opens fewer by accident. Default 120.', 0, 3000, 10);
+            'Lower opens quicker; higher opens fewer by accident. Default 50.', 0, 3000, 10);
+        num('leaveDelay', 'Close delay (ms)',
+            'How long a preview stays after the pointer leaves its picture. Moving onto another picture in that time swaps ' +
+            'one preview for the other with no gap; 0 closes it at once. Default 100.', 0, 2000, 10);
         const allPics = document.createElement('input');
         allPics.type = 'checkbox';
         allPics.checked = !cfg.sizeGate;
@@ -24908,8 +24964,8 @@
                 ['off', 'Hidden']]);
         check('barRestFade', 'Status bar fades',
             'The status bar under the preview fades away once the pointer rests off it, and comes back when the pointer moves.');
-        num('barRestSec', 'Status bar: seconds before it fades', 'How long the pointer rests before the bar fades. 0 fades it as soon as the pointer is off it. Default 0.5.', 0, 30, 0.1);
-        num('barFadeSec', 'Status bar: seconds the fade takes', 'Both ways, out and back in. Default 0.25.', 0, 5, 0.05);
+        num('barRestSec', 'Status bar: seconds before it fades', 'How long the pointer rests before the bar fades. 0 fades it as soon as the pointer is off it. Default 2.', 0, 30, 0.1);
+        num('barFadeSec', 'Status bar: seconds the fade takes', 'Both ways, out and back in. Default 0.5.', 0, 5, 0.05);
         const bw = document.createElement('span');
         bw.className = 'inl';
         bw.appendChild(numBox('borderWidth', 0, 20, 1));
@@ -24943,17 +24999,17 @@
         num('playDelay', 'Slideshow: seconds per picture',
             'The ▶ beside the widget’s arrows starts a slideshow: it moves to the next picture this often, but only once that picture’s ' +
             'full size has loaded, and slower if your connection cannot keep up (learned as you browse). Space or ▶ pauses it; ' +
-            'pressing the preview window pauses it too. Right-click ▶ to change this. Default 5.', 0.5, 600, 0.5);
+            'pressing the preview window pauses it too. Right-click ▶ to change this. Default 7.', 0.5, 600, 0.5);
         pick('picFade', 'Picture change',
             'How one picture gives way to the next when you browse or the slideshow moves on. Holding a key or button to run through pictures never fades.', [
                 ['fade', 'Cross-fade'],
                 ['dip', 'Fade through the background'],
                 ['off', 'None']]);
-        num('picFadeSec', 'Picture change: seconds', 'How long the fade takes. Default 0.5.', 0.05, 5, 0.05);
+        num('picFadeSec', 'Picture change: seconds', 'How long the fade takes. Default 0.3.', 0.05, 5, 0.05);
         num('fsIdleSec', 'Fullscreen: seconds before the widgets fade',
             'In fullscreen the ‹ › widget and a gallery’s corner picture and strip fade away once the pointer rests this long, and come back when it moves. ' +
-            'They stay while the pointer is on them. 0 keeps them up. Default 2.', 0, 60, 0.5);
-        num('fsFadeInSec', 'Fullscreen: seconds the widgets take to come back', 'Default 0.15.', 0, 3, 0.05);
+            'They stay while the pointer is on them. 0 keeps them up. Default 1.5.', 0, 60, 0.5);
+        num('fsFadeInSec', 'Fullscreen: seconds the widgets take to come back', 'Default 0.4.', 0, 3, 0.05);
         num('fsFadeOutSec', 'Fullscreen: seconds the widgets take to fade out', 'Default 0.4.', 0, 5, 0.05);
         check('tourKeyStart', 'Arrow keys start browsing',
             'With no preview open, the right and left arrow keys start browsing at the first or last picture, like ▶ and ◀ on the widget. ' +

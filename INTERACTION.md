@@ -170,7 +170,7 @@ No window, no timer, no memory. The resting state.
 - **Ends on:** the pointer entering an eligible element (`T01`).
 
 #### S02 · armed
-The pointer is on an eligible element and the `hoverDelay` timer (120 ms) is running. Nothing has
+The pointer is on an eligible element and the `hoverDelay` timer (default 50 ms) is running. Nothing has
 been requested yet.
 - **On screen:** nothing.
 - **Held by:** the pointer being on the element.
@@ -468,11 +468,11 @@ inert.
 | ID | From | You do | It becomes |
 |---|---|---|---|
 | `T01` | `S01` | Point at an eligible element | `S02` |
-| `T02` | `S02` | Wait 120 ms | `S03` |
+| `T02` | `S02` | Wait `hoverDelay` (default 50 ms) | `S03` |
 | `T03` | `S03`/`S04` | First hit arrives | `S05` (or `S06` if still searching) |
 | `T04` | `S03`/`S04` | Nothing bigger exists | `S01` — no window ever appears |
-| `T05` | `S05` | Move onto the next image | that image's `S02` |
-| `T06` | `S05` | Move onto blank page | `S01` |
+| `T05` | `S05` | Move onto the next image | that image's `S02`; this window stays until that one paints (`E85`) |
+| `T06` | `S05` | Move onto blank page | `S01` after `leaveDelay` (`E85`) |
 | `T07` | `S05` | **Press** the window — click, drag or corner, all the same | `S10` |
 | `T10` | `S05` | Right-click | `S16` |
 | `T15` | `S16` | Leave that image, come back | `S02` |
@@ -590,6 +590,7 @@ this table is a table.
 | `E81` | The slideshow is a timed press of ▶: every step rule holds; it stops at the last picture (no wrap; Endless crosses galleries and stops at the last one), on any close or leaving fullscreen by Esc (a ⛶ press keeps it); it never steps to an original not yet loaded, and the line's learned speed per format can only slow it, eased 0.5 s a picture | [`docs/TOUR.md`](docs/TOUR.md) §20 |
 | `E83` | **A pinned preview or browse that closes flies back to its picture** and leaves a border round it in the shared edge colour until the pointer is on that picture (v0.538.0, v0.539.0, user). Opening never flies (v0.560.0, user reverted v0.539.0). The border hides while any preview is up. A gallery that closes leaves the same border on its card (v0.553.0, user). A page or gallery step, a typed page, a gallery switch and closing the gallery close at once with no flight. A picture the browse brought from a later page of the site: the close loads that page, scrolls to it and borders it (the page cannot follow live: loading a page ends fullscreen and the script with it). A hover preview never flies | [`docs/VIEWER.md`](docs/VIEWER.md) "Closing a pinned preview" |
 | `E84` | **A `<video>` with only a poster previews as its video** (`posterOnly`: a poster, no `src`, no `<source src>`, nothing loaded — Wikipedia's player before its click). It is a still, not a player: no player gate, no player box, not dormant; `shownUrl` is the poster, so URL rules run on it (MediaWiki thumbnail → the `.webm` itself) and the preview shows the poster until the video plays. Once the site's click gives it a source it is a player again (user v0.544.0) | [`docs/GATES.md`](docs/GATES.md) |
+| `E85` | **A hover preview outlives its picture by `leaveDelay`** (default 100 ms, Preview tab "Close delay"; user v0.561.0: the window flashed off between pictures). Onto another picture that will preview, it stays until that one paints, at most 1.5 s, and the two switch with no gap and no fade (user: the windows differ in size, so no cross-fade). A press, key, wheel or right-click during the wait closes it at once | [`docs/VIEWER.md`](docs/VIEWER.md) "Close delay" |
 | `E82` | **Retired v0.550.0** (user): the press that brought the browser forward was eaten, and moves were ignored while it was not focused. Now a click acts at once and moves always count. | `docs/VIEWER.md` "The focusing press" |
 | `E77` | **Fullscreen on a site that scrolls along with the browse does not set `overflow:hidden`** (v0.273.0) — only `scrollbar-width:none`, which is what frees the strip there (`E42`). The lock stopped the page loading more: the walk reached the bottom, nothing came, and leaving fullscreen loaded the batch | [`docs/TOUR.md`](docs/TOUR.md) §9 |
 | `E78` | **A press or wheel on the gallery's top layer never reaches a preview under it** (v0.331.0): `pointInPreview` is a coordinate test, so the clicked picture over a preview saved it on a middle press instead of closing the gallery. `galTopAt` excludes the clicked picture, its strip, its menu and the download strip | [`docs/GALLERY.md`](docs/GALLERY.md) |

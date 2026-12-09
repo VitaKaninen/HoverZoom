@@ -638,8 +638,8 @@ be answered differently. They are different questions — the full argument is i
 [`GATES.md`](GATES.md) `E31`, including which half of the underlying test is robust and which
 will break. What the panel shows:
 
-- **Browsing includes** (Browse tab, v0.531.0) — a `pick()`: *Pictures only* ⊂ *Pictures and looping clips*
-  (default) ⊂ *Pictures, clips and full videos*. Stored as `videoMode`: `'none'` | `'clips'` | `'all'` (keys kept, no
+- **Browsing includes** (Browse tab, v0.531.0) — a `pick()`: *Pictures only* ⊂ *Pictures and looping clips* ⊂ *Pictures, clips and full videos* (default since v0.561.0, user).
+  Stored as `videoMode`: `'none'` | `'clips'` | `'all'` (keys kept, no
   migration). See "videoMode is the browse's scope" below; until v0.530.0 this row was *Play* on the Preview tab.
 - ~~**Preview on top of a video player**~~ — `previewOverPlayer`, added here and **removed in
   v0.62.0**. It could not do what its label promised: a real player is refused by

@@ -673,7 +673,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   ring and Close tab of v0.292.0 are gone (user: blue again).
 - **Fullscreen with a preview up, it is over the preview while the widgets are awake** (user v0.528.0, reversing the
   rule below for fullscreen only): `galFlyZ` raises it whenever `screenFull() && placed && !fsAsleep`. After
-  `fsIdleSec` (2 s) of a still pointer off it, the page widget, `galFlyHost` and the strip fade to 0 (`fsSleep`) and
+  `fsIdleSec` (default 1.5 s) of a still pointer off it, the page widget, `galFlyHost` and the strip fade to 0 (`fsSleep`) and
   the picture drops under the preview; a sudden move wakes them (`fsWake`, document `mousemove`). 0 keeps them up. In
   `fsFadeInSec` 0.15, out `fsFadeOutSec` 0.4 (Browse tab). Only a move `ptrOnScene()` accepts counts: not over another window of ours (settings, Downloads, a note) — user
   v0.529.0; the browser need not be focused (v0.550.0).
