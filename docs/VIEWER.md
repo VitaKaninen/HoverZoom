@@ -1496,17 +1496,34 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   widget above it; test page with a page popover shown before and after the preview, a `showModal()` dialog, the
   settings panel over the preview, focus kept in a panel field across a restack.
 
-## Corner ⛶ and the bar's dodge (v0.528.0)
+## The bar's ⛶ and the bar's dodge (v0.528.0)
 
-- **⛶ beside the corner ✕** (`cornerFsEl`, class `cx cfs`, `CX_INSET + CX_SIZE + 4` from the right): shows with the
-  ✕, in fullscreen too, where the bar is hidden. It and the bar's ⛶ set `playKeepAt`, so the fullscreen change they
-  make leaves a slideshow running (user: toggle without pausing); `onBoxDown` does not pause on either. In
-  `isBoxControl()`.
+- **No corner ⛶** (v0.528.0–v0.537.0 one sat left of the ring ✕; removed v0.538.0, user: three ⛶ in a gallery were
+  one too many — the bar's and the gallery picture's stay). The bar's ⛶ sets `playKeepAt`, so its fullscreen change
+  leaves a slideshow running (user: toggle without pausing); `onBoxDown` does not pause on it.
 - **The bar reacts only to the preview under the pointer** (`onMove`: `ptrOnScene(e) && e.target === host`): the
   settings panel over the window, or the browser not the focused window, leaves the bar as it is (user v0.529.0:
   test a setting without the window reacting under the panel). Its fade settings sit in the Preview tab.
 - **The bar's buttons and zoom cluster move left of the page widget** as well as the gallery's corner picture and
   strip (`barFlyShift`; user: on a normal page they went under the widget and could not be reached).
+
+## Closing a pinned preview: flight back and border (v0.538.0, `E83`)
+
+- **`unplace(quick)`**: `backFrom()` reads the picture's rect, src and element (`tour.el`, else `active`) BEFORE
+  `leaveFull` relayouts it; a fullscreen being left by `restoreFull` stashes its rect in `backFullRect` first.
+  `backGo` waits for `fullscreenchange` (≤ 800 ms) when the document is still leaving our fullscreen (`!galScreen`),
+  or the target rect is the fullscreen page's. Then `backFly`: a `data-hz-pop` popover ghost `<img>` from the window's
+  rect to the picture's (`GAL_FLY_MS`), then `backMark`: a `#89b4fa` ring that follows scroll, dropped by a pointer
+  move after `BACK_MARK_MS`, a press, a key or the wheel (user asked for a border, not a blink). Video: border only.
+  Off screen (not a gallery cell): `scrollIntoView` centre first.
+- **`quick` (no flight)**: `twPageBtn`, a typed page/gallery, `galChainStep`'s switch, `galHide`, `bigChipOpen`, the
+  page reset. The user wants a page step's close instant; a closing gallery takes its cells with it.
+- **A picture from another page** (`__hzBase` set and not this page, not a gallery cell): `landGo` stores
+  `{u, k, t}` under `LAND_KEY` (`SS_KEYS`, so privacy mode keeps it in tab storage) and loads the page; `landArrive`
+  (boot, the `tabHeldLoad` sessDone, and 1.5 s later for a site that navigates without reloading) matches `landKeys`
+  (src, data-src, data-lazy-src, the link's href, all resolved through `baseOf`) for 60 s, tried at 0/0.6/1.5/3/6 s
+  while a lazy page fills. User chose this over scrolling to the next-page link: showing pictures of a page you are not
+  on surprised them. Following live is impossible: a page load ends fullscreen and this script instance.
 
 ## The focusing press · `E82`
 

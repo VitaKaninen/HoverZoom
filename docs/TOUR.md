@@ -1261,7 +1261,7 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
 - **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
 - **Stops:** the last picture (the `Last picture` note, no wrap — `tourSeam`), Last / the queue's end (`galSeam`),
   `tourEnd` (any close), `restoreFull` (leaving fullscreen by Esc; not by a ⛶ press, `playKeepAt` — user v0.528.0:
-  the corner ⛶ toggles fullscreen without stopping). **Starts fullscreen in a gallery** (`playToggle` → `enterFull`;
+  the bar's ⛶ toggles fullscreen without stopping). **Starts fullscreen in a gallery** (`playToggle` → `enterFull`, the picture's fullscreen only, v0.538.0;
   user v0.528.0: most watch a gallery that way); elsewhere it starts in the window.
   **Pauses** (with the ❚❚ splash): a press on the window except ⛶ (`onBoxDown`; click 2 of a double-click resumes,
   so double-click still fills the screen and keeps playing), wheel or key zoom. A wheel flip in fullscreen or a

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.537.0
+// @version      0.538.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -481,7 +481,7 @@
 
     // The site's sessionStorage, or the manager's tab storage once privacy mode touched this page (the site cannot read that).
     const TAB_SESS = 'hzSess';                  // GM_saveTab key: the tab-only entries kept out of the site's sessionStorage
-    const SS_KEYS = ['hzGalLists6', 'hzDoorKinds6', 'hzGalCounts6', 'hoverZoomPointer', 'hz-panel', 'hzNoFrame', 'hzNextPage', 'hoverZoomTabSpot'];
+    const SS_KEYS = ['hzGalLists6', 'hzDoorKinds6', 'hzGalCounts6', 'hoverZoomPointer', 'hz-panel', 'hzNoFrame', 'hzNextPage', 'hoverZoomTabSpot', 'hzLandOn'];
     const sessHeld = new Map();         // key -> value, null = removed
     let ssSwept = false;
     function ssGet(k) {
@@ -3968,8 +3968,7 @@
 
     let host = null, root = null, box = null, imgEl = null, vidEl = null, mediaEl = null, coverEl = null;
     let dimEl = null;
-    let xEl = null, cornerXEl = null, cornerFsEl = null;
-    const CFS_IN = 'M7.5 10.5v-3h3M13.5 7.5h3v3M16.5 13.5v3h-3M10.5 16.5h-3v-3', CFS_OUT = 'M10.5 7.5v3h-3M16.5 10.5h-3v-3M13.5 16.5v-3h3M7.5 13.5h3v3';
+    let xEl = null, cornerXEl = null;
     let capEl = null, capNameEl = null, capHintEl = null, capMetaEl = null, blockEl = null;
     let zctlEl = null, zsliderEl = null, zoomWrapEl = null, zvalEl = null, zinEl = null;
     let vidOffEl = null;        // "stop showing clips", only while the frame IS one
@@ -4249,7 +4248,6 @@
             '.cx svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;',
             'stroke-width:1.6;stroke-linecap:round}',
             '.cx:hover{color:#f38ba8;opacity:1}',
-            '.cx.cfs{right:' + (CX_INSET + CX_SIZE + 4) + 'px}.cx.cfs:hover{color:#89b4fa}',
             // Stays at 60 % when the bar fades, as the gallery picture's ✕ ⛶ (user); with the bar off it shows only while the pointer is on the window.
             '.box.placed.hot .cx{display:flex}',
             '.box.nobar:not(:hover) .cx{display:none}',
@@ -4533,13 +4531,6 @@
         cornerXEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
         cornerXEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeByButton(); }, true);
         box.appendChild(cornerXEl);
-        cornerFsEl = document.createElement('span');
-        cornerFsEl.className = 'cx cfs';
-        cornerFsEl.appendChild(mkIcon(['M12 1.8a10.2 10.2 0 1 1 0 20.4a10.2 10.2 0 1 1 0-20.4z', CFS_IN]));
-        setTip(cornerFsEl, 'Fullscreen');
-        cornerFsEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        cornerFsEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playKeepAt = Date.now(); toggleFull(); }, true);
-        box.appendChild(cornerFsEl);
 
         buildZoomControl();
         buildVideoControls();
@@ -6619,8 +6610,10 @@
     }
 
     let unplacing = false;
-    function unplace() {
+    // quick: a page or gallery step closes it, no flight back (user).
+    function unplace(quick) {
         if (!placed || unplacing) return;
+        const back = quick === true ? null : backFrom();
         unplacing = true;
         // Fullscreen outlives nothing: the window that asked for it is going away. Only ours.
         try { if (fullActive()) leaveFull(); } finally { unplacing = false; }
@@ -6633,6 +6626,152 @@
         dimEl.classList.remove('catch', 'thru');
         CAP_TARGET.removeEventListener('keydown', onPinKey, true);
         cancel();
+        if (back) backGo(back);
+    }
+
+    // ---- closing a pinned preview: the picture flies back to its place and keeps a border (user)
+
+    const BACK_MARK_MS = 1500;          // the border outlives pointer moves this long, then the next move takes it
+    const LAND_KEY = 'hzLandOn';        // sessionStorage: {u: page, k: [addresses], t} for the picture a close went to
+    let backMarkEl = null, backMarkOff = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
+
+    // What the closing window shows and where: {el, src, from, page}.
+    function backFrom() {
+        if (!view || !box || !box.classList.contains('on') || !mediaEl) return null;
+        const el = (tour && tour.el) || active;
+        if (!el) return null;
+        const r = backFullRect || mediaEl.getBoundingClientRect();
+        backFullRect = null;
+        const page = !galOwns(el) && el.__hzBase && el.__hzBase.split('#')[0] !== location.href.split('#')[0] ? el.__hzBase : null;
+        return { el: el, src: mediaEl === imgEl ? (imgEl.currentSrc || imgEl.src) : '', from: r.width > 0 ? r : null, page: page };
+    }
+
+    function backGo(b) {
+        if (b.page) { landGo(b); return; }
+        if (!b.el.isConnected) return;
+        const fly = function () { requestAnimationFrame(function () { backFly(b); }); };
+        if (document.fullscreenElement && !galScreen) {      // our fullscreen is still leaving: the page reflows first
+            let done = false;
+            const go = function () { if (done) return; done = true; document.removeEventListener('fullscreenchange', go); fly(); };
+            document.addEventListener('fullscreenchange', go);
+            setTimeout(go, 800);
+        } else fly();
+    }
+
+    function backFly(b) {
+        const el = b.el;
+        if (!el.isConnected) return;
+        let r = el.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) return;
+        if (!galOwns(el) && (r.bottom < 0 || r.top > vpH())) {
+            try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* stays */ }
+            r = el.getBoundingClientRect();
+        }
+        const f = b.from;
+        if (!b.src || !f) { backMark(el); return; }
+        const h = document.createElement('div');
+        h.setAttribute('popover', 'manual');
+        h.setAttribute('data-hz-pop', '');
+        h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:100vw;height:100vh;margin:0;padding:0;border:0;background:none;overflow:visible;' +
+            'z-index:2147483647;pointer-events:none';
+        const im = document.createElement('img');
+        im.src = b.src;
+        im.style.cssText = 'position:fixed;left:' + f.left + 'px;top:' + f.top + 'px;width:' + f.width + 'px;height:' + f.height + 'px;margin:0;' +
+            'transform-origin:0 0;transition:transform ' + GAL_FLY_MS + 'ms ease,opacity ' + GAL_FLY_MS + 'ms ease';
+        hzShadow(h).appendChild(im);
+        document.documentElement.appendChild(h);
+        try { h.showPopover(); } catch (e) { /* no popover API */ }
+        void im.offsetWidth;
+        im.style.transform = 'translate(' + (r.left - f.left) + 'px,' + (r.top - f.top) + 'px) scale(' + (r.width / f.width) + ',' + (r.height / f.height) + ')';
+        im.style.opacity = '0.6';
+        setTimeout(function () { h.remove(); backMark(el); }, GAL_FLY_MS + 20);
+    }
+
+    // A border round the picture the window closed on, until the pointer moves after BACK_MARK_MS, a press, a key or the wheel.
+    function backMark(el) {
+        backMarkDrop();
+        if (!el || !el.isConnected) return;
+        const h = backMarkEl = document.createElement('div');
+        h.setAttribute('popover', 'manual');
+        h.setAttribute('data-hz-pop', '');
+        const ring = document.createElement('div');
+        ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid #89b4fa;border-radius:4px;box-shadow:0 0 0 2px rgba(17,17,27,.7);pointer-events:none';
+        hzShadow(h).appendChild(ring);
+        h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible;' +
+            'z-index:2147483647;pointer-events:none';
+        document.documentElement.appendChild(h);
+        try { h.showPopover(); } catch (e) { /* no popover API */ }
+        const put = function () {
+            if (!el.isConnected) { backMarkDrop(); return; }
+            const r = el.getBoundingClientRect();
+            ring.style.left = (r.left - 4) + 'px'; ring.style.top = (r.top - 4) + 'px';
+            ring.style.width = (r.width + 8) + 'px'; ring.style.height = (r.height + 8) + 'px';
+        };
+        put();
+        const at = performance.now();
+        const move = function () { if (performance.now() - at > BACK_MARK_MS) backMarkDrop(); };
+        const end = function () { backMarkDrop(); };
+        window.addEventListener('scroll', put, true);
+        window.addEventListener('resize', put);
+        document.addEventListener('mousemove', move, true);
+        ['mousedown', 'keydown', 'wheel'].forEach(function (t) { document.addEventListener(t, end, true); });
+        backMarkOff = function () {
+            window.removeEventListener('scroll', put, true);
+            window.removeEventListener('resize', put);
+            document.removeEventListener('mousemove', move, true);
+            ['mousedown', 'keydown', 'wheel'].forEach(function (t) { document.removeEventListener(t, end, true); });
+        };
+    }
+    function backMarkDrop() {
+        if (backMarkOff) { backMarkOff(); backMarkOff = null; }
+        if (backMarkEl) { backMarkEl.remove(); backMarkEl = null; }
+    }
+
+    // The addresses that name a picture on its own page: what it shows, its lazy source, its link.
+    function landKeys(el) {
+        const out = [], base = baseOf(el), add = function (v) { if (!v) return; try { const u = new URL(v, base).href; if (out.indexOf(u) < 0) out.push(u); } catch (e) { /* not an address */ } };
+        if (el.getAttribute) { add(el.getAttribute('src')); add(el.getAttribute('data-src')); add(el.getAttribute('data-lazy-src')); }
+        const a = el.closest && el.closest('a[href]');
+        if (a) add(a.getAttribute('href'));
+        return out.filter(function (u) { return u.indexOf('data:') !== 0 && u.indexOf('blob:') !== 0; });
+    }
+
+    // A close on a picture from a later page: go to that page, where landArrive() marks it (user, option A).
+    function landGo(b) {
+        const k = landKeys(b.el);
+        dbg('close: the picture is on another page, going there', { page: b.page, keys: k.length });
+        try { ssSet(LAND_KEY, JSON.stringify({ u: b.page, k: k, t: Date.now() })); } catch (e) { /* storage refused: the page still loads */ }
+        setTimeout(landArrive, 1500);       // a site that navigates without reloading keeps this instance
+        location.href = b.page;
+    }
+
+    // On this page, the picture a close came here for: scrolled to and bordered; tried again while a lazy page fills.
+    function landArrive() {
+        let o = null;
+        try { o = JSON.parse(ssGet(LAND_KEY) || 'null'); } catch (e) { o = null; }
+        if (!o || !o.u || !Array.isArray(o.k)) return;
+        if (Date.now() - (o.t || 0) > 60000) { ssDel(LAND_KEY); return; }
+        if (o.u.split('#')[0] !== location.href.split('#')[0]) return;
+        ssDel(LAND_KEY);
+        const want = new Set(o.k);
+        const find = function () {
+            const imgs = document.querySelectorAll('img');
+            for (let i = 0; i < imgs.length; i++) {
+                const n = imgs[i];
+                if (want.has(n.currentSrc) || want.has(n.src) || landKeys(n).some(function (u) { return want.has(u); })) return n;
+            }
+            return null;
+        };
+        [0, 600, 1500, 3000, 6000].reduce(function (wait, ms) {
+            return wait.then(function (hit) {
+                if (hit) return hit;
+                return new Promise(function (res) { setTimeout(function () { res(find()); }, ms); });
+            });
+        }, Promise.resolve(null)).then(function (n) {
+            if (!n) { dbg('landed: the picture was not found on this page'); return; }
+            try { n.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { /* stays */ }
+            requestAnimationFrame(function () { backMark(n); });
+        });
     }
 
     // ------------------------------------------------------------- remembered positions
@@ -6848,7 +6987,6 @@
     }
 
     function enterFull() {
-        if (galCur || galWant) galScreen = true;      // the gallery behind goes fullscreen too, and stays when the preview closes
         // Captured before anything moves: this is the only moment the pre-fullscreen state exists.
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
         // is not the one that went in. See E57.
@@ -6861,8 +6999,6 @@
         applyLook();                // border off BEFORE fitFull() measures with it. See E43.
         setIcon(fsEl, ICON_EXIT);
         setTip(fsEl, galScreen ? 'Back to the gallery, still fullscreen (Esc: leave fullscreen)' : 'Leave fullscreen');
-        cornerFsEl.lastChild.lastChild.setAttribute('d', CFS_OUT);
-        setTip(cornerFsEl, 'Leave fullscreen');
         setTimeout(fsWake, 0);
         if (!placed) place();           // fullscreen is a placed state, whatever it started as
         const el = document.documentElement;
@@ -6922,6 +7058,7 @@
     // the window rather than only the image.
     function restoreFull() {
         if (!fullPrev) return;
+        backFullRect = mediaEl ? mediaEl.getBoundingClientRect() : null;
         if (Date.now() - playKeepAt > 3000) playStop('left fullscreen');     // the ⛶ buttons toggle it without stopping (user v0.528.0)
         const p = fullPrev;
         fullPrev = null;
@@ -6933,8 +7070,6 @@
         applyLook();                // fullPrev is already null, so the border comes back first
         setIcon(fsEl, ICON_FULL);
         setTip(fsEl, 'Fullscreen');
-        cornerFsEl.lastChild.lastChild.setAttribute('d', CFS_IN);
-        setTip(cornerFsEl, 'Fullscreen');
         setTimeout(fsWake, 0);
         if (galCur || galWant) galRefit();
         galFullSync();
@@ -6956,6 +7091,7 @@
         }
         layout();
         if (placed) unplace();      // leaving fullscreen closes the window too (user, v0.386.0)
+        backFullRect = null;
     }
 
     // Only ever reacts to OUR fullscreen. A page putting its own player on the screen must pass
@@ -6979,7 +7115,7 @@
 
     function isBoxControl(t) {
         return blockEl.contains(t) || vidOffEl.contains(t) || aaEl.contains(t) ||
-            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) || cornerFsEl.contains(t) ||
+            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) ||
             retryEl.contains(t) || blockPopEl.contains(t) || teachEl.contains(t) || teachPopEl.contains(t) ||
             bytesPopEl.contains(t) || zctlEl.contains(t) || vctlEl.contains(t);
     }
@@ -7860,7 +7996,7 @@
             return;
         }
         if (e.detail <= 1) tapPaused = false;
-        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target)) && !(cornerFsEl && cornerFsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
+        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
         if (isBoxControl(e.target)) return;
         closePops();                // a press anywhere else puts an open menu away
         if (e.button !== 0 && e.button !== 2) return;
@@ -9811,7 +9947,7 @@
         const f = bigChipFor;
         bigChipHide();
         if (!f || !f.el.isConnected) return;
-        if (placed) unplace(); else cancel();
+        if (placed) unplace(true); else cancel();
         active = f.el;
         activeShown = shownUrl(f.el);
         hoverAt = Date.now();
@@ -12601,7 +12737,7 @@
     // Every page step — the page row's ◀ / ▶, ↑ ↓, PageUp / PageDown, a typed page: any preview closes (pinned, browse, fullscreen), then the page turns.
     function twPageBtn(dir) {
         if (!pagesToTurn()) return;         // a key on a one-page list: nothing closes for nothing
-        if (placed) unplace(); else cancel();
+        if (placed) unplace(true); else cancel();
         twPage(dir);
     }
 
@@ -12840,7 +12976,7 @@
         t.wrap.remove();
         t.holder.style.display = '';
         if (go && n >= 1) {
-            if (t.kind !== 'pic') { if (placed) unplace(); else cancel(); }     // another page or gallery: any preview closes, as the page row's ◀ ▶
+            if (t.kind !== 'pic') { if (placed) unplace(true); else cancel(); }     // another page or gallery: any preview closes, as the page row's ◀ ▶
             if (t.kind === 'gal') galChainJump(n - 1);
             else if (t.kind === 'pic' && galCur && galSt && t.holder === galSt.picT && galSt.nums && galSt.nums.gal) galChainPicJump(n - 1);
             else if (t.kind === 'pic') twGoTo(n - 1);
@@ -15105,7 +15241,9 @@
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
     const GAL_FLY_FRAC = 0.2;           // its height there, of the window's (user)
-    let galFullBtn = null, galCloseBtn = null;      // the clicked picture's ⛶ and ✕
+    let galFullBtn = null, galCloseBtn = null, galScrBtn = null;      // the clicked picture's ⛶ (browse), ✕ and top ⛶ (gallery)
+    const GAL_ROW_HIDE_MS = 1000;       // the pointer rests this long on the page row before the preview hides (user)
+    let galRowSince = 0, galRowTimer = 0;
     let galGridM = null;                   // the rows the clicked picture last sat on: {h, pitch, n}
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
@@ -16342,11 +16480,16 @@
         return galCur && el && el.isConnected && !el.hidden ? el.getBoundingClientRect() : null;
     }
 
-    // The preview steps out of sight while the pointer is on the strip's page row, fullscreen too; nowhere else.
+    // The preview steps out of sight once the pointer has rested GAL_ROW_HIDE_MS on the strip's page row, fullscreen too; nowhere else.
     function galStripHidesPreview() {
         const row = galStripBox() && galSt.pgP.parentNode, r = row && row.getBoundingClientRect();
         const on = !!r && r.width > 0 && !galEdit && cfg.galleryRowHides !== false && holds(r, galPt.x, galPt.y);
-        if (host) host.style.visibility = on ? 'hidden' : '';
+        const now = performance.now();
+        if (!on) { galRowSince = 0; clearTimeout(galRowTimer); galRowTimer = 0; }
+        else if (!galRowSince) galRowSince = now;
+        const left = on ? GAL_ROW_HIDE_MS - (now - galRowSince) : 0;
+        if (on && left > 0 && !galRowTimer) galRowTimer = setTimeout(function () { galRowTimer = 0; galStripHidesPreview(); }, left + 5);
+        if (host) host.style.visibility = on && left <= 0 ? 'hidden' : '';
     }
 
     // The corner picture's frame and the cell marks: Dark Reader's own rendering of #89b4fa, pinned so it does not convert it again.
@@ -17667,7 +17810,7 @@
         if (dir > 0 && c.at === c.hrefs.length - 1) { galChainExtend(c); galChainFollow(c); }
         const to = c.at + dir;
         if (to < 0 || to >= c.hrefs.length) { if (dir > 0) galNoMore('No more galleries'); return; }
-        if (placed) unplace(); else cancel();
+        if (placed) unplace(true); else cancel();
         if (ahG && dir > 0) ahG.fwd++;
         if (!galChainOpen(to, dir, 0, 'page') && dir > 0) galNoMore('No more galleries');
     }
@@ -17913,13 +18056,15 @@
         return p ? p[0] : 0;
     }
 
-    // ⛶ on the clicked picture: windowed → the gallery and a browse fullscreen; then it toggles the browse, never leaving fullscreen (user).
+    // Bottom ⛶ on the clicked picture: the browse fullscreen on and off; never the gallery's fullscreen (user).
     function galFullStart() {
         if (fullActive()) { leaveFull(); galFullSync(); return; }
         if (!galCur) return;
-        if (!galScreen) { galScreenOn(); galRefit(); }      // inside the press, or the browser refuses it
+        const asked = galDocFull();      // inside the press, or the browser refuses it
         const full = function () {
-            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();     // no browse: the gallery alone stays fullscreen
+            if (view && placed && box && box.classList.contains('on') && !fullActive()) enterFull();
+            else if (asked && !fullPrev && !galScreen) galDocFullDrop();     // no browse came up: nothing of ours holds the screen
+            galFullSync();
         };
         if (placed && view && tour) { full(); return; }     // a browse already up goes fullscreen where it stands
         const at = galFullAt(galCur);
@@ -17928,21 +18073,44 @@
         galFullSync();
     }
 
-    // ✕ on the clicked picture, one level back: a fullscreen browse closes, then fullscreen ends, then the gallery closes (user).
-    function galCloseStep() {
-        if (fullActive()) leaveFull(); else if (galScreen) galScreenLeave(); else { galHide('hole'); return; }
+    // The document fullscreen asked for inside a press, for a browse that comes up later; true if asked.
+    function galDocFull() {
+        const de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+        if (document.fullscreenElement || !req || !document.fullscreenEnabled) return false;
+        try { const p = req.call(de); if (p && p.catch) p.catch(function () { /* the maximise alone */ }); return true; } catch (e) { return false; }
+    }
+    function galDocFullDrop() {
+        if (document.fullscreenElement !== document.documentElement) return;
+        const x = document.exitFullscreen || document.webkitExitFullscreen;
+        if (x) try { const p = x.call(document); if (p && p.catch) p.catch(function () { /* stays */ }); } catch (e) { /* stays */ }
+    }
+
+    // Top ⛶ on the clicked picture: the gallery's fullscreen on and off; off leaves any fullscreen preview too (user).
+    function galScreenToggle() {
+        if (screenFull()) { if (galScreen) galScreenLeave(); else leaveFull(); }
+        else if (galCur) { galScreenOn(); galRefit(); }
         galFullSync();
     }
 
-    // ⛶ and ✕ icon and tips for what a press does now: ⛶ corners in while a fullscreen browse is up, out otherwise.
+    // ✕ on the clicked picture: everything closes at once, back to the page (user; was one level a press, v0.475.0).
+    function galCloseStep() {
+        galHide('hole');
+    }
+
+    // The clicked picture's ⛶ ⛶ ✕ icons and tips for what a press does now.
     function galFullSync() {
-        const b = galFullBtn, x = galCloseBtn, sl = fullActive();
-        if (x) setTip(x, sl ? 'Stop browsing; the gallery stays fullscreen' : galScreen ? 'Leave fullscreen; the gallery stays open' : 'Close the gallery');
+        const b = galFullBtn, x = galCloseBtn, g = galScrBtn, sl = fullActive(), sf = screenFull();
+        const IN = 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6', OUT = 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6';
+        if (x) setTip(x, 'Close the gallery and everything open over it');
+        if (g && g.__hzPath) {
+            g.__hzPath.setAttribute('d', sf ? IN : OUT);
+            setTip(g, sf ? 'Leave fullscreen' + (sl ? ' (the preview closes too)' : '') : 'Gallery fullscreen');
+        }
         if (!b) return;
         const p = b.__hzPath;
-        if (p) p.setAttribute('d', sl ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6');
-        setTip(b, sl ? 'Stop browsing; the gallery stays fullscreen'
-            : 'Browse fullscreen, from the picture in the preview (else the first on this page)' + (galScreen ? '' : '; the gallery goes fullscreen too'));
+        if (p) p.setAttribute('d', sl ? IN : OUT);
+        setTip(b, sl ? 'Stop browsing fullscreen' + (galScreen ? '; the gallery stays fullscreen' : '')
+            : 'Browse fullscreen, from the picture in the preview (else the first on this page)');
     }
 
     // The clicked picture's top-left ⓘ ↗ and bottom-left ☐ Endless (one word, spelled out on hover).
@@ -18894,7 +19062,7 @@
         const mine = galOwns(active) || !!(tour && tour.gal);       // a switch drops the old gallery's cells while its picture is still up
         if (mine) cancel();
         if (galCur) { galDrop(galCur, true); galCur = null; plVidsDrop(); galThumbKeep.clear(); }
-        if (mine && placed) { unplace(); cancel(); }
+        if (mine && placed) { unplace(true); cancel(); }
         if (galBlur) galBlur.classList.remove('on');
         galVeil(false);
         const ch = galChain;
@@ -19260,16 +19428,28 @@
             function () { galDownloadAll(href); }, null, true);
         const xb = galCloseBtn = tool('✕', '', galCloseStep);
         xb.addEventListener('mouseenter', galFullSync);
+        const icon = function (b, grid) {
+            const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('class', 'fsi');
+            fp.setAttribute('fill', 'none'); fp.setAttribute('stroke', 'currentColor'); fp.setAttribute('stroke-width', '2.4');
+            fp.setAttribute('stroke-linecap', 'round'); fp.setAttribute('stroke-linejoin', 'round');
+            svg.appendChild(fp);
+            if (grid) {     // the gallery's: four cells inside the corners
+                const gp = document.createElementNS(NS, 'path');
+                gp.setAttribute('d', 'M9.5 9.5h2v2h-2zM12.5 9.5h2v2h-2zM9.5 12.5h2v2h-2zM12.5 12.5h2v2h-2z');
+                gp.setAttribute('fill', 'currentColor'); gp.setAttribute('stroke', 'none');
+                svg.appendChild(gp);
+            }
+            b.appendChild(svg);
+            b.__hzPath = fp;
+            b.addEventListener('mouseenter', galFullSync);
+        };
         const fb = galFullBtn = tool('', '', function () { galFullStart(); }, low);
-        const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), fp = document.createElementNS(NS, 'path');
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('class', 'fsi');
-        fp.setAttribute('fill', 'none'); fp.setAttribute('stroke', 'currentColor'); fp.setAttribute('stroke-width', '2.4');
-        fp.setAttribute('stroke-linecap', 'round'); fp.setAttribute('stroke-linejoin', 'round');
-        svg.appendChild(fp);
-        fb.appendChild(svg);
-        fb.__hzPath = fp;
-        fb.addEventListener('mouseenter', galFullSync);
+        icon(fb, false);
+        const gb = galScrBtn = tool('', '', function () { galScreenToggle(); });
+        bar.insertBefore(gb, xb);
+        icon(gb, true);
         pw.addEventListener('mouseenter', galFullSync);
         galFullSync();
         pw.appendChild(bar);
@@ -22449,7 +22629,7 @@
             document.querySelectorAll('[' + GAL_PILL + ']').forEach(function (p) { p.remove(); });
         }
         if (tour) tourEnd();
-        if (placed) unplace();
+        if (placed) unplace(true);
         cancel();
         plReset();
         hoverResume('site off');           // a hover's pause on the ⤓ queue: its preview will never come
@@ -24665,6 +24845,7 @@
     if (isTopFrame) setTimeout(areaAgeAll, 0);
     if (isTopFrame) setTimeout(splitVisit, 0);
     if (isTopFrame) setTimeout(missArrive, 0);
+    if (isTopFrame) setTimeout(landArrive, 0);
     if (isTopFrame) setInterval(privTick, 1000);
     if (isTopFrame && typeof GM_addValueChangeListener === 'function') {
         try { GM_addValueChangeListener(PRIV_KEY, function (n, o, v, remote) { if (!remote) return; privState(true); privacyOn(); refreshSiteMenu(); privTintAll(); }); } catch (e) { /* not every manager */ }
@@ -24677,6 +24858,7 @@
         galKindsMemo = merge(galKindsMemo, GAL_KINDS_KEY);
         if (!twPtr) twPtr = ptrLoad();
         if (!panelHost && s[PANEL_STATE_KEY]) restorePanelState();
+        if (isTopFrame && s[LAND_KEY]) landArrive();
         galMarkSoon();
     });
 
