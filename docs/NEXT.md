@@ -91,6 +91,22 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
 - Real middle press before the preview (`E79`, synthetic only); a middle press on a results-page door never saves
   (`active` is null) — known gap.
 
+## Later — after the user's feature requests are mostly done (user, 2026-12-09)
+
+- **Gallery-mode GPU cost.** Measured (Task Manager, LibreWolf on the RTX 2070S): ~20% GPU with the gallery's blurred
+  backdrop over looping page videos, ~5% without; ~98–100% on the Intel iGPU. Measure before/after each change.
+  1. Replace the `.blur.on` backdrop (`backdrop-filter: blur(6px) grayscale(.6)` on full-viewport `galBlur`): it
+     re-blurs every frame while anything moves underneath, and the motion still shows, defeating its purpose (a
+     less distracting background). The user isn't attached to the blur; wants a still, blurred-looking background or
+     anything that hides motion. Ask before building. Candidates: pause page `<video>`s while the gallery is open
+     (restore on close); near-opaque veil without `backdrop-filter`. A canvas snapshot of the page won't work
+     (cross-origin images taint the canvas).
+  2. `galBlur` stays in the DOM after close with `blur(0)` — remove or `display:none` it unless measured free.
+  3. `hzpend` pulses a `box-shadow` with a `200vmax` spread forever = full-screen repaint each frame while shown;
+     animate opacity/transform instead.
+  4. Check the other `infinite` animations (`hzvload`, `hzplayspin`, `hzsv`) and `.vctl`'s `backdrop-filter` don't
+     run while hidden.
+
 ## Shelved (do not propose unless asked)
 
 - Keep pictures on disk across reloads: cause was LibreWolf's disabled disk cache, fixed in about:config; user wants no
