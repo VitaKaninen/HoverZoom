@@ -15,8 +15,9 @@ the sections below (open items only) instead of keeping them as history.
   - Downloads manager redesign (v0.562.0), then v0.564.0 after the user tried it on eporner: **all three ticks apply to
     the open gallery's page, never the current page** (the old current-page scroll and download are deleted);
     window wholly on screen, corner resize, scrolls under a gallery, page copy in the right-click menu. The user has
-    not yet tried v0.564.0. Gallery-side checks (wheel in the list, the "Everything else on its page" items) are
-    untested: Claude cannot open a gallery (no middle-click tool; a scripted middle press is ignored).
+    not yet tried v0.564.0 or v0.565.0 (list keeps its scroll). Gallery-side checks (wheel in the list, the
+    "Everything else on its page" items) are untested — test them live in Chrome: left-click a card's ▦ chip opens
+    the gallery (a scripted middle press does not).
   - Dropped by the user: open downloads folder / show on disk. Still unverified: the gallery-blink cover fix
     (VIEWER.md) and the Dark Reader guard against a real Dark Reader.
 - **Handoff 2026-12-09 (session hit 363k; user's batch, built v0.550.0–v0.556.0; last question to the user: none open):** focus rules gone (E82), timing box +
@@ -24,7 +25,7 @@ the sections below (open items only) instead of keeping them as history.
   border, wheel zooms over previews and flips only over widgets, page widget move mode (`moveStart('tw')`, TOUR.md
   "Move mode"). **Still to build, in this order:**
   1. (done v0.556.0: gallery picture move mode.)
-  2. (done v0.558.0: Downloads manager, GALLERY.md "Downloads manager"; not live-tested: TEST-PLAN 9b.5h.) v0.559.0 (start memory forgets, Fullscreen box moved, menu trimmed): not live-tested, TEST-PLAN 9b.1n — the pane would not open a gallery from door-search (middle press on a known door did nothing).
+  2. (done v0.558.0: Downloads manager, GALLERY.md "Downloads manager"; not live-tested: TEST-PLAN 9b.5h.) v0.559.0 (start memory forgets, Fullscreen box moved, menu trimmed): not live-tested, TEST-PLAN 9b.1n — open the gallery in Chrome by left-clicking the ▦ chip.
   3. Docs/TEST-PLAN for each, as usual. Not yet live-tested by the user: TEST-PLAN 9b.1m, 9b.1v, 9b.1w, 9b.1z, 9b.1t,
      11b.12, 11b.17.
 - **Fullscreen hiding (v0.534.0)**: one mechanism now (GALLERY.md "fsIdleSec"); not live-tested — TEST-PLAN
