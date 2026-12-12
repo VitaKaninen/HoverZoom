@@ -1058,7 +1058,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   the motion still showed. Replaced by the darker shade (0.8 → 0.92), a setting since v0.580.0 so the user can find the default. Rejected: pausing page videos (iframes,
   shadow-DOM players, pages restarting them, GIF/WebP can't pause); a blurred still of the page (no screenshot
   API for page scripts; a DOM re-render like html2canvas costs more than the blur). A blur, if ever revived,
-  must sit outside the fading sets (an ancestor with opacity < 1 is a backdrop root).
+  must sit outside the fading sets (an ancestor with opacity < 1 is a backdrop root). Any page CSS animation under
+  it costs the same, not only video: eporner's `ep-live-pulse` dot held ~13% GPU on v0.566.0, gone when paused
+  via `getAnimations()` (2026-12-11); without the blur it costs ~nothing.
 
 ## Downloads window (v0.515.0, user 2026-12-02)
 
