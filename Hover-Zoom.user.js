@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.580.0
+// @version      0.581.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -9858,7 +9858,7 @@
         if (emojiEl) emojiPlace();
         if (ptrOnScene(e)) twNear(e.clientX, e.clientY);
         if (placed) thruSync(e.clientX, e.clientY);
-        if (active && !placed && !galOwns(active) && playerArrived(active)) return;
+        if (active && !placed && !galOwns(active) && playerArrivedSoon(active)) return;
         if (spinEl && spinEl.classList.contains('on')) moveSpinner();
         syncSavedMark();
         const over = !!view && !!box && box.classList.contains('on') &&
@@ -10124,6 +10124,15 @@
 
     // A player now covers the picture we are previewing. Chromium's mouseover for a layout change
     // under a still pointer is best-effort, so this is asked by geometry, not waited for. See E61.
+    // playerArrived() from mousemove, at most once per VDELAY_POLL_MS: it rect-reads every <video> on the page.
+    let arrivedAt = 0;
+    function playerArrivedSoon(el) {
+        const t = performance.now();
+        if (t - arrivedAt < VDELAY_POLL_MS) return false;
+        arrivedAt = t;
+        return playerArrived(el);
+    }
+
     function playerArrived(el) {
         if (teaserFor(el)) return false;
         const over = overVideoSurface(el);
@@ -20062,11 +20071,11 @@
     let dlqNavAt = 0;                   // a press on a link to another page of this site: leaving for it pauses nothing
     let dlqPresent = false;
 
-    function dlqJobs() {
-        if (typeof GM_listValues !== 'function') return [];
+    function dlqJobs(keys) {
+        if (!keys && typeof GM_listValues !== 'function') return [];
         const out = [];
         try {
-            GM_listValues().forEach(function (k) {
+            (keys || GM_listValues()).forEach(function (k) {
                 if (k.indexOf(DLQ_JOB) !== 0) return;
                 try { const j = JSON.parse(hzGet(k, 'null')); if (j && j.id && Array.isArray(j.items)) out.push(j); } catch (e) { /* unreadable: skipped */ }
             });
@@ -20166,21 +20175,24 @@
     }
 
     // History past DL_KEEP_MS goes, and entries made in privacy mode once it is off.
-    function dlPrune(jobs) {
-        const now = Date.now(), priv = jobs.some(function (j) { return j.priv; }) || dlOnes().some(function (o) { return o.priv; }) ? privacyOn() : true;
+    function dlPrune(jobs, ones) {
+        ones = ones || dlOnes();
+        const gone = new Set();
+        const now = Date.now(), priv = jobs.some(function (j) { return j.priv; }) || ones.some(function (o) { return o.priv; }) ? privacyOn() : true;
         jobs.forEach(function (j) {
             if (dlqActive(j)) return;
-            if (now - j.made > DL_KEEP_MS || (j.priv && !priv)) dlqDrop(j.id);
+            if (now - j.made > DL_KEEP_MS || (j.priv && !priv)) { dlqDrop(j.id); gone.add(j.id); }
         });
-        dlOnes().forEach(function (o) { if (now - o.made > DL_KEEP_MS || (o.priv && !priv)) hzDel(DL_ONE + o.id); });
+        ones.forEach(function (o) { if (now - o.made > DL_KEEP_MS || (o.priv && !priv)) hzDel(DL_ONE + o.id); });
+        return jobs.filter(function (j) { return !gone.has(j.id); });
     }
 
     // The single saves' entries, every tab's.
-    function dlOnes() {
-        if (typeof GM_listValues !== 'function') return [];
+    function dlOnes(keys) {
+        if (!keys && typeof GM_listValues !== 'function') return [];
         const out = [];
         try {
-            GM_listValues().forEach(function (k) {
+            (keys || GM_listValues()).forEach(function (k) {
                 if (k.indexOf(DL_ONE) !== 0) return;
                 try { const o = JSON.parse(hzGet(k, 'null')); if (o && o.id) out.push(o); } catch (e) { /* unreadable: skipped */ }
             });
@@ -20323,8 +20335,8 @@
         return n > 0;
     }
 
-    function dlqBusyHere() {
-        return dlqJobs().some(function (j) { return j.origin === location.origin && dlqActive(j); });
+    function dlqBusyHere(jobs) {
+        return (jobs || dlqJobs()).some(function (j) { return j.origin === location.origin && dlqActive(j); });
     }
 
     // The site's last tab with downloads left: the browser asks whether to leave (they pause).
@@ -20336,8 +20348,8 @@
 
     // beforeunload only while this site has downloads left: the listener can keep the page out of the back-forward cache.
     let dlqLeaveOn = false;
-    function dlqLeaveSync() {
-        const want = dlqBusyHere();
+    function dlqLeaveSync(jobs) {
+        const want = dlqBusyHere(jobs);
         if (want === dlqLeaveOn) return;
         dlqLeaveOn = want;
         if (want) window.addEventListener('beforeunload', dlqLeaveAsk); else window.removeEventListener('beforeunload', dlqLeaveAsk);
@@ -20354,18 +20366,20 @@
     // Every DLQ_TICK_MS: claim this site's queue unless another tab holds it, then download.
     function dlqTick() {
         if (!isTopFrame) return;
-        dlqLeaveSync();
-        let jobs = dlqJobs();
+        let keys = [];
+        try { if (typeof GM_listValues === 'function') keys = GM_listValues(); } catch (e) { /* storage unavailable */ }
+        let jobs = dlqJobs(keys);
+        dlqLeaveSync(jobs);
         jobs.forEach(function (j) { if (j.read !== 'queued') { dbg('download queue: dropped a gallery an older version was still reading', { href: j.href }); dlqDrop(j.id); } });
         jobs = jobs.filter(function (j) { return j.read === 'queued'; });
-        dlPrune(jobs);
+        jobs = dlPrune(jobs, dlOnes(keys));
         const kept = function (j) { return j.halt !== 'cancelled' && dlqLeft(dlqStates(j)) > 0; };
         const here = jobs.filter(function (j) { return j.origin === location.origin && (dlqActive(j) || dlqAsked(j)); });
-        dlqOrphans(jobs);
+        dlqOrphans(jobs, keys);
         dlqPresence(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
         heldDiskSync(jobs.some(function (j) { return j.origin === location.origin && kept(j); }));
-        dlPaint();
-        galDlShow();
+        dlPaint(jobs);
+        galDlShow(jobs);
         if (!here.length) { dlqHalt(); return; }
         if (dlqLockHeld(location.origin)) { if (dlqRun && dlqRun.owned) dbg('download queue: another tab took this site\'s queue'); dlqHalt(); return; }
         try { hzSet(DLQ_LOCK + location.origin, JSON.stringify({ tab: dlqTab, t: Date.now() })); } catch (e) { return; }
@@ -20384,11 +20398,11 @@
     }
 
     // States, errors and retries left by a job that was cancelled while its tab was writing them.
-    function dlqOrphans(jobs) {
-        if (typeof GM_listValues !== 'function' || Math.random() > 0.1) return;
+    function dlqOrphans(jobs, keys) {
+        if ((!keys && typeof GM_listValues !== 'function') || Math.random() > 0.1) return;
         const live = new Set(jobs.map(function (j) { return j.id; }));
         try {
-            GM_listValues().forEach(function (k) {
+            (keys || GM_listValues()).forEach(function (k) {
                 [DLQ_ST, DLQ_ERR, DLQ_ASK, DLQ_PROG, DLQ_URL].concat(DLQ_OLD).forEach(function (p) { if (k.indexOf(p) === 0 && !live.has(k.slice(p.length))) hzDel(k); });
             });
         } catch (e) { /* storage unavailable */ }

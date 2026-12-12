@@ -134,14 +134,12 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
   change (see memory "No per-browser workarounds").
 - **Whole-script efficiency audit** (user, 2026-12-11). First pass done at v0.580.0 (grep by cost class). Ranked;
   "settled?" is the user's call, still unasked per area. Measure with the perf recorder (TESTING.md) before and after.
-  1. **Preview open + mouse move → `playerArrived` → `videoSurfaces()`** (hover gates): outside a pass there is no
-     `passMemo`, so every mousemove rect-reads every `<video>` plus up to `PLAYER_UP` ancestors, after `onMove` has
-     written styles (forced layout). Also run by `watchTimer` every 100 ms. Scales with videos on the page (eporner:
-     dozens). Fix options: drop the `onMove` call (the 100 ms watch covers it, E61) or reuse one read per frame.
-  2. **`dlqTick` every 2 s, every top-frame tab, downloads or not** (Downloads): ~5 `GM_listValues()` scans per tick
-     (`dlqJobs` in the tick, again in `dlPaint()` and `galDlShow()` called without `jobs`, `dlOnes` twice in `dlPrune`)
-     plus a JSON parse of every job, and a `hzGet` in `heldDiskSync`. Fix: read once and pass it down; return early
-     when no `DLQ_JOB`/`DL_ONE` key exists; or replace polling with `GM_addValueChangeListener`.
+  1. Done v0.581.0: `onMove` calls `playerArrivedSoon()` — `playerArrived()` at most once per `VDELAY_POLL_MS` (it
+     rect-reads every `<video>` and up to `PLAYER_UP` ancestors; was every mousemove while a preview is open).
+  2. Done v0.581.0: `dlqTick` (2 s, every top-frame tab) reads `GM_listValues()` once and passes keys/jobs down
+     (`dlqJobs(keys)`, `dlOnes(keys)`, `dlPrune` returns survivors, `dlqLeaveSync(jobs)`, `dlPaint(jobs)`,
+     `galDlShow(jobs)`, `dlqOrphans(jobs, keys)`); was 6 key scans + 2 per tick. Polling itself kept (user: Downloads
+     settled; `GM_addValueChangeListener` not tried).
   3. Low: `gifStills` blob URLs (gallery GIF first frames) are never revoked — page lifetime, small.
   4. Low: ~60 page-lifetime Maps/Sets with no bound (`galCache`, `pageCache`, `probeCache`…; blobs ARE bounded by
      `keepTrim`/`BYTES_MAX`). Only matters on very long infinite-scroll sessions; check memory before acting.
