@@ -1338,7 +1338,7 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
 - **A corner press is a corner by position too** (`galEditDown`, v0.528.0): within `GAL_HD` of the unit's corner it
   resizes whatever element took the press. User report (mostly Windows 7, after long endless sessions): the corner
   only moved the picture, a portrait sat on one row, and closing the gallery fixed it. Not reproduced; suspects are
-  the invisible corners ending under the picture, or a stale `galGridM` with `n` 1 (cleared only by `galHide`). The
+  the invisible corners ending under the picture, (a stale `galGridM` was the other suspect; gone v0.572.0). The
   debug line `gallery: corner picture pressed` logs what took the press, `rows`, `k`, `asp`, `cached` — ask for it.
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
