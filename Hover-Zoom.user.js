@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.577.0
+// @version      0.578.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4432,6 +4432,7 @@
             // barFadeMs drives BOTH directions: in from 0, and out again after barIdleMs.
             '.cap,.vctl{transition:opacity var(--barfade) ease}',
             '.box.baridle .cap,.box.baridle .vctl{opacity:0;pointer-events:none}',
+            '.box.baridle .vctl{backdrop-filter:none;-webkit-backdrop-filter:none;transition:opacity var(--barfade) ease,backdrop-filter 0s linear var(--barfade),-webkit-backdrop-filter 0s linear var(--barfade)}',
             '.box.barpin:not(.placed) .cap{opacity:0;pointer-events:none}',
             // The idle classes still decide whether they show; this only takes the animation off.
             // Equal specificity to the two rules above, so source order is what beats them.
@@ -6623,6 +6624,7 @@
                 clearMedia(vidEl);
                 mediaEl = null;
                 view = null;
+                if (vloadEl) vloadEl.hidden = true;
             }
         }, fadeNow() + 60);
     }
@@ -16937,7 +16939,7 @@
             '.set.live .shade{pointer-events:auto}' +
             '.veil{position:fixed;inset:0;background:rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
             '.veil.on{opacity:1}' +
-            '.blur{position:fixed;inset:0;backdrop-filter:blur(0) grayscale(0);transition:backdrop-filter ' + GAL_FADE_MS + 'ms ease}' +
+            '.blur{position:fixed;inset:0;backdrop-filter:none;transition:backdrop-filter ' + GAL_FADE_MS + 'ms ease}' +
             '.blur.on{backdrop-filter:blur(6px) grayscale(.6)}' +
             '.fly{position:fixed;z-index:3;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
             'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6);transform-origin:0 0;cursor:pointer;pointer-events:auto}' +
@@ -16993,8 +16995,11 @@
             '.menu .sep{height:1px;margin:4px 6px;background:#45475a}' +
             '.menu .lb{padding:6px 10px 2px 28px;color:#6c7086;font-size:11px}.menu .lb.hp{padding-top:2px;max-width:300px}' +
             '.pend[hidden]{display:none}.pend{position:fixed;box-sizing:border-box;border:3px solid var(--hzacc,#89b4fa);border-radius:8px;' +
-            'box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 16px 3px var(--hzaccg7,rgba(137,180,250,.7));animation:hzpend .8s ease-in-out infinite alternate}' +
-            '@keyframes hzpend{to{border-color:#cdd6f4;box-shadow:0 0 0 200vmax rgba(0,0,0,.55),0 0 4px 1px var(--hzaccg4,rgba(137,180,250,.4))}}' +
+            'box-shadow:0 0 0 200vmax rgba(0,0,0,.55)}' +
+            '.pend::before,.pend::after{content:"";position:absolute;inset:-3px;border-radius:8px;animation:hzpend .8s ease-in-out infinite alternate}' +
+            '.pend::before{box-shadow:0 0 16px 3px var(--hzaccg7,rgba(137,180,250,.7));animation-direction:alternate-reverse}' +
+            '.pend::after{border:3px solid #cdd6f4;box-shadow:0 0 4px 1px var(--hzaccg4,rgba(137,180,250,.4))}' +
+            '@keyframes hzpend{from{opacity:0}to{opacity:1}}' +     // opacity only: the 200vmax shadow must not repaint per frame
             '.diag{position:fixed;right:16px;bottom:16px;width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px;' +
             'background:#1e1e2e;color:#cdd6f4;border:1px solid #45475a;border-radius:8px;pointer-events:auto;' +
             'font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}' +
@@ -20632,7 +20637,7 @@
         '.j.cut .n{text-decoration:line-through;color:#f38ba8}' +
         '.r .bar,.j .bar{height:4px;margin:5px 0 3px;border-radius:2px;background:#45475a;overflow:hidden}' +
         '.r .bar i{display:block;height:100%;width:0;background:var(--hzacc,#89b4fa);transition:width .3s}' +
-        '.r .bar.wait i{width:30%;animation:hzsv 1.2s ease-in-out infinite alternate}@keyframes hzsv{from{margin-left:0}to{margin-left:70%}}' +
+        '.r .bar.wait i{width:30%;animation:hzsv 1.2s ease-in-out infinite alternate}@keyframes hzsv{from{transform:none}to{transform:translateX(233.33%)}}' +
         '.r .t,.j .t{color:#a6adc8;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.j.ok .t{color:#a6e3a1}.j.ok .bar i.pd{background:#a6e3a1}.j.bad .t{color:#f38ba8}' +
         '.j .bar{display:flex}.j .bar i{flex:none;height:100%}.j .bar i.pd{background:var(--hzacc,#89b4fa)}.j .bar i.pf{background:#f38ba8}' +

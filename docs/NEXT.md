@@ -136,11 +136,16 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
      anything that hides motion. Ask before building. Candidates: pause page `<video>`s while the gallery is open
      (restore on close); near-opaque veil without `backdrop-filter`. A canvas snapshot of the page won't work
      (cross-origin images taint the canvas).
-  2. `galBlur` stays in the DOM after close with `blur(0)` — remove or `display:none` it unless measured free.
-  3. `hzpend` pulses a `box-shadow` with a `200vmax` spread forever = full-screen repaint each frame while shown;
-     animate opacity/transform instead.
-  4. Check the other `infinite` animations (`hzvload`, `hzplayspin`, `hzsv`) and `.vctl`'s `backdrop-filter` don't
-     run while hidden.
+  2–4 done v0.578.0, not yet measured in Task Manager: `.blur` rests at `backdrop-filter:none` (was `blur(0)`);
+     `hzpend` pulses opacity on two pseudo-elements, the `200vmax` shadow is static; `.vctl` drops its
+     `backdrop-filter` once faded out by `baridle` (it was blurring a playing clip under an invisible bar); `hzsv`
+     moves by `transform` (was `margin-left` = layout per frame); `vloadEl` hidden when the closed window drops its
+     media (the window hides by opacity, so an unhidden child keeps animating). `hzplayspin` is a transform, only
+     while a slideshow waits — left as is.
+- **Whole-script efficiency audit** (user, 2026-12-11): after item 1, search by cost class — GPU/paint (`filter`,
+  big shadows, `infinite`, animating layout props), idle timers/observers, hot-path listeners and full scans,
+  unbounded caches / unrevoked blob URLs — and rank findings in this file, each tagged settled or still changing
+  (the user names which features are settled).
 
 ## Shelved (do not propose unless asked)
 
