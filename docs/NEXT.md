@@ -16,8 +16,8 @@ the sections below (open items only) instead of keeping them as history.
   `galChipsAll` and adds a boot `setTimeout(galMarkAll, 0)`, yet one measurement still showed chips ~2.55 s after
   navigation start (page load 0.68 s). Next: with debug on, read `gallery chips pass {ms, pics, doors, kept, unsettled,
   results, drawn}` to see what holds the early pass back; then remove or keep that line, update GALLERY.md (chip timing)
-  and TEST-PLAN. **Last asked the user: restore Hover Zoom from Tampermonkey's trash and update from disk — not yet
-  answered.** Cause of the unload: in-place writes (rule now in `../CLAUDE.md`: write atomically).
+  and TEST-PLAN. (The user restored the script and updated from disk, 2026-12-11.)
+  v0.576.0 (right-click a chip: clear this site's ✓/⤓ marks) checked on the fixture, not yet on a live site (TEST-PLAN 2.0a).
   Not live-tested: v0.575.0's last-row spread; the one-page-gallery growth (no short gallery on girlstop's front page).
 
 - **Handoff 2026-12-11 (side session hit 323k; built v0.567.0–v0.569.0).** Asked (via the parent session): fix six
