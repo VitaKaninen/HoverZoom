@@ -1268,7 +1268,8 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
 - **Never steps to a picture whose original is not in** (`playReady`: gallery `hqTried && hit`; else `preFits(plGet)`
   or `plHas`, an answer of "nothing bigger"). Checked when due, then again on each landing (`playPoke` from
   `plDoneOne` and the gallery HQ landing) — no polling. `PLAY_WAIT_MAX_MS` (60 s) steps anyway: a gallery miss leaves
-  `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always.
+  `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always. With `debug` on, the first
+  wait on each picture logs `slideshow: waiting for the next original` with its item's state (`playWaitNote`).
 - **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
 - **A gallery's end is crossed at once** (user v0.567.0): `playTry` steps with `user` = `'play'`, and `galSeam` skips the
   once-per-end hold for it (the hold is for fast presses and the wheel); before, the slideshow sat on the last picture

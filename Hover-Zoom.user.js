@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.568.0
+// @version      0.569.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -12110,7 +12110,7 @@
         }
         const list = tourEntries();
         const to = tourTarget(list, 1);
-        if (to >= 0 && !playReady(list[to]) && late < PLAY_WAIT_MAX_MS) { playWait(PLAY_WAIT_MAX_MS - late); return; }
+        if (to >= 0 && !playReady(list[to]) && late < PLAY_WAIT_MAX_MS) { playWaitNote(list[to], to, list.length); playWait(PLAY_WAIT_MAX_MS - late); return; }
         if (to >= 0 && late >= PLAY_WAIT_MAX_MS) dbg('slideshow: the next original did not arrive in ' + PLAY_WAIT_MAX_MS / 1000 + ' s — stepping anyway');
         const was = play.steps;
         play.due = false;
@@ -12123,6 +12123,16 @@
         if (!play || !play.on || play.steps !== was) return;
         if (wallBusy) { clearTimeout(play.waitT); play.waitT = setTimeout(function () { playAfter(was); }, 300); return; }
         playArm();
+    }
+
+    // Debug: once per picture, why the slideshow is waiting on it (its gallery item's load state).
+    function playWaitNote(entry, to, n) {
+        const el = entry && entry.el;
+        if (!el || play.noted === el) return;
+        play.noted = el;
+        const it = galOwns(el) && el.__hzItem, set = galCur;
+        dbg('slideshow: waiting for the next original', it ? { at: to + 1, of: n, tried: !!it.hqTried, hit: !!it.hit, busy: !!it.hqBusy, fail: !!it.hqFail,
+            run: !!(set && set.hqTok && !set.hqTok.cancelled && !set.hqTok.stop), page: set ? (set.page || 0) + 1 : null } : { at: to + 1, of: n, page: 'not a gallery', pre: !!plGet(el), has: plHas(el) });
     }
 
     // Due but waiting: the ring spins; a backstop tries again when the longest wait runs out.

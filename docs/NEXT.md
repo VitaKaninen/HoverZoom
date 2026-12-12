@@ -42,6 +42,13 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Open bugs
 
+- **Slideshow spins on the next picture and never steps** (user 2026-12-11, v0.568.0, girlstop, real fullscreen): after
+  visiting the first gallery a few times, ▶'s ring spun at every due step in every gallery and page until the gallery was
+  closed and reopened; manual steps worked. The log showed only gaps (no step 9:10:23–9:11:00, 9:11:44–9:11:55) and no
+  "memory full". v0.569.0 logs `slideshow: waiting for the next original {tried, hit, busy, fail, run}` once per picture —
+  ask the user for that line. Suspects: an item left `hqBusy` (a cut load whose promise never settled) or `hqTried` with
+  `hit` cleared by `galResolve`'s failed re-probe — both make `galHqAll` skip it forever, and `playReady` waits for it.
+
 The user (2026-12-08): these mostly appear after the script has run a while and they switch tabs or programs and
 come back; nothing to do about them now.
 
