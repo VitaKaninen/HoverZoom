@@ -6,6 +6,14 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-11 (side session hit 323k; built v0.567.0–v0.569.0).** Asked (via the parent session): fix six
+  gallery/widget/fullscreen/slideshow bugs on girlstop. Done and live-checked in Chrome, the fullscreen ones by the user in
+  real fullscreen: placeholder rows on short pages (rows never grow), no moving the gallery picture in fullscreen and it
+  snaps to whole rows (`galFsBox`), page/gallery step keeps the gallery fullscreen (`galKeepScreen`), slideshow crosses a
+  gallery's end at once, Endless switch swaps the corner picture in place (`galFlyGone`), close border round the `<img>`
+  and dropped/hidden under a gallery (v0.568.0). Not fixed: a plain page's fullscreen browse still leaves fullscreen on a
+  page step. Last asked the user: reproduce the stuck slideshow (Open bugs, first item) with v0.569.0's debug line on —
+  not yet answered. The user's other unexplained symptoms were not re-checked.
 - **Handoff 2026-12-09 (session hit 307k; built v0.560.0–v0.564.0; last question to the user: none open).** Not
   live-tested by the user unless noted: TEST-PLAN 9b.5i (Downloads, rewritten v0.564.0), 9b.5j (move mode), 9b.5l
   (close delay).
