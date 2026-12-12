@@ -1352,6 +1352,8 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   `galFlyBack` flew the old one back to its card (scrolled into view by `galChainFollow`) on every switch, which stacked
   flights in fullscreen. The close border goes round the door's `<img>`, never its `<picture>`: girlstop's `<picture>`
   is a 17 px line under an overflowing img.
+- **The close border never sits over a gallery** (user v0.568.0: it is a top-layer popover, so it drew over the next
+  gallery): `galMiddle` drops it (`backMarkDrop`), and `backMark`'s `put` hides it while `galCur`/`galWant`/`galLook`.
 - **The page under the gallery follows the queue** (`galChainFollow`, user v0.366.0: fullscreen stopped half down the
   page — lazy thumbnails below were never loaded, so never doors, and an endless feed never loaded more). Each switch
   scrolls the current card to the centre; within 3 of the queue's end (and on a short queue at open, and at its end)

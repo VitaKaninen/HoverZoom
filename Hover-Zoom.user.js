@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.567.0
+// @version      0.568.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6799,7 +6799,7 @@
         const put = function () {
             if (!el.isConnected) { backMarkDrop(); return; }
             r = el.getBoundingClientRect();
-            ring.style.display = r.width > 0 && !(box && box.classList.contains('on')) ? '' : 'none';     // never over a preview
+            ring.style.display = r.width > 0 && !(box && box.classList.contains('on')) && !galCur && !galWant && !galLook ? '' : 'none';     // never over a preview or a gallery
             ring.style.left = (r.left - 4) + 'px'; ring.style.top = (r.top - 4) + 'px';
             ring.style.width = (r.width + 8) + 'px'; ring.style.height = (r.height + 8) + 'px';
         };
@@ -21253,6 +21253,7 @@
 
     // A peek at a door's gallery, locked; on the open one, closed; on another, switched.
     function galMiddle(t, href) {
+        backMarkDrop();     // a gallery opening ends the last close's border (it sat over the gallery, user v0.568.0)
         if (galLook) galHide('look');
         if (galOn && (galWant === href || (galCur && galCur.href === href))) { galHide('middle'); return; }
         const a = t.closest('a[href]'), pic = t.tagName === 'IMG' ? t : a && a.querySelector('img');
@@ -23424,6 +23425,7 @@
         const pic = el.tagName === 'IMG' ? el : el.querySelector('img');
         const hr = galHoleRect(pic || el);
         if (!hr.width || !hr.height || !holds(hr, galPt.x, galPt.y)) return;
+        setTimeout(function () { if (backMarkPut) backMarkPut(); }, 0);     // the last close's border hides under the gallery preview
         galLook = { el: el, href: href, pill: pill };
         ahLookLast = href;
         predNote('look', { g: predGal(href), th: predTh(href, 0) });
