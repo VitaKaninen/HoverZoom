@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.569.0
+// @version      0.570.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -12132,7 +12132,7 @@
         play.noted = el;
         const it = galOwns(el) && el.__hzItem, set = galCur;
         dbg('slideshow: waiting for the next original', it ? { at: to + 1, of: n, tried: !!it.hqTried, hit: !!it.hit, busy: !!it.hqBusy, fail: !!it.hqFail,
-            run: !!(set && set.hqTok && !set.hqTok.cancelled && !set.hqTok.stop), page: set ? (set.page || 0) + 1 : null } : { at: to + 1, of: n, page: 'not a gallery', pre: !!plGet(el), has: plHas(el) });
+            run: !!(set && set.hqTok && !set.hqTok.cancelled && !set.hqTok.stop), look: !!galLook, ahG: !!ahG, pv: !!(set && set.pv), page: set ? (set.page || 0) + 1 : null } : { at: to + 1, of: n, page: 'not a gallery', pre: !!plGet(el), has: plHas(el) });
     }
 
     // Due but waiting: the ring spins; a backstop tries again when the longest wait runs out.
