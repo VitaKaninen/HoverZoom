@@ -1395,7 +1395,14 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     eq('  the last page places its own', last.out.filter(Boolean).length, lp[1] - lp[0]);
     const per = big.pages[0][1], short = four3(per + 1), p2 = rows(short, hole, 1, false, 0, true), p2f = rows(short, hole, 1, false, 0, false);
     eq("gallery: a whole gallery's last page grows its rows into its spare rows", p2.out[per].h > p2f.out[per].h, true);
-    eq('  page 1 keeps the set height', rows(short, hole, 0, false, 0, true).out[0].h, 120);
+    const g1 = rows(short, hole, 0, false, 0, true);
+    eq('gallery: one picture over a page spreads over both pages, rows taller', g1.out[0].h > 120, true);
+    eq('  still 2 pages', g1.pages.length, 2);
+    eq('  page 1 holds fewer', g1.pages[0][1] < per, true);
+    eq('  every picture on one page', g1.pages.reduce(function (n, q) { return n + q[1] - q[0]; }, 0), per + 1);
+    eq('  not grown: page 1 packed tight at the set height', rows(short, hole, 0, false, 0, false).out[0].h, 120);
+    const g9 = rows(four3(683), hole, 0, false, 0, true);
+    eq('  683 pictures: the page count kept', g9.pages.length, big.pages.length);
     eq('  the grown picture stays inside the window', p2.out[per].y + p2.out[per].h <= 1080 - 12 + 0.5, true);
     // Stable layout (v0.435.0): a later picture never moves a shown one.
     const open = new Function('vpW', 'vpH', 'GAL_GAP', 'galMinH', 'galPagedH', 'GAL_PG_TOP', src.slice(a, b) + NL + 'return galOpenRow;')

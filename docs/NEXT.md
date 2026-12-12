@@ -48,12 +48,6 @@ the sections below (open items only) instead of keeping them as history.
 - The **full-buffer topic** (how far ahead/back pictures are kept loaded): saved for later (user, 2026-12-08); wait
   for them to raise it.
 
-- **Spread a gallery's pages evenly with taller rows?** Asked 2026-12-11; the user answered with per-page growth instead
-  (built v0.572.0: a last page's 1 picture fills the screen). Even spreading not asked for again; ask only if they raise
-  the 40 + 1 case. The idea was "the largest row height at which the gallery still fits in the same number of pages",
-  pictures shared out evenly (the general case of the one-page `fill`). Spreading alone (v0.422.0) grew nothing and was
-  reverted — the height must change with it. Rows are whole, so the gain comes in steps (5 rows → 4 = 25 % taller).
-
 ## Open bugs
 
 - **Slideshow spins on the next picture and never steps** (user 2026-12-11, v0.568.0, girlstop, real fullscreen): after

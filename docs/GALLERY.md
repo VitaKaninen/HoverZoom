@@ -187,9 +187,12 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   reason and drew placeholders.) **Placeholders only in the gallery picture's move mode** (v0.571.0): there `galLayout` passes `fill` false and, once the set
   is whole (`galWhole`), the last page's empty slots get `.ghost` cells (seed `galGhostSeed(href)`, shapes `galGhostAsp`,
   `galGhostsPut`), so cells sit on the paged grid's lines it snaps to (`galAnchorRows`); `moveStart('gal')` and
-  `moveEnd` both `galRefit()`. Other pages at exactly the paged height, the last one's empty rows left empty. Not shared out evenly: v0.422.0 counted each
-  picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
-  looked worse). A settings change while a
+  `moveEnd` both `galRefit()`, where every page is at the paged height. **A whole gallery of 2+ pages is spread evenly**
+  (user v0.573.0, `galRows`' `grow`): the tallest row height at which it still makes the same number of pages (binary
+  search, `paginate`), every page at that height, page 1 packed tight, the last page then growing into any spare rows
+  (41 pictures at 5 rows: 40 + 1 became 26 in 4 rows + 15 in 3). Not before the set is whole (the page count is not
+  known), so a gallery that finishes reading while open changes its rows once. v0.422.0 spread by counting pictures
+  wider at the same height and grew nothing (reverted v0.425.0): the height has to change with the split. A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
   it overlaps vertically: one touching a row, e.g. snapped to its bottom line, leaves that row whole
   (user v0.304.0; the old `G` margin cut it and left a gap above the picture). `galRows` takes several bars (the clicked picture and its strip). Tested in `test-resolver.js`.

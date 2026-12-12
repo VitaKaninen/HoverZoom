@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.572.0
+// @version      0.573.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -17084,11 +17084,18 @@
             }
             return { out: best.out, pages: [[0, asp.length]], page: 0, fill: true, bars: best.bars, h: best.h, pitch: best.pitch, n: best.n };
         }
-        const top = G, pages = [], ph = galPagedH(H).h;
-        for (let s = 0; s < asp.length;) {
-            const e = Math.max(place(ph, s, top).next, s + 1);
-            pages.push([s, e]);
-            s = e;
+        const top = G, ph0 = galPagedH(H).h;
+        const paginate = function (h) {
+            const out = [];
+            for (let s = 0; s < asp.length;) { const e = Math.max(place(h, s, top).next, s + 1); out.push([s, e]); s = e; }
+            return out;
+        };
+        let ph = ph0, pages = paginate(ph0);
+        if (grow && pages.length > 1) {     // the tallest rows that keep the page count: the pictures spread over every page (user v0.573.0)
+            const P = pages.length;
+            let lo = ph0, hi = H - 2 * G;
+            for (let j = 0; j < 24; j++) { const mid = (lo + hi) / 2; if (paginate(mid).length <= P) lo = mid; else hi = mid; }
+            if (lo > ph0) { ph = lo; pages = paginate(ph); }
         }
         const k = Math.min(Math.max(0, page | 0), pages.length - 1);
         let p = place(ph, pages[k][0], top), ghosts = [];
