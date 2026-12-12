@@ -1307,10 +1307,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   ({e, i}, from the nearer end), the gap `G` around it like a cell; width = the picture's at that height, never under
   `GAL_PIC_MIN_W` or the strip's text (`galStripLeastW`). **Rows per shape** (user v0.512.0): `rec.kp` for a portrait
   picture (asp < 1, default 2), `rec.kl` for landscape/square (default 1); a resize saves only the current shape's; an old
-  `rec.k`/`rec.h` is ignored. `galRows` takes the box as a function of row height
-  (`galGridBars`), so a fill gallery grows the picture with its rows; 2 rows drop to 1 past `cap` = two full-page rows
-  (user: a gallery of few pictures needs no gigantic picture; their 252 px example was put as two full-page rows so it
-  works at any window size). `galLayout` moves the box onto the rows it got (`galGridM` = those rows). One row: an `in`
+  `rec.k`/`rec.h` is ignored. The rows are always the window's paged grid (`galPagedH`; v0.572.0 dropped `galGridBars`
+  and the cached `galGridM`: the picture no longer grows with a gallery's rows); 2 rows drop to 1 past `cap` = two
+  full-page rows. One row: an `in`
   strip lies over the picture's bottom (`.fly.over`; `galAttH` 0), the picture keeps the full row; the picture's button column (`.endl`, the RAM readout and ☑ Endless), the bottom tools row (`.tools.low`, ⛶) and, for a top strip, the top `.tools` (never `.low`) move clear of it by `--hzsh` (the strip's height, a ResizeObserver; v0.493.0–v0.494.0). Corner drag = 1 ↔ 2
   rows past halfway; a move snaps to row tops, and to the side margin within one row height (no gap too narrow for a
   cell). Saved: `kp`, `kl`, `gy`, `x`, `ex`, `strip` — no px size. Old records: `y.m` picks the end.

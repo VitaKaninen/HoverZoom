@@ -48,8 +48,9 @@ the sections below (open items only) instead of keeping them as history.
 - The **full-buffer topic** (how far ahead/back pictures are kept loaded): saved for later (user, 2026-12-08); wait
   for them to raise it.
 
-- **Asked the user 2026-12-11, not yet answered: spread a gallery's pages evenly with taller rows?** E.g. 41 pictures =
-  40 + 1 today; the proposal is "the largest row height at which the gallery still fits in the same number of pages",
+- **Spread a gallery's pages evenly with taller rows?** Asked 2026-12-11; the user answered with per-page growth instead
+  (built v0.572.0: a last page's 1 picture fills the screen). Even spreading not asked for again; ask only if they raise
+  the 40 + 1 case. The idea was "the largest row height at which the gallery still fits in the same number of pages",
   pictures shared out evenly (the general case of the one-page `fill`). Spreading alone (v0.422.0) grew nothing and was
   reverted — the height must change with it. Rows are whole, so the gain comes in steps (5 rows → 4 = 25 % taller).
 
@@ -76,7 +77,7 @@ come back; nothing to do about them now.
   give the cause.
 - Gallery: a click on ⛶ closed the gallery (user, v0.527.0) — not reproduced.
 - Gallery corner picture can't be resized, and portrait pictures drop to one row, mostly on Win7 (user) — not
-  reproduced. Suspects: handles stacked under the picture, a stale `galGridM` with n=1. v0.528.0 logs
+  reproduced. Suspects: handles stacked under the picture (the stale `galGridM` suspect is gone: removed v0.572.0). v0.528.0 logs
   `gallery: corner picture pressed {corner, hit, rows, ...}` under debug; ask the user for that line.
 - Chip preview slow after switching back from another app — unverified; suspect the browser dropping decoded
   pictures while covered. "Show all the thumbnails at once" was rejected: it keeps the delay and hides the early

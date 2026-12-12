@@ -786,8 +786,9 @@ Turn Endless back on afterwards.
      Back returns to the first page.
 
 11b.21 **Fullscreen and the gallery grid** (v0.567.0, v0.571.0). girlstop, open a gallery of 2 pages, go to page 2.
-     **Expect:** no placeholders. Right-click the picture → *Move and size…*: faint placeholder cells of mixed shapes fill
-     every empty row; Esc: they go. Open a gallery that fits one page: its rows grow to fill the screen, the picture with them. Double-click the picture (gallery fullscreen) and start a slideshow: right-click the picture —
+     **Expect:** no placeholders; its one picture fills the screen; the clicked picture is the same size and place as on
+     page 1. Right-click the picture → *Move and size…*: page 2 back to the page-1 row size, faint placeholder cells fill
+     every empty row; Esc: they go, the picture grows again. A gallery that fits one page: rows grow, the clicked picture does not. Double-click the picture (gallery fullscreen) and start a slideshow: right-click the picture —
      no *Move and size…*; the picture sits on whole rows. Press Page Down (or the strip's page ▶) during the fullscreen
      slideshow: **Expect** the gallery stays fullscreen. Let the slideshow reach a gallery's last picture: **Expect** it
      crosses one delay later, no second stop, no picture shrinking back to the page, and nothing left pinned on the
