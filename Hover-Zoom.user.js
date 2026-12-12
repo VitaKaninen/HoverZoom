@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.571.0
+// @version      0.572.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15596,7 +15596,6 @@
     let galTapTimer = 0, galTapAt = 0;
     const GAL_ROW_HIDE_MS = 1000;       // the pointer rests this long on the page row before the preview hides (user)
     let galRowSince = 0, galRowTimer = 0;
-    let galGridM = null;                   // the rows the clicked picture last sat on: {h, pitch, n}
     let galOn = false, galTap = false, galMidAt = 0;      // a peek is up and locked; Ctrl down with nothing else yet
     const GAL_PEND_MS = 3000;           // the pressed result lights up only if its gallery is not on screen by then
     const GAL_DIAG_MS = 10000;          // an open that shows nothing this long after the press gets the diagnostics popup
@@ -17028,7 +17027,7 @@
     // Rows of one height spread over the viewport, split around the hole: the largest height that fits every shape,
     // or, when that is under GAL_MIN_H, pages of GAL_MIN_H rows. {out: slots by index for `page`, pages: [[from, to]], page, bars, h, pitch, n}.
     // hole: the bars, or a function (h, pitch, n) giving them for a row height (the clicked picture is a whole number of rows).
-    function galRows(asp, hole, page, fill, ghost) {
+    function galRows(asp, hole, page, fill, ghost, grow) {
         const G = GAL_GAP, W = vpW(), H = vpH();
         const barsAt = function (h, pitch, n) { return [].concat(typeof hole === 'function' ? hole(h, pitch, n) : hole); };
         const free = function (y, h, bars) {
@@ -17093,6 +17092,13 @@
         }
         const k = Math.min(Math.max(0, page | 0), pages.length - 1);
         let p = place(ph, pages[k][0], top), ghosts = [];
+        if (grow && k === pages.length - 1 && pages.length > 1) {     // the last page's spare rows: its rows grow into them (user v0.572.0)
+            let lo = ph, hi = H - 2 * G;
+            for (let j = 0; j < 24; j++) {
+                const mid = (lo + hi) / 2, q = place(mid, pages[k][0], top);
+                if (q.all) { p = q; lo = mid; } else hi = mid;
+            }
+        }
         if (ghost && k === pages.length - 1) {      // the last page's empty rows: placeholders, so every page is the same grid
             const n0 = asp.length, own = asp;
             asp = own.concat(galGhostAsp(ghost, 400));
@@ -17156,15 +17162,14 @@
         const whole = !!galLook || galWhole(set);
         const grid = !!galFly && !galLook && !galEdit && !galFreeRec(galFly.asp);
         const inMove = moving('gal'), fill = inMove ? false : set.fill != null ? set.fill : whole || galFedAll(set);     // move mode: the paged grid it snaps to, placeholders on its empty rows (user v0.571.0)
-        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, fill, inMove && whole ? galGhostSeed(set.href) : 0), L = R.out;
-        if (grid) {         // the clicked picture on whole rows of this layout, grown with them
-            const u = R.bars[0];
-            galGridM = { h: R.h, pitch: R.pitch, n: R.n };
+        if (grid) {         // the clicked picture on the window's grid, whatever the rows do (user v0.572.0)
+            const u = galCornerRect(galFly.asp);
             const moved = !galHole || u.x !== galHole.x || u.y !== galHole.y || u.w !== galHole.w || u.h !== galHole.h || galFly.k !== u.k;
             galFly.k = u.k;
             hole = galHole = { x: u.x, y: u.y, w: u.w, h: u.h };
             if (moved) galUnitPut(galHole);
         }
+        const R = galRows(set.asp, galBars(hole), set.want != null ? set.want : set.page || 0, fill, inMove && whole ? galGhostSeed(set.href) : 0, !inMove && whole), L = R.out;
         set.pages = R.pages;
         set.page = R.page;
         if (set.want != null && (R.page >= set.want || galWhole(set) || (set.want >= 1e9 && galFedAll(set)))) set.want = null;     // the last page: every picture known so far, not the read's end (user: back into a gallery stalled)
@@ -19483,7 +19488,6 @@
         galWant = null;
         galOn = false;
         galPeek = false;
-        galGridM = null;
         const mine = galOwns(active) || !!(tour && tour.gal);       // a switch drops the old gallery's cells while its picture is still up
         if (mine) cancel();
         if (galCur) { galDrop(galCur, true); galCur = null; plVidsDrop(); galThumbKeep.clear(); }
@@ -21298,7 +21302,7 @@
         });
     }
 
-    // Where the clicked picture waits while its gallery is open: its remembered rows on a full page's grid (galLayout moves it onto a grown gallery's rows).
+    // Where the clicked picture waits while its gallery is open: its remembered rows on the window's grid, whatever the gallery's rows do.
     function galCornerRect(asp) {
         const H = vpH(), P = galPagedH(H), pitch = P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0;
         const own = galFreeRec(asp);
@@ -21347,10 +21351,6 @@
         return { x: Math.round(Math.max(G, Math.min(o.W - G - w, x))), y: Math.round(G + idx * o.pitch), w: Math.round(w), h: Math.round(h), k: k };
     }
 
-    // The bars of a grid-placed clicked picture for rows h tall: what galRows keeps clear of.
-    function galGridBars(h, pitch, n) {
-        return galBars(galGridBox(galAnchorRec(), galFly.asp || 1, galGridOpts(h, pitch, n)));
-    }
 
     // Which row a box's top sits on, counted from the nearer end: {e, i}.
     function galGridRow(y, k, M) {
@@ -21469,7 +21469,7 @@
     function galSave() {
         if (!galFly) return;
         const u = galUnitRect(), W = vpW(), H = vpH(), rows = galAnchorRows(H), k = galFly.k || 1;
-        const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
+        const M = (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
         const old = galAnchorRec(), port = (galFly.asp || 1) < 1, sp = Object.assign({}, old.sp);
         const ed = galEdges(u, W, H, rows);
         sp[port ? 'p' : 'l'] = moving('gal') ? { f: 1, k: k, x: galAnchorAx(u.x, u.w, W), y: galAnchorAx(u.y, u.h, H), ex: ed.ex, ey: ed.ey, h: ed.ey.t && ed.ey.b ? undefined : u.h }     // free: any line, any size
@@ -21525,9 +21525,9 @@
         }
         const sh = galAttH(), st = { x: e.clientX, y: e.clientY, l: u0.x, t: u0.y, w: u0.w, h: u0.h };
         const asp = galFly.asp || st.w / Math.max(1, st.h - sh), W = vpW(), H = vpH(), rows = galAnchorRows(H);
-        const M = galGridM || (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
+        const M = (function () { const P = galPagedH(H); return { h: P.h, n: P.n, pitch: P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0 }; })();
         dbg('gallery: corner picture pressed', { corner: corner || 'none: a drag moves it, a click closes the gallery', hit: t0 ? t0.tagName + (t0.className && t0.className.baseVal === undefined ? '.' + t0.className : '') : '?',
-            rows: M.n, rowH: Math.round(M.h), pitch: Math.round(M.pitch), k: galFly.k, asp: +asp.toFixed(3), cached: !!galGridM, box: Math.round(u0.w) + '×' + Math.round(u0.h), screen: W + '×' + H });
+            rows: M.n, rowH: Math.round(M.h), pitch: Math.round(M.pitch), k: galFly.k, asp: +asp.toFixed(3), box: Math.round(u0.w) + '×' + Math.round(u0.h), screen: W + '×' + H });
         const lxL = galLines(W), lyL = galLines(H, rows);
         let far = false;
         const move = function (ev) {

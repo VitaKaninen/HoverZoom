@@ -178,11 +178,13 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` (60 % of a full-screen row,
   never under 48 — the setting retired v0.503.0, see SETTINGS.md); then as many rows of that height as fit (user v0.486.0: the
   clicked picture snaps to row lines, so rows should be a share of the screen; this reverses v0.474.0's fixed px height,
-  which kept thumbnails one size windowed and fullscreen). **A one-page gallery grows its rows** (`fill`: the largest
-  height at which every picture still fits one page; latched in `set.fill` once anything is on screen; the clicked picture
-  rides those rows, so it changes size between galleries, and a 2-row portrait over the 2-paged-row cap drops to 1 row).
-  v0.567.0 stopped the growing (that size change, and snap lines moving) and drew placeholders instead; **v0.571.0 (user)
-  keeps placeholders only in the gallery picture's move mode**: there `galLayout` passes `fill` false and, once the set
+  which kept thumbnails one size windowed and fullscreen). **A page with spare rows grows its rows into them** (user
+  v0.572.0): a one-page gallery (`fill`, latched in `set.fill` once anything is on screen) and a whole gallery's last
+  page (`galRows`' `grow`), each the largest height at which its pictures still fit — one picture alone fills the
+  screen. **The clicked picture never rides them** (v0.572.0): `galLayout` places it with `galCornerRect` on the window's
+  paged grid, the same lines it snaps to, so neither it nor the lines move with the gallery's pictures — only with the
+  window (size, fullscreen). (v0.485.0–v0.566.0 grew it with a fill gallery's rows; v0.567.0 stopped all growing for that
+  reason and drew placeholders.) **Placeholders only in the gallery picture's move mode** (v0.571.0): there `galLayout` passes `fill` false and, once the set
   is whole (`galWhole`), the last page's empty slots get `.ghost` cells (seed `galGhostSeed(href)`, shapes `galGhostAsp`,
   `galGhostsPut`), so cells sit on the paged grid's lines it snaps to (`galAnchorRows`); `moveStart('gal')` and
   `moveEnd` both `galRefit()`. Other pages at exactly the paged height, the last one's empty rows left empty. Not shared out evenly: v0.422.0 counted each

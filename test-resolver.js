@@ -1393,6 +1393,10 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     const last = rows(four3(683), hole, 999), lp = big.pages[big.pages.length - 1];
     eq('  a page past the end is the last', last.page, big.pages.length - 1);
     eq('  the last page places its own', last.out.filter(Boolean).length, lp[1] - lp[0]);
+    const per = big.pages[0][1], short = four3(per + 1), p2 = rows(short, hole, 1, false, 0, true), p2f = rows(short, hole, 1, false, 0, false);
+    eq("gallery: a whole gallery's last page grows its rows into its spare rows", p2.out[per].h > p2f.out[per].h, true);
+    eq('  page 1 keeps the set height', rows(short, hole, 0, false, 0, true).out[0].h, 120);
+    eq('  the grown picture stays inside the window', p2.out[per].y + p2.out[per].h <= 1080 - 12 + 0.5, true);
     // Stable layout (v0.435.0): a later picture never moves a shown one.
     const open = new Function('vpW', 'vpH', 'GAL_GAP', 'galMinH', 'galPagedH', 'GAL_PG_TOP', src.slice(a, b) + NL + 'return galOpenRow;')
         (function () { return 1920; }, function () { return 1080; }, 12, function () { return 120; }, galPH(120), 30);
@@ -1437,7 +1441,7 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     const cut = function (from, to) { const a = src.indexOf(from), b = src.indexOf(to, a); return src.slice(a, b); };
     const S = new Function('const GAL_GAP = 12, GAL_MIN_H = 120, GAL_FLY_FRAC = 0.2, POS_SNAP_EDGE = 16, POS_SNAP_CENTRE = 40, GAL_STRIP_H = 60, GAL_PIC_MIN_W = 196, GAL_PIC_MIN_H = 130, cfg = { galleryRows: 99 }, galCur = null;' + NL +
         cut('    function posPt(', '    // The window placed by a spec') +
-        cut('    function galRowLines(', '    // The strip\'s box') + cut('    // The clicked picture\'s box on the rows', '    // The bars of a grid-placed') +
+        cut('    function galRowLines(', '    // The strip\'s box') + cut('    // The clicked picture\'s box on the rows', '    // Which row a box\'s top sits on') +
         cut('    // Which row a box\'s top sits on', '    // The strip\'s width for its widest') +
         NL + 'return {galRowLines, galGridBox, galGridRow, galPagedRows, galLines, galEdgeOn, galEdgeAt, galPlace, galBoxSnap};')();
     const r768 = S.galPagedRows(768), r900 = S.galPagedRows(900);
