@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.575.0
+// @version      0.576.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -22007,6 +22007,128 @@
                 galMiddle(m.__hzImg, m.__hzHref);
             }, true);
         });
+        m.addEventListener('contextmenu', function (e) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            hideTip();
+            chipAsk(m);
+        }, true);
+    }
+
+    // The site's registrable part of a host: the last two labels, three for a short second-level (co.uk).
+    function hostBase(h) {
+        const p = String(h || '').toLowerCase().split('.');
+        if (p.length <= 2) return p.join('.');
+        const n = p[p.length - 1].length === 2 && p[p.length - 2].length <= 3 ? 3 : 2;
+        return p.slice(-n).join('.');
+    }
+
+    // Every seen, visited, saved-from and saved entry on this site goes, and their marks on this page.
+    function galSiteMarksClear() {
+        const base = hostBase(pageHost());
+        const on = function (u) {
+            try { const h = new URL(u).hostname.toLowerCase(); return h === base || h.slice(-base.length - 1) === '.' + base; } catch (e) { return false; }
+        };
+        let n = 0;
+        [GAL_SEEN_KEY, GAL_VISITED_KEY, GAL_SAVEDFROM_KEY, GAL_SAVED_KEY].forEach(function (k) {
+            galSeen[k] = null;
+            const s = galList(k), keep = Array.from(s).filter(function (u) { return !on(u); });
+            galSeen[k] = null;
+            if (keep.length === s.size) return;
+            if (k !== GAL_SAVED_KEY) n += s.size - keep.length;
+            try { hzSet(k, JSON.stringify(keep)); } catch (e) { /* storage unavailable */ }
+            diskEdit(k, function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return !on(x); }); });
+        });
+        galPillMarks(GAL_MARK).concat(galPillMarks(GAL_SAVED_MARK)).forEach(function (x) {
+            if (!on(x.__hzHref)) return;
+            const box = x.parentElement, pill = box && box.getRootNode().host;
+            x.remove();
+            if (pill && !box.children.length) pill.remove();
+        });
+        if (galCur) {
+            const saved = galList(GAL_SAVED_KEY);
+            galCur.cells.forEach(function (c) {
+                const m = c.querySelector('.svd'), i = c.querySelector('img');
+                if (m && !(i && i.__hzItem && saved.has(i.__hzItem.thumb))) m.remove();
+            });
+        }
+        syncSavedMark();
+        galMarkSoon();
+        dbg('gallery marks cleared for this site', { site: base, links: n });
+        return n;
+    }
+
+    // Right-click on a chip: clear this site's ✓ and ⤓ marks. Clear, Cancel, ✕ or Esc; a press outside only closes it.
+    let chipAskHost = null;
+    function chipAsk(chip) {
+        chipAskClose();
+        const h = chipAskHost = topHost(document.createElement('div'));
+        h.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647';
+        const sr = hzShadow(h);
+        const st = document.createElement('style');
+        st.textContent = '.veil{position:fixed;inset:0}' +
+            '.box{position:fixed;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1e1e2e;border:1px solid #45475a;' +
+            'border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.6);font:13px/16px system-ui,sans-serif;color:#cdd6f4;white-space:nowrap}' +
+            '.bt{cursor:pointer;padding:3px 10px;border-radius:4px;background:#313244;border:1px solid #45475a;outline:none}' +
+            '.bt:hover,.bt:focus{border-color:#89b4fa}.bt.go{color:#f38ba8}' +
+            '.x{cursor:pointer;padding:0 4px;color:#a6adc8;font-size:14px}.x:hover{color:#f38ba8}.box[hidden]{display:none}';
+        sr.appendChild(st);
+        const veil = document.createElement('div');
+        veil.className = 'veil';
+        const box = document.createElement('div'), t0 = Date.now();
+        box.className = 'box';
+        ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (ty) {
+            veil.addEventListener(ty, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.button === 2 && Date.now() - t0 < 400) return;      // the opening right press's own release
+                if (ty === 'mousedown') box.hidden = true;      // the veil stays until the release: removed now, the click lands on the page
+                if (ty === 'mouseup') setTimeout(chipAskClose, 60);
+            }, { passive: false });
+        });
+        const a = document.createElement('span');
+        a.textContent = 'Clear this site’s ✓ and ⤓ marks?';
+        const mk = function (cls, text, fn) {
+            const b = document.createElement('span');
+            b.className = cls;
+            b.textContent = text;
+            b.tabIndex = 0;
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+            b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+            return b;
+        };
+        const go = mk('bt go', 'Clear', function () {
+            chipAskClose();
+            const n = galSiteMarksClear();
+            if (chip.isConnected) flash(chip, n ? 'Marks cleared on this site' : 'No marks on this site', 3000);
+        });
+        const no = mk('bt', 'Cancel', chipAskClose);
+        const x = mk('x', '✕', chipAskClose);
+        setTip(x, 'Close');
+        box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        box.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
+        box.addEventListener('keydown', function (e) {
+            e.stopPropagation();
+            if (e.key === 'Escape') { e.preventDefault(); chipAskClose(); }
+            else if (e.key === 'Enter' && (e.composedPath()[0] === go || e.composedPath()[0] === no)) { e.preventDefault(); e.composedPath()[0].click(); }
+        });
+        [a, go, no, x].forEach(function (n) { box.appendChild(n); });
+        sr.appendChild(veil);
+        sr.appendChild(box);
+        document.body.appendChild(h);
+        const r = chip.getBoundingClientRect(), br = box.getBoundingClientRect(), vw = vpW();
+        let top = r.bottom + 6;
+        if (top + br.height > vpH() - 4) top = Math.max(4, r.top - br.height - 6);
+        box.style.left = Math.max(4, Math.min(vw - br.width - 4, r.left + r.width / 2 - br.width / 2)) + 'px';
+        box.style.top = top + 'px';
+        try { no.focus({ preventScroll: true }); } catch (e) { /* no focus */ }
+    }
+
+    function chipAskClose() {
+        if (!chipAskHost) return;
+        chipAskHost.remove();
+        chipAskHost = null;
+        hideTip();
     }
 
     // ---- open diagnostics

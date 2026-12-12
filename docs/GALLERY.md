@@ -1028,6 +1028,10 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   **A click on a tick or saved disc clears the link** from seen, visited and saved-from (`galMarkClear`,
   capture on the mark, claims the click per `../CLICK_COLLISIONS.md`, no toast — user: the tip must
   just go). Saved-disc clearing is untested live.
+  **Right-click on a ▦ chip → "Clear this site’s ✓ and ⤓ marks?"** (`chipAsk` → `galSiteMarksClear`, user v0.576.0):
+  drops every seen, visited, saved-from and saved entry whose host shares the page's `hostBase` (last two labels;
+  three for `co.uk`-style). Saved thumbnails on another domain's CDN keep their in-gallery mark (nothing links a
+  thumb to its site). The box copies `playAsk`'s veil: a press outside only closes it; Clear, Cancel, ✕, Esc.
   `toast()` writes into the tip's shadow text (`tipEl.__text`): writing the host's own `textContent`
   never drew, so the old tip text showed again under the pointer (fixed v0.292.0).
 - **Visited = double tick** (user): two of the same ticks, 10 px apart in a 34 × 24 box, both fully

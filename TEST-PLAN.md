@@ -105,6 +105,12 @@ Test pages:
       gallery, and says "Galleries on this site: off"; a reload keeps it off. Steam workshop pages never turn on.
     - **Fail:** chips on Steam mods; a site of big galleries that never turns on (debug: `galleries on this site:`).
 
+2.0a **Clear this site's marks** (v0.576.0). On a results page with some ✓ ticks and ⤓ discs, right-click a ▦ chip.
+    - **Expect:** a box "Clear this site’s ✓ and ⤓ marks?" with Clear, Cancel, ✕. A click outside (even on a card)
+      only closes it — the page does not follow the link. Cancel / ✕ / Esc close it. Clear removes every tick and disc
+      on the page, says "Marks cleared on this site", and they stay gone after a reload; another site's marks stay.
+    - **Fail:** the browser's own menu, a click outside opening the card, or marks back after a reload.
+
 2.1 **Counts first, for every gallery.** On a fresh tab, without moving the mouse, watch the chips.
     - **Expect:** numbers appear on the chips, starting with the galleries nearest the middle of the
       screen and spreading outward, at the 1.3 pace. Counts keep coming during fast scrolls.
