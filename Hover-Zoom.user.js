@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.576.0
+// @version      0.577.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -350,7 +350,7 @@
     const PRIV_WARN_MS = 30000, PRIV_UNDO_MS = 26 * 3600000, PRIV_LATER_MS = 30 * 60000;
     const STORE_FREE = [KEY, PRIV_KEY, UNDO_KEY, FORGOT_KEY, 'hzSpeed'];     // hzSpeed: line speed per file format, no sites or URLs
     const STORE_FREE_PREFIX = ['hzDl', 'hzHeldDisk:'];      // the download queue works across tabs; dropped once its tab is gone
-    const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom'];
+    const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom', 'hoverZoomGallerySavedSite'];
     const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'hoverZoomSplit', 'ruleHealth',
         'hoverZoomPos', 'hoverZoomDock', 'hoverZoomGalleryAnchor', 'hoverZoomSaveCounts'];
     const CFG_LEARN = ['avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'badgeAreas', 'pagerAreas',
@@ -642,6 +642,7 @@
     function storeName(k) {
         const names = { hoverZoomGallerySeen: 'Galleries you looked through', hoverZoomGalleryVisited: 'Gallery pages you opened',
             hoverZoomGallerySaved: 'Gallery pictures you saved', hoverZoomGallerySavedFrom: 'Galleries you saved from',
+            hoverZoomGallerySavedSite: 'Sites of the gallery pictures you saved',
             hoverZoomHoverPattern: 'Where in galleries you look, per site', hoverZoomSizeTrust: 'Thumbnail size checks, per site',
             hzHtmlWhole: 'Sites whose pages are read whole', hoverZoomNoRush: 'Sites that refused fast loading', hoverZoomSplit: 'Sites that take videos saved in pieces',
             ruleHealth: 'Built-in rules that keep missing, per site', hoverZoomPos: 'Window places', hoverZoomDock: 'Widget places',
@@ -15586,6 +15587,7 @@
     const GAL_VISITED_KEY = 'hoverZoomGalleryVisited';   // linked pages clicked or opened, oldest first
     const GAL_SAVED_KEY = 'hoverZoomGallerySaved';       // thumbnails whose picture was saved from the gallery
     const GAL_SAVEDFROM_KEY = 'hoverZoomGallerySavedFrom';   // linked pages something was saved from
+    const GAL_SAVEDSITE_KEY = 'hoverZoomGallerySavedSite';   // 'site thumb' for each saved thumbnail: its site, for clearing one site
     const GAL_SAVED_MARK = 'data-hz-saved';
     let galSeen = {}, galMarkTimer = 0;
     const GAL_FLY_MS = 320;             // the clicked picture's flight to the corner and back
@@ -19839,8 +19841,16 @@
         galMarkAll();
     }
 
+    // A thumbnail saved: marked, with the site of the gallery it came from.
+    function galSavedNote(href, thumb) {
+        galListAdd(GAL_SAVED_KEY, thumb);
+        let h = '';
+        try { h = new URL(href).hostname; } catch (e) { h = pageHost(); }
+        galListAdd(GAL_SAVEDSITE_KEY, hostBase(h) + ' ' + thumb);
+    }
+
     function galSavedItem(href, item, img) {
-        galListAdd(GAL_SAVED_KEY, item.thumb);
+        galSavedNote(href, item.thumb);
         if (href) galListAdd(GAL_SAVEDFROM_KEY, href);
         syncSavedMark();        // the picture on screen may be this one
         if (!img && galCur && galCur.href === href) {
@@ -20503,7 +20513,7 @@
                     save(false);
                     continue;
                 }
-                if (ok) { if (job.page) galListAdd(GAL_SAVED_KEY, item.thumb); else galSavedItem(job.href, item); heldDel(hit.url); dlSpin(); }
+                if (ok) { if (job.page) galSavedNote(job.href, item.thumb); else galSavedItem(job.href, item); heldDel(hit.url); dlSpin(); }
                 mark(i, ok ? '2' : '3', why, hit && hit.url);
             }
         };
@@ -20759,7 +20769,7 @@
 
     // Every saved ⤓ mark goes, on every site: the stored lists and the marks on this page (user v0.560.0).
     function dlClearMarks() {
-        [GAL_SAVED_KEY, GAL_SAVEDFROM_KEY].forEach(function (k) { hzDel(k); galSeen[k] = null; });
+        [GAL_SAVED_KEY, GAL_SAVEDFROM_KEY, GAL_SAVEDSITE_KEY].forEach(function (k) { hzDel(k); galSeen[k] = null; });
         galPillMarks(GAL_SAVED_MARK).forEach(function (m) { m.remove(); });
         if (galCur) galCur.cells.forEach(function (c) { const m = c.querySelector('.svd'); if (m) m.remove(); });
         syncSavedMark();
@@ -22024,20 +22034,29 @@
     }
 
     // Every seen, visited, saved-from and saved entry on this site goes, and their marks on this page.
+    // A saved thumbnail is this site's by its own host, its recorded site, or a download job from this site that holds it.
     function galSiteMarksClear() {
         const base = hostBase(pageHost());
         const on = function (u) {
             try { const h = new URL(u).hostname.toLowerCase(); return h === base || h.slice(-base.length - 1) === '.' + base; } catch (e) { return false; }
         };
+        const mine = new Set();
+        galSeen[GAL_SAVEDSITE_KEY] = null;
+        galList(GAL_SAVEDSITE_KEY).forEach(function (e) { const i = e.indexOf(' '); if (e.slice(0, i) === base) mine.add(e.slice(i + 1)); });
+        dlqJobs().forEach(function (j) { if (on(j.href)) j.items.forEach(function (it) { if (it && it.thumb) mine.add(it.thumb); }); });
+        const drops = {};
+        drops[GAL_SAVED_KEY] = function (u) { return on(u) || mine.has(u); };
+        drops[GAL_SAVEDSITE_KEY] = function (e) { return e.slice(0, e.indexOf(' ')) === base; };
         let n = 0;
-        [GAL_SEEN_KEY, GAL_VISITED_KEY, GAL_SAVEDFROM_KEY, GAL_SAVED_KEY].forEach(function (k) {
+        [GAL_SEEN_KEY, GAL_VISITED_KEY, GAL_SAVEDFROM_KEY, GAL_SAVED_KEY, GAL_SAVEDSITE_KEY].forEach(function (k) {
+            const drop = drops[k] || on;
             galSeen[k] = null;
-            const s = galList(k), keep = Array.from(s).filter(function (u) { return !on(u); });
+            const s = galList(k), keep = Array.from(s).filter(function (u) { return !drop(u); });
             galSeen[k] = null;
             if (keep.length === s.size) return;
-            if (k !== GAL_SAVED_KEY) n += s.size - keep.length;
+            if (k !== GAL_SAVED_KEY && k !== GAL_SAVEDSITE_KEY) n += s.size - keep.length;
             try { hzSet(k, JSON.stringify(keep)); } catch (e) { /* storage unavailable */ }
-            diskEdit(k, function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return !on(x); }); });
+            diskEdit(k, function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return !drop(x); }); });
         });
         galPillMarks(GAL_MARK).concat(galPillMarks(GAL_SAVED_MARK)).forEach(function (x) {
             if (!on(x.__hzHref)) return;
