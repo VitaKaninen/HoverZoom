@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.566.0
+// @version      0.567.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7016,6 +7016,7 @@
     // The gallery takes the screen (the document fullscreen, else the maximise alone).
     function galScreenOn() {
         if (galScreen || !(galCur || galWant)) return;
+        if (mv) moveEnd(false);
         galScreen = true;
         lockScroll();
         setTimeout(fsWake, 0);
@@ -7024,6 +7025,10 @@
             try { const p = req.call(de); fullApi = true; if (p && p.catch) p.catch(function () { fullApi = false; }); } catch (e) { fullApi = false; }     // inside the press, or the browser refuses it
         }
         galFullSync();
+    }
+    // A page or gallery step closing a fullscreen preview in a gallery: the gallery takes the screen, so it stays fullscreen (user v0.567.0).
+    function galKeepScreen() {
+        if (fullActive() && placed && galCur && !galScreen) galScreenOn();
     }
     // The gallery gives the screen back, the preview's fullscreen with it.
     function galScreenLeave() {
@@ -7085,6 +7090,7 @@
         // The URL is for the tour: a step taken while fullscreen means the picture coming back
         // is not the one that went in. See E57.
         fullPrev = { left: view.left, top: view.top, scale: view.scale, url: view.url };
+        if (mv) moveEnd(false);
         fullApi = false;
         lockScroll();
         dimEl.classList.add('full');
@@ -12108,7 +12114,7 @@
         if (to >= 0 && late >= PLAY_WAIT_MAX_MS) dbg('slideshow: the next original did not arrive in ' + PLAY_WAIT_MAX_MS / 1000 + ' s — stepping anyway');
         const was = play.steps;
         play.due = false;
-        tourNav(1, false, true);
+        tourNav(1, false, 'play');
         playAfter(was);
     }
 
@@ -12494,6 +12500,7 @@
     }
     function moveStart(kind) {
         if (mv) moveEnd(false);
+        if (screenFull()) return;       // fullscreen places the widgets on its own grid; nothing moves there (user v0.567.0)
         if (kind === 'tw' && (!tw || tw.host.style.display === 'none')) return;
         if (kind === 'gal' && (!galFly || !galCur)) return;
         if (kind === 'gal' && placed) unplace(true);
@@ -13083,6 +13090,7 @@
     // Every page step — the page row's ◀ / ▶, ↑ ↓, PageUp / PageDown, a typed page: any preview closes (pinned, browse, fullscreen), then the page turns.
     function twPageBtn(dir) {
         if (!pagesToTurn()) return;         // a key on a one-page list: nothing closes for nothing
+        galKeepScreen();
         if (placed) unplace(true); else cancel();
         twPage(dir);
     }
@@ -13306,7 +13314,7 @@
         t.wrap.remove();
         t.holder.style.display = '';
         if (go && n >= 1) {
-            if (t.kind !== 'pic') { if (placed) unplace(true); else cancel(); }     // another page or gallery: any preview closes, as the page row's ◀ ▶
+            if (t.kind !== 'pic') { galKeepScreen(); if (placed) unplace(true); else cancel(); }     // another page or gallery: any preview closes, as the page row's ◀ ▶
             if (t.kind === 'gal') galChainJump(n - 1);
             else if (t.kind === 'pic' && galCur && galSt && t.holder === galSt.picT && galSt.nums && galSt.nums.gal) galChainPicJump(n - 1);
             else if (t.kind === 'pic') twGoTo(n - 1);
@@ -16869,6 +16877,7 @@
             '.set{position:fixed;inset:0;opacity:0;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
             '.set.on{opacity:1}' +
             '.cell{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center}' +
+            '.ghost{position:absolute;left:0;top:0;box-sizing:border-box;border-radius:6px;background:rgba(205,214,244,.05);border:1px dashed rgba(205,214,244,.14);pointer-events:none}' +
             '.set.live .cell{pointer-events:auto}' +
             '.cell.wait,.cell.gone{visibility:hidden}' +
             '.short{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100vw - 32px);box-sizing:border-box;' +
@@ -17008,7 +17017,7 @@
     // Rows of one height spread over the viewport, split around the hole: the largest height that fits every shape,
     // or, when that is under GAL_MIN_H, pages of GAL_MIN_H rows. {out: slots by index for `page`, pages: [[from, to]], page, bars, h, pitch, n}.
     // hole: the bars, or a function (h, pitch, n) giving them for a row height (the clicked picture is a whole number of rows).
-    function galRows(asp, hole, page, fill) {
+    function galRows(asp, hole, page, fill, ghost) {
         const G = GAL_GAP, W = vpW(), H = vpH();
         const barsAt = function (h, pitch, n) { return [].concat(typeof hole === 'function' ? hole(h, pitch, n) : hole); };
         const free = function (y, h, bars) {
@@ -17071,8 +17080,25 @@
             pages.push([s, e]);
             s = e;
         }
-        const k = Math.min(Math.max(0, page | 0), pages.length - 1), p = place(ph, pages[k][0], top);
-        return { out: p.out, pages: pages, page: k, bars: p.bars, h: p.h, pitch: p.pitch, n: p.n };
+        const k = Math.min(Math.max(0, page | 0), pages.length - 1);
+        let p = place(ph, pages[k][0], top), ghosts = [];
+        if (ghost && k === pages.length - 1) {      // the last page's empty rows: placeholders, so every page is the same grid
+            const n0 = asp.length, own = asp;
+            asp = own.concat(galGhostAsp(ghost, 400));
+            p = place(ph, pages[k][0], top);
+            ghosts = p.out.slice(n0).filter(Boolean);
+            p.out.length = n0;
+            asp = own;
+        }
+        return { out: p.out, pages: pages, page: k, bars: p.bars, h: p.h, pitch: p.pitch, n: p.n, ghosts: ghosts };
+    }
+
+    // n placeholder shapes, landscape and portrait mixed, the same every time for one seed.
+    function galGhostAsp(seed, n) {
+        const shapes = [0.67, 0.75, 0.8, 1.33, 1.5, 1.78], out = [];
+        let x = (seed >>> 0) || 1;
+        for (let i = 0; i < n; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; out.push(shapes[(x >>> 16) % shapes.length]); }
+        return out;
     }
 
     // The last row's last run on page pg: the slots a picture still to come could respace. A Set of indexes.
@@ -17118,7 +17144,7 @@
         galLaidAt = performance.now();
         const whole = !!galLook || galWhole(set);
         const grid = !!galFly && !galLook && !galEdit && !galFreeRec(galFly.asp);
-        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, set.fill != null ? set.fill : whole || galFedAll(set)), L = R.out;
+        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, false, whole ? galGhostSeed(set.href) : 0), L = R.out;     // rows never grow: a short page gets placeholders (user v0.567.0)
         if (grid) {         // the clicked picture on whole rows of this layout, grown with them
             const u = R.bars[0];
             galGridM = { h: R.h, pitch: R.pitch, n: R.n };
@@ -17146,11 +17172,32 @@
             if (!w) shown = true;
         });
         set.waiting = !!wait && wait.size > 0;
-        if (shown && set.fill == null) set.fill = !!R.fill;     // the row scale never changes once anything is on screen
-        set.rows = galRowLines(L);
+        galGhostsPut(set, R.ghosts || []);
+        set.rows = galRowLines(L.concat(R.ghosts || []));
         set.hpL = L;
         if (!galLook) { galPageNote(set); galFeed(set); }
         return L;
+    }
+
+    // A gallery's placeholder seed: its address hashed, so its placeholders keep their shapes.
+    function galGhostSeed(href) {
+        let h = 2166136261;
+        for (let i = 0; i < href.length; i++) h = Math.imul(h ^ href.charCodeAt(i), 16777619);
+        return (h >>> 0) || 1;
+    }
+
+    // The placeholder cells drawn where a short page has no pictures.
+    function galGhostsPut(set, G) {
+        const els = set.ghostEls || (set.ghostEls = []);
+        while (els.length < G.length) { const d = document.createElement('div'); d.className = 'ghost'; set.el.appendChild(d); els.push(d); }
+        els.forEach(function (d, k) {
+            const r = G[k];
+            if (!r) { d.style.display = 'none'; return; }
+            d.style.display = '';
+            d.style.width = r.w + 'px';
+            d.style.height = r.h + 'px';
+            d.style.transform = 'translate(' + r.x + 'px,' + r.y + 'px)';
+        });
     }
 
     // Pictures a page holds: the average of the full pages laid out so far, else a guess from the window and the shapes so far.
@@ -18174,6 +18221,7 @@
         if (dir > 0 && c.at === c.hrefs.length - 1) { galChainExtend(c); galChainFollow(c); }
         const to = c.at + dir;
         if (to < 0 || to >= c.hrefs.length) { if (dir > 0) galNoMore('No more galleries'); return; }
+        galKeepScreen();
         if (placed) unplace(true); else cancel();
         if (ahG && dir > 0) ahG.fwd++;
         if (!galChainOpen(to, dir, 0, 'page') && dir > 0) galNoMore('No more galleries');
@@ -18213,11 +18261,11 @@
         if (c.hrefs[c.at] !== galCur.href) return false;
         if (dir > 0 && galLast) { seamDir = 0; seamNote('End of this gallery: stopped (Last)'); playStop('Last'); return true; }
         if (dir > 0 && c.at === c.hrefs.length - 1) galChainExtend(c);
-        const stop = user;
+        const stop = user && user !== 'play';      // the slideshow crosses at once: the hold is for fast presses (user v0.567.0)
         if (dir > 0 ? c.at >= c.hrefs.length - 1 : c.at <= 0) {
             seamDir = 0;
             if (dir > 0) galChainFollow(c);
-            if (stop) seamNote(dir > 0 ? 'Last picture of the last gallery' : 'First picture of the first gallery');
+            if (user) seamNote(dir > 0 ? 'Last picture of the last gallery' : 'First picture of the first gallery');
             if (dir > 0) playStop('the last gallery');
             return true;
         }
@@ -21225,8 +21273,8 @@
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
         if (!sw) ahGalOpen();
         clearTimeout(galHoverTimer);
-        galFlyBack();
-        if (pic) galFlyOut(pic, hr, href);
+        if (sw) galFlyGone(); else galFlyBack();     // a switch is not a close: the old picture just goes, the new one shows in its place (user v0.567.0)
+        if (pic) galFlyOut(pic, hr, href, sw);
         galVeil(true);
         galPendStart(href, 'middle press');
         galChipsSync();
@@ -21243,9 +21291,17 @@
         if (own) {
             const k = own.k === 2 ? 2 : 1, b = galPlace(own, asp || 1, galStripM.m === 'in' && k !== 1 ? galStripH() : 0, vpW(), H, galAnchorRows(H));
             b.k = k;
-            return b;
+            return screenFull() ? galFsBox(b, asp || 1) : b;
         }
         return galGridBox(galAnchorRec(), asp || 1, galGridOpts(P.h, pitch, P.n));
+    }
+    // Fullscreen: the free place pulled onto whole rows of the screen's grid, its edges on the x lines kept (user v0.567.0: no fullscreen place of its own).
+    function galFsBox(b, asp) {
+        const W = vpW(), H = vpH(), P = galPagedH(H), pitch = P.n > 1 ? (H - 2 * GAL_GAP - P.h) / (P.n - 1) : 0;
+        const k = Math.max(1, Math.min(2, P.n, pitch ? Math.round((b.h - P.h) / pitch) + 1 : 1)), bh = (k - 1) * pitch + P.h;
+        const i = Math.max(0, Math.min(P.n - k, pitch ? Math.round((b.y + b.h / 2 - GAL_GAP - bh / 2) / pitch) : 0));
+        const ex = galEdges(b, W, H, galAnchorRows(H)).ex;
+        return galGridBox({ kp: k, kl: k, gy: { e: 's', i: i }, x: galAnchorAx(b.x, b.w, W), ex: ex }, asp, galGridOpts(P.h, pitch, P.n));
     }
     // This shape's place when it was set freely in move mode (any line, any size; user v0.560.0), else null.
     function galFreeRec(asp) {
@@ -21316,10 +21372,9 @@
     // The strip's width at its text as it is, full size: an attached strip widens the box past the picture only beyond this.
     function galStripLeastW() { return galFullW(true); }
 
-    // The row lines a place is remembered against: a one-page gallery's own, else the paged grid's, which only the window's height decides.
+    // The row lines a place is remembered against: the paged grid's, which only the window's height decides (a short page is filled with placeholders).
     function galAnchorRows(H) {
-        const set = galCur;
-        return set && set.pages && set.pages.length === 1 && set.rows && set.rows.length ? set.rows : galPagedRows(H);
+        return galPagedRows(H);
     }
 
     // The strip's remembered place: in the frame (the default), docked, or out with its own place.
@@ -21577,8 +21632,8 @@
             item('Load all of a gallery\'s originals when it opens', !!cfg.galleryLoadAll, function () { galLoadAllSet(!cfg.galleryLoadAll); galMenuShow(x, y); });
             sep();
         }
-        if (!galCur && tw && tw.host.style.display !== 'none') item('Move the widget…', '✥', function () { galMenuHide(); moveStart('tw'); });
-        if (galCur && galFly) item('Move and size the gallery picture…', '✥', function () { galMenuHide(); moveStart('gal'); });
+        if (!galCur && !screenFull() && tw && tw.host.style.display !== 'none') item('Move the widget…', '✥', function () { galMenuHide(); moveStart('tw'); });
+        if (galCur && galFly && !screenFull()) item('Move and size the gallery picture…', '✥', function () { galMenuHide(); moveStart('gal'); });
         item('All settings…', '⚙', function () { galMenuHide(); showPanel(); });
         if (galTopHost.nextSibling) document.documentElement.appendChild(galTopHost);     // last in the tree: over the raised picture, which shares its z
         m.hidden = false;
@@ -21593,7 +21648,7 @@
     }
 
     // From the card to the corner; a press on it closes the gallery.
-    function galFlyOut(pic, hr, href) {
+    function galFlyOut(pic, hr, href, still) {
         galTopRoot();
         if (!galHost.isConnected) galSlot(galHost);
         const root = galFlyLayer();     // after galHost: same z at rest, so tree order keeps it over the cells
@@ -21607,7 +21662,7 @@
         pw.appendChild(img);
         el.appendChild(pw);
         galFlyPut(el, H.x, H.y, H.w, H.h);
-        el.style.transform = galFlyFrom(hr, H, P);
+        if (!still) el.style.transform = galFlyFrom(hr, H, P);
         const hds = ['tl', 'tr', 'bl', 'br'].map(function (c) {
             const hd = document.createElement('div');
             hd.className = 'hd ' + c;
@@ -21681,6 +21736,18 @@
 
     // Back to the card, wherever it is now; off screen or gone, it fades out instead.
     // The clicked picture flies back to its card; mark: a closed gallery's card keeps the close border, as a preview's picture does (user v0.553.0).
+    // The clicked picture removed at once, no flight and no mark: an Endless switch to the next gallery.
+    function galFlyGone() {
+        const f = galFly;
+        if (!f) return;
+        galFly = null;
+        galFlyZ();
+        hideTip();
+        f.hds.forEach(function (hd) { hd.remove(); });
+        if (galSt) { galSt.el.hidden = true; if (galSt.el.parentNode === f.el) galTop.appendChild(galSt.el); }
+        f.el.remove();
+    }
+
     function galFlyBack(mark) {
         const f = galFly;
         if (!f) return;
@@ -21699,7 +21766,7 @@
         el.classList.add('back');
         setTimeout(function () {
             el.remove();
-            if (mark && !galCur && !galLook && !galWant && f.pic.isConnected) backMark(f.pic.closest('picture') || f.pic);
+            if (mark && !galCur && !galLook && !galWant && f.pic.isConnected) backMark(f.pic);     // the img, never its <picture>: girlstop's is a 17 px line
         }, GAL_FLY_MS + 60);
         void H;
     }

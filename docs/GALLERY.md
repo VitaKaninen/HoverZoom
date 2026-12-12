@@ -178,8 +178,11 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` (60 % of a full-screen row,
   never under 48 — the setting retired v0.503.0, see SETTINGS.md); then as many rows of that height as fit (user v0.486.0: the
   clicked picture snaps to row lines, so rows should be a share of the screen; this reverses v0.474.0's fixed px height,
-  which kept thumbnails one size windowed and fullscreen). If everything fits at that height the binary search grows
-  the rows from there (fill; user v0.485.0 reverted a v0.484.0 that dropped fill); else pages at exactly that height. Not shared out evenly: v0.422.0 counted each
+  which kept thumbnails one size windowed and fullscreen). **Rows never grow** (user v0.567.0, reversing v0.485.0's fill:
+  a short gallery's grown rows moved the snap lines and resized the clicked picture between galleries): `galLayout` passes
+  `fill` false, and once the set is whole (`galWhole`) the last page's empty slots get placeholder cells (`galRows`' `ghost`
+  seed = `galGhostSeed(href)`, shapes from `galGhostAsp`, drawn by `galGhostsPut` as `.ghost`, no pointer events). `galRows`
+  keeps its `fill` path (tested, the look still may pass it). Pages at exactly that height. Not shared out evenly: v0.422.0 counted each
   picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
   looked worse). A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
@@ -744,10 +747,12 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   and moved the whole browser window on the user's system). `galKeyDown` ignores Ctrl while editing,
   or a Ctrl tap mid-drag would close the gallery. Esc mid-drag restores the unit and the strip's
   place.
-- **Row lines for snapping and memory** (`galAnchorRows`): a paged gallery's are `galPagedRows(H)`,
-  which only the window height decides (a partial last page draws fewer rows but the lines stay);
-  a one-page gallery's are its own `set.rows`, which move with the picture, so `galRefit` places it
-  a second time on the new rows and it can still drift a little.
+- **Row lines for snapping and memory** (`galAnchorRows`): always `galPagedRows(H)`, which only the window height
+  decides (v0.567.0; a one-page gallery's own `set.rows` moved with its grown rows and made the picture drift).
+- **Fullscreen never moves the clicked picture** (user v0.567.0: no third saved place for fullscreen; resizing there
+  saved against lines that differ once windowed): `moveStart` refuses while `screenFull()`, the menu leaves the item
+  out, `enterFull`/`galScreenOn` end any move mode. `galCornerRect` pulls a free place onto whole rows of the screen's
+  grid (`galFsBox`: rows from its height, the nearest row by its centre, x edges kept) via `galGridBox`.
 - **Its memory** (GM `hoverZoomGalleryAnchor` = `{last, sites: {host: {x, y, hf, ex, ey, strip}}}`;
   x/y are the preview's per-axis `{m: s|c|e, o}` via `galAnchorAx`, applied with `posAxis`; hf = the
   picture's height ÷ window height). **An edge on a line stays on that line** (user v0.300.0,
@@ -1342,6 +1347,11 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
 - **Stepping back from the landing picture waited ≤ 6 s too** (user v0.366.0): `galWhole` also waits for the page's
   read to end (`galGrowing`), and the last thumbnails can land with no relayout. A `want` of the last page now clears on
   `galFedAll` (every listed picture in and loaded), and the land wait relays out once that holds. Fixture: 6.3 s → 0.35 s.
+- **An Endless switch is not a close** (user v0.567.0): `galMiddle` with `sw` calls `galFlyGone` (the old clicked
+  picture removed at once) and `galFlyOut(…, still)` (the new one appears in place, no flight from its card). Before,
+  `galFlyBack` flew the old one back to its card (scrolled into view by `galChainFollow`) on every switch, which stacked
+  flights in fullscreen. The close border goes round the door's `<img>`, never its `<picture>`: girlstop's `<picture>`
+  is a 17 px line under an overflowing img.
 - **The page under the gallery follows the queue** (`galChainFollow`, user v0.366.0: fullscreen stopped half down the
   page — lazy thumbnails below were never loaded, so never doors, and an endless feed never loaded more). Each switch
   scrolls the current card to the centre; within 3 of the queue's end (and on a short queue at open, and at its end)

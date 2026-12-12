@@ -54,7 +54,8 @@ fight that. They are deleted. Do not put nav controls back on the frame.
   each next picture that fits whole below (`pageSplit`, pure, asserted). Never the document's height: footer and
   reply pictures past the post end are not pages. ▶ scrolls the next page's first picture to the top; every page step — the row's ◀ ▶, ↑ ↓,
   PageUp / PageDown, a typed page — closes any preview first (pinned, browse, fullscreen — user v0.421.0: "they are
-  done there"; keys and typed pages user v0.426.0), all through `twPageBtn`; on a one-page list a key does nothing
+  done there"; keys and typed pages user v0.426.0), all through `twPageBtn`; in a gallery a fullscreen preview's screen
+  passes to the gallery first (`galKeepScreen`, user v0.567.0: next page left fullscreen). On a plain page it still leaves; on a one-page list a key does nothing
   (`pagesToTurn`). ▶ with no page after: "No more pages" in red for 2 s (`twNoMore`, as the gallery's `galNoMore`). **Shown only on a wall of pictures** (user 2026-11-26, v0.406.0: "restrictive"; Google Images / imgur yes,
   forums and wikis never): `pagesWorth(pg, vw, vh)`, pure, asserted — `TW_WALL_PAGES` (3)+ pages, and at least half of
   them each ≥ `TW_WALL_COVER` (50 %) of the window covered by pictures, two pictures side by side, and no gap over
@@ -1269,6 +1270,9 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
   `plDoneOne` and the gallery HQ landing) — no polling. `PLAY_WAIT_MAX_MS` (60 s) steps anyway: a gallery miss leaves
   `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always.
 - **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
+- **A gallery's end is crossed at once** (user v0.567.0): `playTry` steps with `user` = `'play'`, and `galSeam` skips the
+  once-per-end hold for it (the hold is for fast presses and the wheel); before, the slideshow sat on the last picture
+  for a second delay. The last gallery's note and stop still come.
 - **Stops:** the last picture (the `Last picture` note, no wrap — `tourSeam`), Last / the queue's end (`galSeam`),
   `tourEnd` (any close), `restoreFull` (leaving fullscreen by Esc; not by a ⛶ press, `playKeepAt` — user v0.528.0:
   the bar's ⛶ toggles fullscreen without stopping). **Starts fullscreen in a gallery** (`playToggle` → `enterFull`, the picture's fullscreen only, v0.538.0;

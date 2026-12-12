@@ -1398,6 +1398,12 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
         (function () { return 1920; }, function () { return 1080; }, 12, function () { return 120; }, galPH(120), 30);
     eq('gallery: fill off keeps 20 pictures at the paged row height', rows(four3(20), hole, 0, false).out[0].h, big.out[big.pages[0][0]].h);
     eq('  fill on reports it', [!!small.fill, !!big.fill], [true, false]);
+    const gh = rows(four3(20), hole, 0, false, 7), ghRows = new Set(gh.out.concat(gh.ghosts).filter(Boolean).map(function (r) { return Math.round(r.y); }));
+    eq('gallery: a short page gets placeholders on every row (user v0.567.0)', [gh.ghosts.length > 0, ghRows.size, gh.n], [true, gh.n, gh.n]);
+    eq('  the pictures stay where they were', gh.out.map(function (r) { return r && Math.round(r.y); }).slice(0, 5), rows(four3(20), hole, 0, false).out.map(function (r) { return r && Math.round(r.y); }).slice(0, 5));
+    eq('  the same placeholders for the same seed', JSON.stringify(rows(four3(20), hole, 0, false, 7).ghosts), JSON.stringify(gh.ghosts));
+    eq('  landscape and portrait both', [gh.ghosts.some(function (r) { return r.w > r.h; }), gh.ghosts.some(function (r) { return r.w < r.h; })], [true, true]);
+    eq('  none on a page before the last', rows(four3(683), hole, 0, false, 7).ghosts.length, 0);
     const wide = rows(Array(12).fill(0.71).concat([20]), [], 0);
     eq('gallery: a picture wider than the window is placed, cropped to it (pmatehunter banner, v0.490.0)', [wide.pages.length, wide.out.filter(Boolean).length, !!wide.fill], [1, 13, true]);
     eq('  at the window width less the margins', wide.out[12].w, 1920 - 24);
