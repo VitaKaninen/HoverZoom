@@ -6,6 +6,20 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-11 #2 (session hit 318k; built v0.570.0–v0.575.0).** Asked and done: gallery rows (placeholders only
+  in the picture's move mode v0.571; short pages grow, the gallery picture stays on the window's grid v0.572; even
+  page spread at the tallest rows that keep the page count v0.573; a row the picture cuts slides to clear it only if it
+  then holds more v0.574; a whole gallery's ≥75 %-full last row spreads to the margins v0.575). All but v0.575's spread
+  checked live on girlstop. **Open, mid-work:** the user wants chips to show at once when returning to a results page
+  (a misclick hit the card before its ▦ appeared). Verdicts were already kept per tab (`hzDoorKinds6`); the wait was
+  boot's 1.5 s `galMarkAll` timer + an async `galKindOf` + 250 ms. v0.575.0 settles kept areas synchronously in
+  `galChipsAll` and adds a boot `setTimeout(galMarkAll, 0)`, yet one measurement still showed chips ~2.55 s after
+  navigation start (page load 0.68 s). Next: with debug on, read `gallery chips pass {ms, pics, doors, kept, unsettled,
+  results, drawn}` to see what holds the early pass back; then remove or keep that line, update GALLERY.md (chip timing)
+  and TEST-PLAN. **Last asked the user: restore Hover Zoom from Tampermonkey's trash and update from disk — not yet
+  answered.** Cause of the unload: in-place writes (rule now in `../CLAUDE.md`: write atomically).
+  Not live-tested: v0.575.0's last-row spread; the one-page-gallery growth (no short gallery on girlstop's front page).
+
 - **Handoff 2026-12-11 (side session hit 323k; built v0.567.0–v0.569.0).** Asked (via the parent session): fix six
   gallery/widget/fullscreen/slideshow bugs on girlstop. Done and live-checked in Chrome, the fullscreen ones by the user in
   real fullscreen: placeholder rows on short pages (rows never grow), no moving the gallery picture in fullscreen and it
