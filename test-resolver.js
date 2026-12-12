@@ -1430,6 +1430,10 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
         eq('  and some rows did slide', slid > 0, true);
         const L = 1.5, Pt = 2 / 3, pg2 = [L, L, L, L, L, L, L, L, Pt, Pt, Pt, Pt, Pt, L, L];
         const s2 = H957(pg2, { x: 1690, y: 579, w: 203, h: 366 }, 0, true, 0, false);
+        const last = s2.out.filter(function (r) { return r && Math.abs(r.y - s2.out[14].y) < 0.5; });
+        eq('  its nearly full last row spreads to the margin (user v0.575.0)', Math.round(last[last.length - 1].x + last[last.length - 1].w), 1690 - 12);
+        const few = H957([1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5], [], 0, true, 0, false), f1 = few.out.filter(function (r) { return r && Math.abs(r.y - few.out[6].y) < 0.5; });
+        eq('  a short last row keeps left', f1.length < 2 || Math.round(f1[1].x - f1[0].x - f1[0].w) === 12, true);
         eq('  girlstop page 2: the portrait goes above the corner picture, row 2 slid up', [Math.round(s2.out[8].x) > 1690 - 12, Math.round(s2.out[8].y) < Math.round(s2.out[0].y + s2.pitch)], [true, true]);
     }
     const g9 = rows(four3(683), hole, 0, false, 0, true);

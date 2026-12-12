@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.574.0
+// @version      0.575.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -17029,6 +17029,7 @@
     // hole: the bars, or a function (h, pitch, n) giving them for a row height (the clicked picture is a whole number of rows).
     function galRows(asp, hole, page, fill, ghost, grow) {
         const G = GAL_GAP, W = vpW(), H = vpH();
+        const GAL_LAST_SPREAD = 0.75, spreadLast = !!grow || fill === true;     // a whole gallery's last row this full spreads to both margins (user v0.575.0); emptier ones keep left
         const barsAt = function (h, pitch, n) { return [].concat(typeof hole === 'function' ? hole(h, pitch, n) : hole); };
         const free = function (y, h, bars) {
             let segs = [[G, W - G]];
@@ -17059,7 +17060,7 @@
                     i++;
                 }
                 if (!out) return;
-                const spare = row.length > 1 && i < asp.length ? (span - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures
+                const spare = row.length > 1 && (i < asp.length || (spreadLast && used >= span * GAL_LAST_SPREAD)) ? (span - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures (the last row too, once nearly full)
                 let x = s[0];
                 row.forEach(function (j, q) {
                     out[j] = { x: x, y: y, w: ws[q], h: h };
@@ -22581,17 +22582,24 @@
 
     // A chip on every door's picture whose area leads to galleries. An area's kind is read once, then this runs again.
     function galChipsAll() {
+        const st = { ms: Math.round(performance.now()), pics: 0, doors: 0, kept: 0, unsettled: 0, results: 0, drawn: 0 };
         doorImgs(document).forEach(function (img) {
             const h = galLinkOf(img), at = img.closest('picture') || img;
             const old = galMarkFind(at, GAL_DOOR_MARK);
+            st.pics++;
             if (!h || !doorReason(img)) { if (old) { old.remove(); galMarkPlace(img); } return; }
+            st.doors++;
+            if (galKindsKept()[h] === 'gallery') st.kept++;
             const key = domChain(img);
-            if (!galKindDone.has(key)) { galKindOf(img, h).then(galMarkSoon); return; }
-            if (galResultsAt(img, h)) { if (old) { old.remove(); galMarkPlace(img); } return; }
+            if (!galKindDone.has(key) && galKindsKept()[h] === 'gallery') { galKindDone.set(key, 'gallery'); galKinds.set(key, Promise.resolve('gallery')); setTimeout(twRecount, 0); }     // kept for the tab: settled now, no read (user v0.575.0)
+            if (!galKindDone.has(key)) { st.unsettled++; galKindOf(img, h).then(galMarkSoon); return; }
+            if (galResultsAt(img, h)) { st.results++; if (old) { old.remove(); galMarkPlace(img); } return; }
             const chip = galChipEl(img, h);
             if (!chip) return;
+            st.drawn++;
             galMarkPlace(img);
         });
+        dbg('gallery chips pass', st);
     }
 
     // Galleries not on here yet: each door area's kind is still read (the counts that decide need it); nothing is drawn.
@@ -23717,6 +23725,7 @@
             });
         } catch (e) { /* no Navigation API */ }
         window.addEventListener('resize', function () { dlWinPlace(); dlNotePlace(); });
+        setTimeout(galMarkAll, 0);       // chips from what the tab kept, at once (user v0.575.0)
         setTimeout(function () { galMarkAll(); galPreNext(); }, 1500);
         setTimeout(function () {
             nextArrive();
