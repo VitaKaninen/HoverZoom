@@ -1046,7 +1046,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
 - Test: the Browser pane's background tab fires **no** scroll events (`scrollBy` moves the page,
   listeners get nothing) — dispatch `new Event('scroll')` on `document` by hand.
 - Backdrop (user, v0.247.0 — so the page's picture can't be taken for a thumbnail): `.shade`
-  darkens the page `rgba(0,0,0,GAL_DIM)` (0.92) with the hole cut out (`clip-path: path(evenodd, viewport,
+  darkens the page `rgba(0,0,0,var(--hzgdim))`, the `galleryDim` setting (%, default 92; `galDimSync` sets the variable on `galHost`) with the hole cut out (`clip-path: path(evenodd, viewport,
   hole)`, `galClip`/`galShade`); the hole is the corner where `.fly` sits, rounded by the frame's own
   `GAL_FLY_RADIUS` (v0.456.0: a square hole left the four wedges outside the curve unshaded). **The dark starts with the flight**
   (user, v0.296.0): `galVeil(true)` in `galMiddle` puts the same shade (`.veil`, outside any set,
@@ -1055,7 +1055,7 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   Both live inside the set and fade with it.
 - **No blur behind a gallery** (user, v0.579.0). `backdrop-filter: blur(6px) grayscale(.6)` re-blurred every
   frame while page videos played under it: ~20% GPU on an RTX 2070S vs ~5% without, ~100% on an Intel iGPU, and
-  the motion still showed. Replaced by the darker shade (0.8 → 0.92). Rejected: pausing page videos (iframes,
+  the motion still showed. Replaced by the darker shade (0.8 → 0.92), a setting since v0.580.0 so the user can find the default. Rejected: pausing page videos (iframes,
   shadow-DOM players, pages restarting them, GIF/WebP can't pause); a blurred still of the page (no screenshot
   API for page scripts; a DOM re-render like html2canvas costs more than the blur). A blur, if ever revived,
   must sit outside the fading sets (an ancestor with opacity < 1 is a backdrop root).

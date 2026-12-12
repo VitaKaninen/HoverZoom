@@ -130,8 +130,10 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
 
 - **Gallery-mode GPU cost.** Measured (Task Manager, LibreWolf on the RTX 2070S): ~20% GPU with the gallery's blurred
   backdrop over looping page videos, ~5% without; ~98–100% on the Intel iGPU. Measure before/after each change.
-  1. Done v0.579.0: blur removed, shade 0.8 → 0.92 (`GAL_DIM`; reasons in GALLERY.md "No blur behind a gallery").
-     Not yet measured; the user may want `GAL_DIM` tuned.
+  1. Done v0.579.0: blur removed, shade 0.8 → 0.92 (setting `galleryDim` since v0.580.0; GALLERY.md "No blur behind a gallery").
+     eporner search-photos, LibreWolf: 4.0% GPU idle on the page, 15.8% with a gallery open (v0.579.0). Cause unknown;
+     tell apart: wait ~1 min open (load ahead finishing?), `galleryDim` 0 vs 92 (the full-screen layer re-blended
+     over moving page content?), the same gallery over a still page.
   2–4 done v0.578.0, not yet measured in Task Manager: the blur layer rested at `none` (now gone entirely);
      `hzpend` pulses opacity on two pseudo-elements, the `200vmax` shadow is static; `.vctl` drops its
      `backdrop-filter` once faded out by `baridle` (it was blurring a playing clip under an invisible bar); `hzsv`

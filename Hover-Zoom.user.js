@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.579.0
+// @version      0.580.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -263,6 +263,7 @@
         galleryKeepMB: 1024,        // memory for an open gallery's pictures: 2 pages behind the user and everything ahead
         keepMB: 512,                // memory for pictures loaded ahead elsewhere; the oldest go first       // an open gallery's originals load at once; off: only from a preview on (☐ Load all on the clicked picture)
         galleryTicks: true,         // seen ticks and saved discs on results and in galleries
+        galleryDim: 92,             // % darkness of the page behind a gallery
         galleryRows: 5,             // rows of thumbnails on a gallery page, while each is at least galMinH() tall
         hoverPreload: true,         // all loading ahead: the page's pictures, the galleries on screen, door scans
         smallAvatars: true,         // a small, square picture whose original is big
@@ -15496,7 +15497,6 @@
     const GAL_GAP = 12;                 // px between cells and at the edges
     const GAL_FLY_RADIUS = 8;       // the corner picture's frame rounding; the shade's hole follows it
     const GAL_FADE_MS = 200;
-    const GAL_DIM = 0.92;       // the page's darkness behind a gallery; no blur (GPU, docs/GALLERY.md)
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
     const GAL_KEPT_KEY = 'hzGalLists6';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
@@ -16882,11 +16882,18 @@
         });
     }
 
+    // The page's darkness behind a gallery, from the setting; no blur (GPU, docs/GALLERY.md).
+    let galDimNow = '';
+    function galDimSync() {
+        const v = String(Math.max(0, Math.min(100, +cfg.galleryDim || 0)) / 100);
+        if (galHost && v !== galDimNow) { galDimNow = v; galHost.style.setProperty('--hzgdim', v); }
+    }
     function galLayer() {
-        if (galRoot) return galRoot;
+        if (galRoot) { galDimSync(); return galRoot; }
         galHost = topHost(document.createElement('div'));
         galHost.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
         galRoot = hzShadow(galHost);
+        galDimSync();
         const st = document.createElement('style');
         st.textContent =
             '.set{position:fixed;inset:0;opacity:0;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
@@ -16936,9 +16943,9 @@
             'box-shadow:0 8px 22px rgba(0,0,0,.55),0 2px 5px rgba(0,0,0,.4)}' +
             'img.ok{opacity:1}' +
             '.set.hold img.ok{opacity:0}' +
-            '.shade{position:absolute;inset:0;background:rgba(0,0,0,' + GAL_DIM + ')}' +
+            '.shade{position:absolute;inset:0;background:rgba(0,0,0,var(--hzgdim,.92))}' +
             '.set.live .shade{pointer-events:auto}' +
-            '.veil{position:fixed;inset:0;background:rgba(0,0,0,' + GAL_DIM + ');opacity:0;pointer-events:none;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
+            '.veil{position:fixed;inset:0;background:rgba(0,0,0,var(--hzgdim,.92));opacity:0;pointer-events:none;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
             '.veil.on{opacity:1}' +
             '.fly{position:fixed;z-index:3;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
             'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6);transform-origin:0 0;cursor:pointer;pointer-events:auto}' +
@@ -25436,6 +25443,9 @@
         num('galleryRows', 'Rows per page',
             GAL_IS + 'This is how many rows of thumbnails fill the screen on each of its pages. A short window gets fewer rows rather than tiny ones. Default 5.', 1, 30, 1)
             .el.addEventListener('change', function () { if (galCur) galRefit(); });
+        num('galleryDim', 'Background darkness (%)',
+            GAL_IS + 'How dark the page behind it goes: 0 leaves it as it is, 100 hides it. Default 92.', 0, 100, 1)
+            .el.addEventListener('change', galDimSync);
 
         tab('saving', 'Saving');
         const SAVE_IS = 'Middle-click a preview to save its picture into your downloads. ';
