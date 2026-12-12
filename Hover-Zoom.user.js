@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.578.0
+// @version      0.579.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -11382,7 +11382,7 @@
 
     let tour = null;            // the pinned window's navigation state; null when nothing is pinned
     // Gallery layers and the open set: declared here, above the boot-time twRefresh(), which reaches galOwns().
-    let galHost = null, galRoot = null, galBlur = null, galCur = null, galWant = null, galTopHost = null, galTop = null, galFlyHost = null, galFlyRootEl = null;
+    let galHost = null, galRoot = null, galCur = null, galWant = null, galTopHost = null, galTop = null, galFlyHost = null, galFlyRootEl = null;
     let galHole = null, galFly = null;
     let galChain = null;    // endless: {hrefs, at, land, warm} — the queue of galleries, fixed when each joins it
     let galLast = false, galStepG = false;     // until the gallery closes: Last (endless stops after the gallery on screen); the page row's ◀ ▶ step galleries (G: pressed)
@@ -15496,6 +15496,7 @@
     const GAL_GAP = 12;                 // px between cells and at the edges
     const GAL_FLY_RADIUS = 8;       // the corner picture's frame rounding; the shade's hole follows it
     const GAL_FADE_MS = 200;
+    const GAL_DIM = 0.92;       // the page's darkness behind a gallery; no blur (GPU, docs/GALLERY.md)
     const GAL_UPGRADE = 1.3;            // drawn this much larger than the thumbnail's file -> fetch the next size
     const GAL_CACHE = 300;              // fetched pages kept by URL
     const GAL_KEPT_KEY = 'hzGalLists6';  // sessionStorage: {href: {items, html, whole, at}}, every gallery read in this tab; oldest dropped when full
@@ -16935,12 +16936,10 @@
             'box-shadow:0 8px 22px rgba(0,0,0,.55),0 2px 5px rgba(0,0,0,.4)}' +
             'img.ok{opacity:1}' +
             '.set.hold img.ok{opacity:0}' +
-            '.shade{position:absolute;inset:0;background:rgba(0,0,0,.8)}' +
+            '.shade{position:absolute;inset:0;background:rgba(0,0,0,' + GAL_DIM + ')}' +
             '.set.live .shade{pointer-events:auto}' +
-            '.veil{position:fixed;inset:0;background:rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
+            '.veil{position:fixed;inset:0;background:rgba(0,0,0,' + GAL_DIM + ');opacity:0;pointer-events:none;transition:opacity ' + GAL_FADE_MS + 'ms ease}' +
             '.veil.on{opacity:1}' +
-            '.blur{position:fixed;inset:0;backdrop-filter:none;transition:backdrop-filter ' + GAL_FADE_MS + 'ms ease}' +
-            '.blur.on{backdrop-filter:blur(6px) grayscale(.6)}' +
             '.fly{position:fixed;z-index:3;box-sizing:border-box;border:3px solid var(--hzb);border-radius:' + GAL_FLY_RADIUS + 'px;overflow:hidden;background:#1e1e2e;' +
             'box-shadow:0 0 14px 2px var(--hzbg),0 8px 22px rgba(0,0,0,.6);transform-origin:0 0;cursor:pointer;pointer-events:auto}' +
             '.fly{display:flex;flex-direction:column}' +
@@ -17022,9 +17021,6 @@
         galFlyRootEl.appendChild(st.cloneNode(true));
         [galHost, galTopHost, galFlyHost].forEach(galMarkVars);
         // Outside the fading .set: an ancestor below opacity 1 is a backdrop root, so the blur would show nothing mid-fade.
-        galBlur = document.createElement('div');
-        galBlur.className = 'blur';
-        galRoot.appendChild(galBlur);
         galVeilEl = document.createElement('div');
         galVeilEl.className = 'veil';
         galRoot.appendChild(galVeilEl);
@@ -17159,10 +17155,9 @@
         return out;
     }
 
-    // The shading: the page dark and blurred, except the corner where the clicked picture waits.
+    // The shading: the page dark, except the corner where the clicked picture waits.
     function galShade(set, o) {
         set.shade.style.clipPath = galClip(o);
-        if (galBlur) galBlur.style.clipPath = set.shade.style.clipPath;
     }
 
     // The whole window less one box with the frame's rounded corners (GAL_FLY_RADIUS), as a clip-path: the corners outside the curve are shaded too.
@@ -17180,10 +17175,9 @@
         if (!on) { if (galVeilEl) galVeilEl.classList.remove('on'); return; }
         galLayer();
         if (!galHost.isConnected) galSlot(galHost);
-        galVeilEl.style.clipPath = galBlur.style.clipPath = galClip(galHole);
+        galVeilEl.style.clipPath = galClip(galHole);
         void galVeilEl.offsetWidth;
         galVeilEl.classList.add('on');
-        galBlur.classList.add('on');
     }
 
     // Lay the set out around one hole; returns the slots.
@@ -19156,7 +19150,6 @@
             root.appendChild(set.el);
             void set.el.offsetWidth;
             set.el.classList.add('on');
-            galBlur.classList.add('on');
             galCur = set;
             galTrace(href, 'gallery preview: ' + pics.length + ' thumbnails');
             return;
@@ -19165,7 +19158,6 @@
         root.appendChild(set.el);
         void set.el.offsetWidth;
         set.el.classList.add('on');
-        galBlur.classList.add('on');
         galCur = set;
         galStoreTick();
         predCheck();
@@ -19522,7 +19514,6 @@
         if (mine) cancel();
         if (galCur) { galDrop(galCur, true); galCur = null; plVidsDrop(); galThumbKeep.clear(); }
         if (mine && placed) { unplace(true); cancel(); }
-        if (galBlur) galBlur.classList.remove('on');
         galVeil(false);
         const ch = galChain;
         galChain = null;
@@ -21534,7 +21525,7 @@
                 galFly.k = galHole.k;
                 galUnitPut(galHole);
             } else if (galHole) galHole = galCornerRect(galHole.w / galHole.h);
-            if (galVeilEl && galVeilEl.classList.contains('on')) galVeilEl.style.clipPath = galBlur.style.clipPath = galClip(galHole);
+            if (galVeilEl && galVeilEl.classList.contains('on')) galVeilEl.style.clipPath = galClip(galHole);
             if (!set) return;
             const p = set.pages && set.pages[set.page], keep = set.at >= 0 ? set.at : p ? p[0] : 0;
             let L = galLayout(set, galHole);

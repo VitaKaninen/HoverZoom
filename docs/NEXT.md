@@ -130,19 +130,15 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
 
 - **Gallery-mode GPU cost.** Measured (Task Manager, LibreWolf on the RTX 2070S): ~20% GPU with the gallery's blurred
   backdrop over looping page videos, ~5% without; ~98–100% on the Intel iGPU. Measure before/after each change.
-  1. Replace the `.blur.on` backdrop (`backdrop-filter: blur(6px) grayscale(.6)` on full-viewport `galBlur`): it
-     re-blurs every frame while anything moves underneath, and the motion still shows, defeating its purpose (a
-     less distracting background). The user isn't attached to the blur; wants a still, blurred-looking background or
-     anything that hides motion. Ask before building. Candidates: pause page `<video>`s while the gallery is open
-     (restore on close); near-opaque veil without `backdrop-filter`. A canvas snapshot of the page won't work
-     (cross-origin images taint the canvas).
-  2–4 done v0.578.0, not yet measured in Task Manager: `.blur` rests at `backdrop-filter:none` (was `blur(0)`);
+  1. Done v0.579.0: blur removed, shade 0.8 → 0.92 (`GAL_DIM`; reasons in GALLERY.md "No blur behind a gallery").
+     Not yet measured; the user may want `GAL_DIM` tuned.
+  2–4 done v0.578.0, not yet measured in Task Manager: the blur layer rested at `none` (now gone entirely);
      `hzpend` pulses opacity on two pseudo-elements, the `200vmax` shadow is static; `.vctl` drops its
      `backdrop-filter` once faded out by `baridle` (it was blurring a playing clip under an invisible bar); `hzsv`
      moves by `transform` (was `margin-left` = layout per frame); `vloadEl` hidden when the closed window drops its
      media (the window hides by opacity, so an unhidden child keeps animating). `hzplayspin` is a transform, only
      while a slideshow waits — left as is.
-- **Whole-script efficiency audit** (user, 2026-12-11): after item 1, search by cost class — GPU/paint (`filter`,
+- **Whole-script efficiency audit** (user, 2026-12-11): next; search by cost class — GPU/paint (`filter`,
   big shadows, `infinite`, animating layout props), idle timers/observers, hot-path listeners and full scans,
   unbounded caches / unrevoked blob URLs — and rank findings in this file, each tagged settled or still changing
   (the user names which features are settled).

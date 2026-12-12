@@ -454,7 +454,7 @@ Test pages:
      plain, or the next hover downloads it again.
 
 7.12h **The shade's corners** (v0.456.0). Open a gallery on a bright page. **Expect:** around all four rounded corners
-     of the corner picture the page is dark and blurred like everywhere else. **Fail:** a bright or sharp wedge at a corner.
+     of the corner picture the page is dark like everywhere else. **Fail:** a bright wedge at a corner.
 
 7.12j **A hover loads its neighbours first** (v0.459.0, L10). On a page of single pictures, scroll a few screens down
      (past what loaded on arrival) and hover one in the middle of a row. **Expect:** the pictures beside it turn up in

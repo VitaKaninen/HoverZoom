@@ -542,7 +542,7 @@ The left button always drives a placed window. The browser's own context menu is
 
 ## G — the gallery (a result's pictures over the page)
 
-A layer of the linked page's thumbnails over a dimmed, blurred page, the result itself left clear
+A layer of the linked page's thumbnails over a darkened page, the result itself left clear
 in a blue ring. Detail: [`docs/GALLERY.md`](docs/GALLERY.md).
 
 | ID | What | Behaviour |

@@ -1046,16 +1046,19 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
 - Test: the Browser pane's background tab fires **no** scroll events (`scrollBy` moves the page,
   listeners get nothing) — dispatch `new Event('scroll')` on `document` by hand.
 - Backdrop (user, v0.247.0 — so the page's picture can't be taken for a thumbnail): `.shade`
-  darkens the page `rgba(0,0,0,.8)` with the hole cut out (`clip-path: path(evenodd, viewport,
+  darkens the page `rgba(0,0,0,GAL_DIM)` (0.92) with the hole cut out (`clip-path: path(evenodd, viewport,
   hole)`, `galClip`/`galShade`); the hole is the corner where `.fly` sits, rounded by the frame's own
-  `GAL_FLY_RADIUS` (v0.456.0: a square hole left the four wedges outside the curve unshaded and unblurred). **The dark starts with the flight**
+  `GAL_FLY_RADIUS` (v0.456.0: a square hole left the four wedges outside the curve unshaded). **The dark starts with the flight**
   (user, v0.296.0): `galVeil(true)` in `galMiddle` puts the same shade (`.veil`, outside any set,
-  `pointer-events:none` so a press while loading still closes and goes through) and the blur up at
+  `pointer-events:none` so a press while loading still closes and goes through) up at
   once; `galBuild` drops it `GAL_FADE_MS` after its set fades in, `galHide` always.
-  Both live inside the set and fade with it. The page is also blurred and greyed (`blur(6px)
-  grayscale(.6)`) by one shared `galBlur` with the same clip, **outside** the sets: an ancestor
-  with opacity < 1 is a backdrop root, so inside the fading set the blur would show nothing
-  mid-fade. It transitions `backdrop-filter`, goes on in `galShow`, off wherever `galCur` is cleared.
+  Both live inside the set and fade with it.
+- **No blur behind a gallery** (user, v0.579.0). `backdrop-filter: blur(6px) grayscale(.6)` re-blurred every
+  frame while page videos played under it: ~20% GPU on an RTX 2070S vs ~5% without, ~100% on an Intel iGPU, and
+  the motion still showed. Replaced by the darker shade (0.8 → 0.92). Rejected: pausing page videos (iframes,
+  shadow-DOM players, pages restarting them, GIF/WebP can't pause); a blurred still of the page (no screenshot
+  API for page scripts; a DOM re-render like html2canvas costs more than the blur). A blur, if ever revived,
+  must sit outside the fading sets (an ancestor with opacity < 1 is a backdrop root).
 
 ## Downloads window (v0.515.0, user 2026-12-02)
 
