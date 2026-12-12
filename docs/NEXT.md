@@ -128,22 +128,29 @@ User 2026-12-08: L24 and Flickr — "let's circle back to this"; raise them agai
 
 ## Later — after the user's feature requests are mostly done (user, 2026-12-09)
 
-- **Gallery-mode GPU cost.** Measured (Task Manager, LibreWolf on the RTX 2070S): ~20% GPU with the gallery's blurred
-  backdrop over looping page videos, ~5% without; ~98–100% on the Intel iGPU. Measure before/after each change.
-  1. Done v0.579.0: blur removed, shade 0.8 → 0.92 (setting `galleryDim` since v0.580.0; GALLERY.md "No blur behind a gallery").
-     eporner search-photos, LibreWolf: 4.0% GPU idle on the page, 15.8% with a gallery open (v0.579.0). Cause unknown;
-     tell apart: wait ~1 min open (load ahead finishing?), `galleryDim` 0 vs 92 (the full-screen layer re-blended
-     over moving page content?), the same gallery over a still page.
-  2–4 done v0.578.0, not yet measured in Task Manager: the blur layer rested at `none` (now gone entirely);
-     `hzpend` pulses opacity on two pseudo-elements, the `200vmax` shadow is static; `.vctl` drops its
-     `backdrop-filter` once faded out by `baridle` (it was blurring a playing clip under an invisible bar); `hzsv`
-     moves by `transform` (was `margin-left` = layout per frame); `vloadEl` hidden when the closed window drops its
-     media (the window hides by opacity, so an unhidden child keeps animating). `hzplayspin` is a transform, only
-     while a slideshow waits — left as is.
-- **Whole-script efficiency audit** (user, 2026-12-11): next; search by cost class — GPU/paint (`filter`,
-  big shadows, `infinite`, animating layout props), idle timers/observers, hot-path listeners and full scans,
-  unbounded caches / unrevoked blob URLs — and rank findings in this file, each tagged settled or still changing
-  (the user names which features are settled).
+- **Gallery-mode GPU cost — closed (user, 2026-12-11).** v0.578.0–v0.580.0: blur removed, darkness is the
+  `galleryDim` setting (GALLERY.md "No blur behind a gallery"). Residual: eporner search-photos 4.0% → 15.8% GPU with a
+  gallery open in LibreWolf only, not Chrome — the user is pursuing LibreWolf testing in another session; no script
+  change (see memory "No per-browser workarounds").
+- **Whole-script efficiency audit** (user, 2026-12-11). First pass done at v0.580.0 (grep by cost class). Ranked;
+  "settled?" is the user's call, still unasked per area. Measure with the perf recorder (TESTING.md) before and after.
+  1. **Preview open + mouse move → `playerArrived` → `videoSurfaces()`** (hover gates): outside a pass there is no
+     `passMemo`, so every mousemove rect-reads every `<video>` plus up to `PLAYER_UP` ancestors, after `onMove` has
+     written styles (forced layout). Also run by `watchTimer` every 100 ms. Scales with videos on the page (eporner:
+     dozens). Fix options: drop the `onMove` call (the 100 ms watch covers it, E61) or reuse one read per frame.
+  2. **`dlqTick` every 2 s, every top-frame tab, downloads or not** (Downloads): ~5 `GM_listValues()` scans per tick
+     (`dlqJobs` in the tick, again in `dlPaint()` and `galDlShow()` called without `jobs`, `dlOnes` twice in `dlPrune`)
+     plus a JSON parse of every job, and a `hzGet` in `heldDiskSync`. Fix: read once and pass it down; return early
+     when no `DLQ_JOB`/`DL_ONE` key exists; or replace polling with `GM_addValueChangeListener`.
+  3. Low: `gifStills` blob URLs (gallery GIF first frames) are never revoked — page lifetime, small.
+  4. Low: ~60 page-lifetime Maps/Sets with no bound (`galCache`, `pageCache`, `probeCache`…; blobs ARE bounded by
+     `keepTrim`/`BYTES_MAX`). Only matters on very long infinite-scroll sessions; check memory before acting.
+  5. Low: `postEnd()` walks every element again whenever the element count changes (infinite feeds); memoised
+     v0.179.0, measured acceptable v0.184.0.
+  Clean, no action: GPU/paint (no `filter` but two static drop-shadows, no `will-change`, no layout-property
+  animation; one event-driven width transition on download bars); observers are childList on html/body only; the
+  loading ring's 60 ms interval runs only while loading (RESOLVER.md: not rAF/CSS on purpose); `privTick` 1 s is one
+  memoised read; other mousemove/scroll handlers return early when their feature is idle.
 
 ## Shelved (do not propose unless asked)
 
