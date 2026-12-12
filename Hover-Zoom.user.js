@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.573.0
+// @version      0.574.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -17044,34 +17044,49 @@
             });
             return segs;
         };
+        const fillRow = function (y, h, bars, i, out) {     // one row at y from picture i: the index after it; out: write the slots
+            free(y, h, bars).forEach(function (s) {
+                const row = [], ws = [], span = s[1] - s[0];
+                let used = 0;
+                while (i < asp.length) {
+                    let w = asp[i] * h;
+                    if (!row.length && w > span && span >= W - 2 * G - 1) w = span;     // wider than the window: cropped to it, never a page of its own left empty
+                    const add = (row.length ? G : 0) + w;
+                    if (used + add > span) break;
+                    row.push(i);
+                    ws.push(w);
+                    used += add;
+                    i++;
+                }
+                if (!out) return;
+                const spare = row.length > 1 && i < asp.length ? (span - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures
+                let x = s[0];
+                row.forEach(function (j, q) {
+                    out[j] = { x: x, y: y, w: ws[q], h: h };
+                    x += ws[q] + G + spare;
+                });
+            });
+            return i;
+        };
         const place = function (h, from, top) {
             top = top || G;
             const n = Math.max(1, Math.floor((H - top) / (h + G) + 1e-6));
             const pitch = n > 1 ? (H - top - G - h) / (n - 1) : 0;
             const bars = barsAt(h, pitch, n), out = [];
-            let i = from || 0;
+            let i = from || 0, prevB = -Infinity;
             for (let k = 0; k < n && i < asp.length; k++) {
-                const y = top + k * pitch;
-                free(y, h, bars).forEach(function (s) {
-                    const row = [], ws = [], span = s[1] - s[0];
-                    let used = 0;
-                    while (i < asp.length) {
-                        let w = asp[i] * h;
-                        if (!row.length && w > span && span >= W - 2 * G - 1) w = span;     // wider than the window: cropped to it, never a page of its own left empty
-                        const add = (row.length ? G : 0) + w;
-                        if (used + add > span) break;
-                        row.push(i);
-                        ws.push(w);
-                        used += add;
-                        i++;
-                    }
-                    const spare = row.length > 1 && i < asp.length ? (span - used) / (row.length - 1) : 0;     // the margins keep G; the rest goes between pictures
-                    let x = s[0];
-                    row.forEach(function (j, q) {
-                        out[j] = { x: x, y: y, w: ws[q], h: h };
-                        x += ws[q] + G + spare;
+                const y0 = top + k * pitch, lo = k ? prevB + G : top, hi = k < n - 1 ? y0 + Math.max(0, pitch - h - G) : Math.max(y0, H - G - h);
+                let y = y0, best = fillRow(y0, h, bars, i, null);
+                bars.forEach(function (b) {     // a row a bar cuts slides within its slack to clear it, only when it then holds more pictures (user v0.574.0)
+                    if (b.y >= y0 + h - 0.5 || b.y + b.h <= y0 + 0.5) return;
+                    [b.y - G - h, b.y + b.h + G].forEach(function (c) {
+                        if (c < lo - 0.5 || c > hi + 0.5) return;
+                        const j = fillRow(c, h, bars, i, null);
+                        if (j > best) { best = j; y = c; }
                     });
                 });
+                i = fillRow(y, h, bars, i, out);
+                prevB = y + h;
             }
             return { out: out, all: i === asp.length, next: i, bars: bars, h: h, pitch: pitch, n: n };
         };

@@ -787,7 +787,8 @@ Turn Endless back on afterwards.
 
 11b.21 **Fullscreen and the gallery grid** (v0.567.0–v0.573.0). girlstop, open a 41-picture gallery (40 + 1 at 5 rows).
      **Expect:** page 1 has fewer, taller rows (4 rows of about 26), page 2 the rest; no placeholders; the clicked picture
-     is the same size and place on both pages. Right-click the picture → *Move and size…*: page 2 back to the page-1 row size, faint placeholder cells fill
+     is the same size and place on both pages. On page 2 the middle row sits higher, its last picture above the clicked
+     picture, and no picture touches or overlaps the clicked picture on any page (v0.574.0). Right-click the picture → *Move and size…*: page 2 back to the page-1 row size, faint placeholder cells fill
      every empty row; Esc: they go, the picture grows again. A gallery that fits one page: rows grow, the clicked picture does not. Double-click the picture (gallery fullscreen) and start a slideshow: right-click the picture —
      no *Move and size…*; the picture sits on whole rows. Press Page Down (or the strip's page ▶) during the fullscreen
      slideshow: **Expect** the gallery stays fullscreen. Let the slideshow reach a gallery's last picture: **Expect** it

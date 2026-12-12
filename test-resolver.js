@@ -1401,6 +1401,37 @@ eq('rows per page: unset is 5', new Function('cfg', 'GAL_GAP', 'GAL_MIN_H', src.
     eq('  page 1 holds fewer', g1.pages[0][1] < per, true);
     eq('  every picture on one page', g1.pages.reduce(function (n, q) { return n + q[1] - q[0]; }, 0), per + 1);
     eq('  not grown: page 1 packed tight at the set height', rows(short, hole, 0, false, 0, false).out[0].h, 120);
+    {   // sliding rows: random shapes and corner pictures never overlap, never leave the window, keep the gap
+        const H957 = new Function('vpW', 'vpH', 'GAL_GAP', 'galMinH', 'galPagedH', 'GAL_PG_TOP', src.slice(a, b) + NL + 'return galRows;')
+            (function () { return 1920; }, function () { return 957; }, 12, function () { return 120; }, galPH(177), 30);
+        let seed = 7, bad = 0, slid = 0;
+        const rnd = function () { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+        const shapes = [0.67, 0.75, 1, 1.33, 1.5, 1.78];
+        for (let t = 0; t < 60; t++) {
+            const n = 5 + Math.floor(rnd() * 70), asp = [];
+            for (let q = 0; q < n; q++) asp.push(shapes[Math.floor(rnd() * shapes.length)]);
+            const hw = 150 + Math.floor(rnd() * 250), hh = 150 + Math.floor(rnd() * 400);
+            const hb = { x: Math.floor(rnd() * (1920 - hw - 24)) + 12, y: Math.floor(rnd() * (957 - hh - 24)) + 12, w: hw, h: hh };
+            const grow = rnd() < 0.5, R0 = H957(asp, hb, 0, false, 0, grow);
+            for (let pg = 0; pg < R0.pages.length; pg++) {
+                const R = H957(asp, hb, pg, false, 0, grow), cs = R.out.filter(Boolean);
+                const tops = {};
+                cs.forEach(function (c) { tops[Math.round(c.y)] = 1; });
+                const ys = Object.keys(tops).map(Number).sort(function (x, y) { return x - y; });
+                ys.forEach(function (y, k) { if (k && y - ys[k - 1] - R.h < 12 - 0.5) bad++; if (Math.abs(y - (12 + k * R.pitch)) > 0.5) slid++; });
+                cs.forEach(function (c, k) {
+                    if (c.x < 11.5 || c.y < 11.5 || c.x + c.w > 1908.5 || c.y + c.h > 945.5) bad++;
+                    if (c.x < hb.x + hb.w + 11.5 && c.x + c.w > hb.x - 11.5 && c.y < hb.y + hb.h - 0.5 && c.y + c.h > hb.y + 0.5) bad++;
+                    cs.forEach(function (d, m) { if (m > k && c.x < d.x + d.w + 11.5 && c.x + c.w > d.x - 11.5 && c.y < d.y + d.h && c.y + c.h > d.y) bad++; });
+                });
+            }
+        }
+        eq('gallery: 60 random galleries, every page: no overlap, inside the window, rows a gap apart', bad, 0);
+        eq('  and some rows did slide', slid > 0, true);
+        const L = 1.5, Pt = 2 / 3, pg2 = [L, L, L, L, L, L, L, L, Pt, Pt, Pt, Pt, Pt, L, L];
+        const s2 = H957(pg2, { x: 1690, y: 579, w: 203, h: 366 }, 0, true, 0, false);
+        eq('  girlstop page 2: the portrait goes above the corner picture, row 2 slid up', [Math.round(s2.out[8].x) > 1690 - 12, Math.round(s2.out[8].y) < Math.round(s2.out[0].y + s2.pitch)], [true, true]);
+    }
     const g9 = rows(four3(683), hole, 0, false, 0, true);
     eq('  683 pictures: the page count kept', g9.pages.length, big.pages.length);
     eq('  the grown picture stays inside the window', p2.out[per].y + p2.out[per].h <= 1080 - 12 + 0.5, true);

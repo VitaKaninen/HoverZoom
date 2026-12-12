@@ -192,7 +192,15 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   search, `paginate`), every page at that height, page 1 packed tight, the last page then growing into any spare rows
   (41 pictures at 5 rows: 40 + 1 became 26 in 4 rows + 15 in 3). Not before the set is whole (the page count is not
   known), so a gallery that finishes reading while open changes its rows once. v0.422.0 spread by counting pictures
-  wider at the same height and grew nothing (reverted v0.425.0): the height has to change with the split. A settings change while a
+  wider at the same height and grew nothing (reverted v0.425.0): the height has to change with the split.
+  **A row the clicked picture cuts may slide** (user v0.574.0, `galRows`' `place`/`fillRow`): since v0.572.0 the picture
+  sits on the window's grid, not the rows', so a row can overlap it by a few px and lose a whole slot. Each row tries its
+  nominal place and the two that clear a bar it overlaps (above it with `G`, below it with `G`), within its slack — not
+  above the previous row's bottom + `G`, not past the next row's nominal top − `G` (the last row: the window's bottom) —
+  and **moves only if it then holds more pictures**, so a row the next picture cannot join (a landscape where a portrait
+  fits) stays put. Gaps between rows become uneven where one slid. Tested on 60 random galleries (no overlap, inside the
+  window, rows a gap apart) and girlstop's 41-picture page 2 (40 + 1 → 26 + 15: row 2 slid up 58 px, a portrait above
+  the picture, every row 252 → 272). A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
   it overlaps vertically: one touching a row, e.g. snapped to its bottom line, leaves that row whole
   (user v0.304.0; the old `G` margin cut it and left a gap above the picture). `galRows` takes several bars (the clicked picture and its strip). Tested in `test-resolver.js`.
