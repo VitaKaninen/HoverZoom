@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.570.0
+// @version      0.571.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -12600,6 +12600,7 @@
             galFly.hds.forEach(function (hd) { hd.classList.add('mv'); });
             moveShapeMark();
             galFlyZ();      // raised over the preview with the dim right under it: lines and picture bright at once
+            galRefit();     // the paged grid and its placeholders while moving
         }
         moveLines();
         movePanel();
@@ -17154,7 +17155,8 @@
         galLaidAt = performance.now();
         const whole = !!galLook || galWhole(set);
         const grid = !!galFly && !galLook && !galEdit && !galFreeRec(galFly.asp);
-        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, false, whole ? galGhostSeed(set.href) : 0), L = R.out;     // rows never grow: a short page gets placeholders (user v0.567.0)
+        const inMove = moving('gal'), fill = inMove ? false : set.fill != null ? set.fill : whole || galFedAll(set);     // move mode: the paged grid it snaps to, placeholders on its empty rows (user v0.571.0)
+        const R = galRows(set.asp, grid ? galGridBars : galBars(hole), set.want != null ? set.want : set.page || 0, fill, inMove && whole ? galGhostSeed(set.href) : 0), L = R.out;
         if (grid) {         // the clicked picture on whole rows of this layout, grown with them
             const u = R.bars[0];
             galGridM = { h: R.h, pitch: R.pitch, n: R.n };
@@ -17182,6 +17184,7 @@
             if (!w) shown = true;
         });
         set.waiting = !!wait && wait.size > 0;
+        if (shown && set.fill == null && !inMove) set.fill = !!R.fill;     // the row scale never changes once anything is on screen
         galGhostsPut(set, R.ghosts || []);
         set.rows = galRowLines(L.concat(R.ghosts || []));
         set.hpL = L;
@@ -21383,7 +21386,7 @@
     // The strip's width at its text as it is, full size: an attached strip widens the box past the picture only beyond this.
     function galStripLeastW() { return galFullW(true); }
 
-    // The row lines a place is remembered against: the paged grid's, which only the window's height decides (a short page is filled with placeholders).
+    // The row lines a place is remembered against: the paged grid's, which only the window's height decides (move mode shows it with placeholders).
     function galAnchorRows(H) {
         return galPagedRows(H);
     }

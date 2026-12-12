@@ -178,11 +178,14 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   ("Gallery rows per page", default 5) rows filling the window, unless that is under `galMinH()` (60 % of a full-screen row,
   never under 48 — the setting retired v0.503.0, see SETTINGS.md); then as many rows of that height as fit (user v0.486.0: the
   clicked picture snaps to row lines, so rows should be a share of the screen; this reverses v0.474.0's fixed px height,
-  which kept thumbnails one size windowed and fullscreen). **Rows never grow** (user v0.567.0, reversing v0.485.0's fill:
-  a short gallery's grown rows moved the snap lines and resized the clicked picture between galleries): `galLayout` passes
-  `fill` false, and once the set is whole (`galWhole`) the last page's empty slots get placeholder cells (`galRows`' `ghost`
-  seed = `galGhostSeed(href)`, shapes from `galGhostAsp`, drawn by `galGhostsPut` as `.ghost`, no pointer events). `galRows`
-  keeps its `fill` path (tested, the look still may pass it). Pages at exactly that height. Not shared out evenly: v0.422.0 counted each
+  which kept thumbnails one size windowed and fullscreen). **A one-page gallery grows its rows** (`fill`: the largest
+  height at which every picture still fits one page; latched in `set.fill` once anything is on screen; the clicked picture
+  rides those rows, so it changes size between galleries, and a 2-row portrait over the 2-paged-row cap drops to 1 row).
+  v0.567.0 stopped the growing (that size change, and snap lines moving) and drew placeholders instead; **v0.571.0 (user)
+  keeps placeholders only in the gallery picture's move mode**: there `galLayout` passes `fill` false and, once the set
+  is whole (`galWhole`), the last page's empty slots get `.ghost` cells (seed `galGhostSeed(href)`, shapes `galGhostAsp`,
+  `galGhostsPut`), so cells sit on the paged grid's lines it snaps to (`galAnchorRows`); `moveStart('gal')` and
+  `moveEnd` both `galRefit()`. Other pages at exactly the paged height, the last one's empty rows left empty. Not shared out evenly: v0.422.0 counted each
   picture wider to spread the last page's few over every page; reverted v0.425.0 (user: no picture grew, same page count,
   looked worse). A settings change while a
   gallery is open runs `galRefit`. A bar (the clicked picture, a detached strip) cuts only the rows
