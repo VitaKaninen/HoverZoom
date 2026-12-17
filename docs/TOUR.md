@@ -1270,6 +1270,18 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
   `plDoneOne` and the gallery HQ landing) — no polling. `PLAY_WAIT_MAX_MS` (60 s) steps anyway: a gallery miss leaves
   `hqTried` unset forever. A manual step to an unloaded picture shows the thumbnail as always. With `debug` on, the first
   wait on each picture logs `slideshow: waiting for the next original` with its item's state (`playWaitNote`).
+  **Due and not in, it loads it at once** (`playFetch`, v0.584.0; user's Windows 7 export: every stall exactly pace + 60 s,
+  then found in 2 ms — the keep had dropped an original loaded earlier and no run asked again). `play.got` marks it ready
+  for this step even if the keep drops it again; both reset in `playArm`. The keep logs `memory keep: dropped a picture
+  AHEAD — why` under debug: the cause of those drops (2.3 MB of a 1024 MB cap, none 5 min behind) is not found yet.
+  **The picture on screen leads the browse's originals** (`galHqSlide`): an Endless landing's first picture was queued
+  after the 6 ahead and its run replaced in 0.2 s, so it always showed the thumbnail first.
+- **The screen stays on while it plays** (`playAwake`, v0.584.0, user: like a playing video): `navigator.wakeLock`
+  (Firefox ≥ 126, Chromium), else a 1 px muted `<video>` of a 2 px canvas `captureStream(1)` in the viewer's root, a new
+  frame each `playArm` (`awakeTick`). On from `playArm`, off on pause and stop. Whether Firefox 115 holds the screen for
+  that video is not verified (the pane has no Wake Lock API and took the video path: plays, removed on pause).
+- **Leaving fullscreen shows the faded widgets at once** (`fsShowNow` in `restoreFull`, v0.584.0, user: the gallery
+  picture and the widget came back seconds late, after the fade).
 - **A clip plays once** (`playClipTime`: `currentTime` jumps back on the loop, or `ended`), never under the delay.
 - **A gallery's end is crossed at once** (user v0.567.0): `playTry` steps with `user` = `'play'`, and `galSeam` skips the
   once-per-end hold for it (the hold is for fast presses and the wheel); before, the slideshow sat on the last picture

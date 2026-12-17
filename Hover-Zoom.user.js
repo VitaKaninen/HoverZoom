@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.583.0
+// @version      0.584.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7176,6 +7176,7 @@
         applyLook();                // fullPrev is already null, so the border comes back first
         setIcon(fsEl, ICON_FULL);
         setTip(fsEl, 'Fullscreen');
+        fsShowNow();        // the widget and the gallery picture are back at once, no fade (user: they came back seconds late)
         setTimeout(fsWake, 0);
         if (galCur || galWant) galRefit();
         galFullSync();
@@ -12049,6 +12050,7 @@
         play.due = false;
         clearTimeout(play.timer);
         clearTimeout(play.waitT);
+        playAwake(false);
         dbg('slideshow: paused — ' + why);
         playSplash(false);
         playSync();
@@ -12069,9 +12071,62 @@
         clearTimeout(play.timer);
         clearTimeout(play.waitT);
         play = null;
+        playAwake(false);
         dbg('slideshow: stopped — ' + why);
         if (galFly) setTimeout(function () { flyNote('slideshow stopped'); }, 0);
         playSync();
+    }
+
+    // While a slideshow plays the screen stays on, as for a playing video (user): the Wake Lock API, else a 1 px muted video of a canvas (Firefox before 126).
+    let awake = null;       // { lock } or { vid, ctx, n }
+    function playAwake(on) {
+        if (!on) {
+            const a = awake;
+            if (!a) return;
+            awake = null;
+            if (a.lock) a.lock.release().catch(function () { /* already released */ });
+            if (a.vid) { try { a.vid.pause(); a.vid.srcObject = null; } catch (e) { /* gone */ } a.vid.remove(); }
+            dbg('slideshow: the screen may sleep again');
+            return;
+        }
+        if (awake && awake.lock && awake.lock.released) awake = null;      // the browser lets go when the tab is hidden: ask again
+        if (awake) { awakeTick(); return; }
+        const a = awake = {};
+        if (navigator.wakeLock && navigator.wakeLock.request) {
+            navigator.wakeLock.request('screen').then(function (l) {
+                if (awake !== a) { l.release(); return; }
+                a.lock = l;
+                dbg('slideshow: the screen stays on (wake lock)');
+            }, function (e) { if (awake === a) { dbg('slideshow: wake lock refused, using a 1 px video', { e: String(e) }); awakeVideo(a); } });
+        } else awakeVideo(a);
+    }
+    function awakeVideo(a) {
+        try {
+            const cv = document.createElement('canvas'), vid = document.createElement('video');
+            cv.width = cv.height = 2;
+            a.ctx = cv.getContext('2d');
+            a.n = 0;
+            a.vid = vid;
+            awakeTick();
+            vid.muted = true;
+            vid.loop = true;
+            vid.playsInline = true;
+            vid.setAttribute('aria-hidden', 'true');
+            vid.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;background:none';
+            vid.srcObject = cv.captureStream(1);
+            (root || document.documentElement).appendChild(vid);
+            const p = vid.play();
+            if (p && p.catch) p.catch(function (e) { dbg('slideshow: the keep-the-screen-on video was refused', { e: String(e) }); });
+            dbg('slideshow: the screen stays on (1 px video)');
+        } catch (e) { dbg('slideshow: cannot keep the screen on here', { e: String(e) }); }
+    }
+    // A new frame for the 1 px video, so it is never a stalled stream.
+    function awakeTick() {
+        const a = awake;
+        if (!a || !a.ctx) return;
+        a.n++;
+        a.ctx.fillStyle = a.n % 2 ? '#000' : '#010101';
+        a.ctx.fillRect(0, 0, 2, 2);
     }
 
     // This picture's wait begins: the pace, then the next original, then (a clip) one full play.
@@ -12085,6 +12140,8 @@
         play.clipLast = null;
         play.pace = playPace();
         play.timer = setTimeout(function () { if (play) { play.due = true; playTry(); } }, play.pace);
+        play.fetched = play.got = null;
+        playAwake(true);
         playSync(true);
     }
 
@@ -12127,12 +12184,27 @@
         }
         const list = tourEntries();
         const to = tourTarget(list, 1);
-        if (to >= 0 && !playReady(list[to]) && late < PLAY_WAIT_MAX_MS) { playWaitNote(list[to], to, list.length); playWait(PLAY_WAIT_MAX_MS - late); return; }
+        if (to >= 0 && !playReady(list[to]) && late < PLAY_WAIT_MAX_MS) { playWaitNote(list[to], to, list.length); playFetch(list[to]); playWait(PLAY_WAIT_MAX_MS - late); return; }
         if (to >= 0 && late >= PLAY_WAIT_MAX_MS) dbg('slideshow: the next original did not arrive in ' + PLAY_WAIT_MAX_MS / 1000 + ' s — stepping anyway');
         const was = play.steps;
         play.due = false;
         tourNav(1, false, 'play');
         playAfter(was);
+    }
+
+    // Due and the next gallery original is not in (dropped from memory, or never reached): load it now, not after PLAY_WAIT_MAX_MS (user's Windows 7 export: every stall 70 s, then found in 2 ms).
+    function playFetch(entry) {
+        const el = entry && entry.el, it = el && galOwns(el) && el.__hzItem;
+        if (!it || it.hqBusy || play.fetched === el) return;
+        play.fetched = el;
+        it.hqBusy = true;
+        dbg('slideshow: the next original is not in; loading it now', { tried: !!it.hqTried, hit: !!it.hit });
+        galResolve(el, { cancelled: false, fresh: true }).then(function (hit) {
+            if (!hit) return;
+            it.hqTried = it.predOr = true;
+            if (play) play.got = el;        // ready for this step even if the keep drops it again at once
+            if (!hit.video) plKeepImage(hit, it);
+        }, function () { /* the step goes on at the longest wait */ }).then(function () { it.hqBusy = false; playPoke(); });
     }
 
     // No step happened (held at a seam, or the page is asked for more): wait again once the ask is over.
@@ -12163,6 +12235,7 @@
     function playReady(entry) {
         const el = entry && entry.el;
         if (!el) return true;
+        if (play && play.got === el) return true;
         if (galOwns(el) && el.__hzItem) { const it = el.__hzItem; return !!(it.hqTried && it.hit); }
         return preFits(plGet(el), sizeOf(el)) || plHas(el);
     }
@@ -12441,6 +12514,15 @@
         const ms = fsFade(true);
         if (galFly) flyNote('widgets fading out');
         if (galFly) fsZT = setTimeout(function () { if (fsAsleep && galFly) galFlyZ(); }, ms);
+    }
+    // Fullscreen ended: the faded widgets show at once.
+    function fsShowNow() {
+        clearTimeout(fsIdleT);
+        fsIdleT = 0;
+        clearTimeout(fsZT);
+        fsAsleep = false;
+        fsIdleEls().forEach(function (el) { el.style.transition = 'none'; el.style.opacity = ''; });
+        if (galFly) galFlyZ();
     }
     // Fade the fullscreen widgets out or back in; returns the time it takes.
     function fsFade(out) {
@@ -15258,8 +15340,9 @@
             place(e);
             if (keepItem.has(k.url) || k.thumb) { gal.push(e); galB += e.b; } else { page.push(e); pageB += e.b; }
         });
-        const drop = function (e) {
+        const drop = function (e, why) {
             const it = keepItem.get(e.url);
+            if (e.lin != null && P.now != null && e.lin >= P.now) dbg('memory keep: dropped a picture AHEAD — ' + why + ' · at ' + e.lin + ' · now ' + P.now + ' · gallery ' + Math.round(galB / 1048576) + ' of ' + Math.round(caps.gal / 1048576) + ' MB · held ' + !!e.held);
             if (e.held) {
                 heldDrop(e.url);
                 const i = plKeep.findIndex(function (k) { return k.url === e.url; });     // its Image shows the blob URL just revoked: held nothing
@@ -15272,17 +15355,17 @@
             }
         };
         let cut = 0;
-        gal.forEach(function (e) { if (e.drop && e.url !== fresh) { drop(e); galB -= e.b; cut++; } });
+        gal.forEach(function (e) { if (e.drop && e.url !== fresh) { drop(e, 'behind'); galB -= e.b; cut++; } });
         if (galB > caps.gal) {
             const rest = gal.filter(function (e) { return !e.drop && e.url !== fresh; }).sort(function (a, b) {
                 const da = keepDist(a.lin, P.now), db = keepDist(b.lin, P.now);
                 if (da !== db) return da > db ? -1 : 1;                             // farthest first
                 return a.age - b.age;                                               // as far: oldest first
             });
-            while (galB > caps.gal && rest.length > 1) { const e = rest.shift(); drop(e); galB -= e.b; cut++; }
+            while (galB > caps.gal && rest.length > 1) { const e = rest.shift(); drop(e, 'over the cap'); galB -= e.b; cut++; }
         }
         page.sort(function (a, b) { return a.age - b.age; });
-        while (pageB > caps.page && page.length > 1) { const e = page.shift(); drop(e); pageB -= e.b; cut++; }
+        while (pageB > caps.page && page.length > 1) { const e = page.shift(); drop(e, 'page cap'); pageB -= e.b; cut++; }
         if (cut) dbg('memory keep: dropped ' + cut, { galleryMb: Math.round(galB / 1048576), pageMb: Math.round(pageB / 1048576), behindPages: KEEP_BACK_PAGES });
     }
 
@@ -18081,6 +18164,7 @@
         const at = g.cur != null && g.cur < N ? g.cur : P[pg][0];
         const loaded = function (q) { return !q || !q.item || (q.item.hqTried && q.item.hit); };
         const ahead = [];
+        if (set.pics[at] && !loaded(set.pics[at])) ahead.push(set.pics[at]);     // the picture on screen first: an Endless landing's first picture was queued behind the ones after it (user)
         for (let i = at + d; i >= 0 && i < N && ahead.length < (g.caught ? AH_SLIDE_CATCH : AH_SLIDE); i += d) ahead.push(set.pics[i]);
         if (g.caught && ahead.every(loaded)) g.caught = false;
         let page = [], rest = [], stand = [], behind = [];
