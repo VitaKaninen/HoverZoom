@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.581.0
+// @version      0.582.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -7120,6 +7120,7 @@
         fitFull();
         if (galCur || galWant) galRefit();
         galFullSync();
+        if (galFly) flyNote('preview fullscreen asked', { api: fullApi });
     }
 
     function leaveFull() {
@@ -7162,6 +7163,7 @@
     // the window rather than only the image.
     function restoreFull() {
         if (!fullPrev) return;
+        if (galFly) flyNote('preview fullscreen ending');
         backFullRect = mediaEl ? mediaEl.getBoundingClientRect() : null;
         if (Date.now() - playKeepAt > 3000) playStop('left fullscreen');     // the ⛶ buttons toggle it without stopping (user v0.528.0)
         const p = fullPrev;
@@ -7203,6 +7205,7 @@
     // @noframes and the listener cannot know whose request this was.
     function onFullChange() {
         if (!fullPrev && !galScreen) return;
+        if (galFly) flyNote('browser fullscreen ' + (document.fullscreenElement ? 'on' : 'off'));
         if (document.fullscreenElement) { fullApi = true; if (fullPrev) fitFull(); else galRefit(); return; }
         if (galScreen) galScreenDone();     // Esc, or the browser's own exit: the whole fullscreen ends
         restoreFull();
@@ -12067,6 +12070,7 @@
         clearTimeout(play.waitT);
         play = null;
         dbg('slideshow: stopped — ' + why);
+        if (galFly) setTimeout(function () { flyNote('slideshow stopped'); }, 0);
         playSync();
     }
 
@@ -12422,7 +12426,7 @@
             fsAsleep = false;
             clearTimeout(fsZT);
             if (galFly) galFlyZ();      // moved while still invisible; a move kills a running fade
-            setTimeout(function () { if (!fsAsleep) fsFade(false); }, 0);
+            setTimeout(function () { if (!fsAsleep) { fsFade(false); if (galFly) flyNote('widgets fading in'); } }, 0);
         }
         if (fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000);
     }
@@ -12435,6 +12439,7 @@
         if (!fsActive() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
         fsAsleep = true;
         const ms = fsFade(true);
+        if (galFly) flyNote('widgets fading out');
         if (galFly) fsZT = setTimeout(function () { if (fsAsleep && galFly) galFlyZ(); }, ms);
     }
     // Fade the fullscreen widgets out or back in; returns the time it takes.
@@ -17568,6 +17573,24 @@
         return { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height) };
     }
 
+    // Debug: the clicked picture's box, every .fly in the layer (a ghost is one that is neither it nor flying back), the screen and fade state.
+    function flyNote(what, extra) {
+        if (!debugOn()) return;
+        try {
+            const f = galFly, b = f && f.el ? galFlyRect() : null, r = galFlyRootEl, rd = function (v) { return Math.round(v); };
+            const all = r ? Array.prototype.map.call(r.querySelectorAll('.fly'), function (el) {
+                const q = el.getBoundingClientRect();
+                return (f && el === f.el ? 'this' : el.classList.contains('back') ? 'leaving' : 'GHOST') + ' ' + [rd(q.left), rd(q.top), rd(q.width), rd(q.height)].join(',') +
+                    (el.style.transform && el.style.transform !== 'none' ? ' moving' : '') + ' op ' + getComputedStyle(el).opacity;
+            }) : [];
+            const d = Object.assign({ box: b ? [rd(b.x), rd(b.y), rd(b.w), rd(b.h)].join(',') : 'none', flies: all.join(' | ') || 'none',
+                screen: (document.fullscreenElement ? 'full' : 'windowed') + ' ' + vpW() + 'x' + vpH(), previewFull: !!fullPrev, galleryFull: !!galScreen,
+                faded: !!fsAsleep, layerOp: galFlyHost ? getComputedStyle(galFlyHost).opacity : '', slideshow: play ? (play.on ? 'on' : 'paused') : 'off',
+                switching: !!(galChain && galChain.land) }, extra || {});
+            dbg('corner picture: ' + what + ' — ' + Object.keys(d).map(function (k) { return k + ' ' + d[k]; }).join(' · '));     // one flat line: a copied console keeps all of it
+        } catch (e) { dbg('corner picture: note failed', { e: String(e) }); }
+    }
+
     // The clicked picture and its attached strip put in one box.
     function galUnitPut(u) {
         const f = galFly;
@@ -19538,6 +19561,7 @@
             const r = galHoleRect(galFly.pic);
             if (r.bottom < 0 || r.top > vpH()) galFly.pic.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
+        flyNote('gallery closing — ' + (why || 'pointer left'), { look: look });
         galFlyBack(!look);
         if (galSt) galSt.el.hidden = true;
         galChipsSync();
@@ -21341,8 +21365,11 @@
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
         if (!sw) ahGalOpen();
         clearTimeout(galHoverTimer);
+        flyNote(sw ? 'Endless switch, before' : 'gallery opening, before', { hadPicture: !!galFly, land: !!(galChain && galChain.land), hole: [galHole.x, galHole.y, galHole.w, galHole.h].map(Math.round).join(',') });
         if (sw) galFlyGone(); else galFlyBack();     // a switch is not a close: the old picture just goes, the new one shows in its place (user v0.567.0)
         if (pic) galFlyOut(pic, hr, href, sw);
+        flyNote(sw ? 'Endless switch, after' : 'gallery opening, after');
+        if (sw) [1000, 5000].forEach(function (ms) { setTimeout(function () { flyNote((ms / 1000) + ' s after the switch'); }, ms); });
         galVeil(true);
         galPendStart(href, 'middle press');
         galChipsSync();
@@ -21545,6 +21572,7 @@
                 galHole = galCornerRect(galFly.asp);
                 galFly.k = galHole.k;
                 galUnitPut(galHole);
+                flyNote('refit');
             } else if (galHole) galHole = galCornerRect(galHole.w / galHole.h);
             if (galVeilEl && galVeilEl.classList.contains('on')) galVeilEl.style.clipPath = galClip(galHole);
             if (!set) return;
@@ -21828,8 +21856,10 @@
         if (onScreen) el.style.transform = galFlyFrom(r, { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: parseFloat(el.style.width), h: parseFloat(el.style.height) });
         else el.style.opacity = '0';
         el.classList.add('back');
+        flyNote(onScreen ? 'flying back to its card' : 'fading out (card off screen)', { card: r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : 'gone' });
         setTimeout(function () {
             el.remove();
+            flyNote('flown-back picture removed');
             if (mark && !galCur && !galLook && !galWant && f.pic.isConnected) backMark(f.pic);     // the img, never its <picture>: girlstop's is a 17 px line
         }, GAL_FLY_MS + 60);
         void H;

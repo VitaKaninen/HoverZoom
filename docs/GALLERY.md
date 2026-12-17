@@ -1361,6 +1361,12 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   only moved the picture, a portrait sat on one row, and closing the gallery fixed it. Not reproduced; suspects are
   the invisible corners ending under the picture (a stale `galGridM`, the other, is gone v0.572.0). The
   debug line `gallery: corner picture pressed` logs what took the press, `rows`, `k`, `asp` — ask for it.
+- **`corner picture:` debug lines** (`flyNote`, v0.582.0; user report 2026-12-17, Windows 7, Firefox ESR 115, v0.581.0): in a
+  fullscreen slideshow an Endless switch left the hidden corner picture shrunk/misplaced and frozen, a ghost where it had
+  flown, and a new slideshow's picture late and misshapen. The export showed every switch took `sw:1` (`galFlyGone`, no
+  flight), and the laptop's page froze often (`halt froze`). Not reproduced in Chromium (switch clean: one `.fly`, box
+  unchanged). Each line gives the box, every `.fly` in the layer (`GHOST` = neither `galFly` nor leaving), screen, fade
+  and slideshow state; logged at open/switch (+1 s, +5 s), close, fly-back, refit, fade, fullscreen changes, slideshow stop.
 - **Measure the fly where it lands, never mid-flight** (`galFlyRect()`, not `getBoundingClientRect`): `galFlyZ` (the
   picture is under the preview unless the pointer is on it) ran at a switch while the new picture still sat at its
   card, so in fullscreen it stayed hidden until the pointer moved.
