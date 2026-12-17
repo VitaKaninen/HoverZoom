@@ -433,6 +433,15 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   same. Replaced `keepFullAt` (any drop ahead blocked every run for 3 s — the run started for the
   picture on screen ended `0 found, 0 ms` and the browse showed thumbnails). Main-page originals don't ask:
   with no gallery open every distance is Infinity and they would never load.
+  **Never load what the keep drops on arrival** (v0.583.0, user's Windows 7 export: 3,192 runs in 8 min, 771 of them
+  one picture found, dropped, found again; slideshow stuck, nothing preloaded): `galHqAll` filters out what
+  `keepPastBehind` (trim's position rule) would drop, and `keepRoomFor` asks for a reload's own size
+  (`hit.w × h × PL_BYTES_PER_PX`, what `plKeepImage` will count) when larger than the average.
+  **The same work is not restarted** (v0.583.0): `galHqAhead`/`galHqSlide` stop the old run and call `galHqAll`; when
+  the new list (tag + thumb, in order, after the filters) equals the live run's remainder (`set.hqRun.left()`:
+  slot-waiters, then the unstarted), the old run's `stop` is cleared and it goes on. Before, every relayout and
+  thumbnail batch (`galQFlush` → `galPageWork`) dropped the queued waiters and rebuilt the job. Debug sums the restarts
+  that still happen, with their callers, every 10 s (`gallery originals: restarted mid-way`).
 - **Memory keep** (`keepTrim`, user 2026-11-26; replaces HELD_MAX / plBudget's oldest-first): `heldBlobs` (exact
   bytes) and `plKeep` (estimated, `PL_BYTES_PER_PX` — over-counts JPEGs ~3×, so the cap uses held bytes where
   present) as one set. Gallery entries (`keepItem` url → item) are placed on the open queue (`keepPlaces`, linear
@@ -1382,7 +1391,9 @@ right-click menu and the panel; on by default since v0.387.0, user). Code: `galE
   picture removed at once) and `galFlyOut(…, still)` (the new one appears in place, no flight from its card). Before,
   `galFlyBack` flew the old one back to its card (scrolled into view by `galChainFollow`) on every switch, which stacked
   flights in fullscreen. The close border goes round the door's `<img>`, never its `<picture>`: girlstop's `<picture>`
-  is a 17 px line under an overflowing img.
+  is a 17 px line under an overflowing img. **The switch's box takes the new card's shape** (`galCornerRect(asp)`,
+  v0.583.0): it used the old picture's `galFly.asp`, so a portrait box carried a landscape picture until a refit (user's
+  `corner picture:` log, 204×415 kept across the switch).
 - **The close border never sits over a gallery** (user v0.568.0: it is a top-layer popover, so it drew over the next
   gallery): `galMiddle` drops it (`backMarkDrop`), and `backMark`'s `put` hides it while `galCur`/`galWant`/`galLook`.
 - **The page under the gallery follows the queue** (`galChainFollow`, user v0.366.0: fullscreen stopped half down the

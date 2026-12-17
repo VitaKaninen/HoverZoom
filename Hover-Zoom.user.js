@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.582.0
+// @version      0.583.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -15222,11 +15222,19 @@
     function keepRoomFor(item) {
         const P = keepPlaces(), lin = item && item.thumb != null ? P.at.get(item.thumb) : undefined;
         const d = keepDist(lin == null ? null : lin, P.now), K = keepGal(P), cap = keepCaps().gal;
-        const need = K.list.length ? K.bytes / K.list.length : KEEP_EST_BYTES;
+        const own = item && item.hit && item.hit.w > 0 ? item.hit.w * item.hit.h * PL_BYTES_PER_PX : 0;     // a reload's size is known: the average under-asked and trim dropped it on arrival, again and again
+        const need = Math.max(own, K.list.length ? K.bytes / K.list.length : KEEP_EST_BYTES);
         if (K.bytes + need <= cap) return true;
         let free = 0;
         K.list.forEach(function (e) { if (e.d > d) free += e.b; });
         return K.bytes - free + need <= cap;
+    }
+
+    // Behind the user past what the keep holds (keepTrim's position rule): loaded, it would be dropped on arrival.
+    function keepPastBehind(item, P) {
+        P = P || keepPlaces();
+        const lin = item && item.thumb != null ? P.at.get(item.thumb) : undefined;
+        return lin != null && P.now != null && lin < P.now && P.now - lin > KEEP_BACK_PAGES * P.per;
     }
 
     // The memory keep (user, 2026-11-26): a gallery keeps KEEP_BACK_PAGES pages behind the user and everything ahead, nothing behind past
@@ -19444,15 +19452,42 @@
         return galHqLive.size + ' (' + closed + ' for a closed gallery), oldest ' + Math.round((performance.now() - old) / 100) / 10 + ' s';
     }
 
+    // Debug: how often a run is replaced mid-way, and from where, summed over 10 s (user's Windows 7 export: ~3,200 restarts in 8 minutes).
+    let galHqSame = 0, galHqRestarts = null;
+    function galHqRestartNote() {
+        const fr = (new Error().stack || '').split('\n').map(function (l) { return (l.match(/^\s*(?:at\s+)?([\w$.]+)/) || [])[1]; }).filter(function (n) { return n && !/^(Error|galHqRestartNote|galHqAll)$/.test(n); });
+        const by = fr.slice(0, 3).join('<') || '?';
+        if (!galHqRestarts) {
+            galHqRestarts = {};
+            setTimeout(function () {
+                const r = galHqRestarts;
+                galHqRestarts = null;
+                dbg('gallery originals: restarted mid-way in 10 s — ' + Object.keys(r).map(function (k) { return r[k] + '× ' + k; }).join(' · ') + ' · same work kept ' + galHqSame + '×');
+                galHqSame = 0;
+            }, 10000);
+        }
+        galHqRestarts[by] = (galHqRestarts[by] || 0) + 1;
+    }
+
     // Every cell's original, GAL_HQ_PAR at a time, through the hover's own probe, so a hover finds it loaded. tags: img -> its line (default galo).
     function galHqAll(set, imgs, tags) {
         const tagOf = function (img) { return (tags && tags.get(img)) || 'galo'; };
         const clips = imgs.filter(function (img) { const it = img.__hzItem; return it && it.hqTried && it.hit && it.hit.video && !it.clipFull && !it.clipWait; });
-        imgs = imgs.filter(function (img) { return !(img.__hzItem && (img.__hzItem.hqTried || img.__hzItem.hqBusy)); });
+        const todo = function (img) { return !(img.__hzItem && (img.__hzItem.hqTried || img.__hzItem.hqBusy)); };
+        const KP = keepPlaces();
+        imgs = imgs.filter(function (img) { return todo(img) && !keepPastBehind(img.__hzItem, KP); });     // past the keep behind: trim drops it on arrival (a reload loop)
         if (!imgs.length) {
             if (clips.length) { set.hqTok = { cancelled: false, fresh: false }; clips.forEach(function (img) { galClipQueue(set, img, tagOf(img), null); }); }     // known clips: their full loads only
             return;
         }
+        const sigOf = function (list) { return list.map(function (img) { return tagOf(img) + ':' + ((img.__hzItem && img.__hzItem.thumb) || img.src); }).join('|'); };
+        const prev = set.hqRun;
+        if (prev && prev.tok === set.hqTok && prev.tok.stop && !prev.tok.cancelled && !prev.ended() && prev.left() === sigOf(imgs)) {
+            prev.tok.stop = false;      // the same work in the same order (a relayout, a thumbnail batch): the run under way goes on
+            galHqSame++;
+            return;
+        }
+        if (prev && !prev.ended() && debugOn()) galHqRestartNote();
         const job = actJob('Open gallery: full-size pictures, starting with ' + actPic((imgs[0].__hzItem && imgs[0].__hzItem.thumb) || imgs[0].src) +
             (cfg.galleryLoadAll ? ' (Load all)' : ' (from the picture you previewed)'), imgs.length);
         imgs.forEach(function (img) { galBytesHosts(img.__hzItem); });
@@ -19464,6 +19499,9 @@
         clips.forEach(function (img) { galClipQueue(set, img, tagOf(img), job); });
         const cutWhy = function () { return set.hqTok !== tok ? 'restarted' : 'cut'; };     // a newer run replaced this one
         let i = 0, running = 0, ended = false, got = 0, bytes = 0, sizing = 0, full = false;
+        const waiting = new Set();      // taken from the list, waiting for a slot
+        set.hqRun = { tok: tok, ended: function () { return ended; },
+            left: function () { return sigOf(Array.from(waiting).concat(imgs.slice(i)).filter(todo)); } };
         const end = function (why) {
             if (ended || sizing) return;
             ended = true;
@@ -19489,7 +19527,9 @@
                 if (!keepRoomFor(imgs[i].__hzItem)) { i = imgs.length; full = true; break; }      // the cap's horizon: what is nearer fills it; a later step resumes
                 const img = imgs[i++], tag = (tags && tags.get(img)) || 'galo';
                 running++;
+                waiting.add(img);
                 ahSlot(ahPics, tag, tok).then(function (free) {
+                    waiting.delete(img);
                     const it = img.__hzItem;
                     if (!free || tok.cancelled || tok.stop || (it && (it.hqTried || it.hqBusy))) { if (free) free(); if (!free && !tok.stop) tok.cancelled = true; running--; next(); return; }     // !tok.stop: a stop lets in-flight land
                     if (it) it.hqBusy = true;
@@ -21360,7 +21400,7 @@
         galStripOne = !galEndless();
         const asp = hr.width && hr.height ? hr.width / hr.height : 1;
         galStripM = pic ? galStripLoad(galAnchorRec()) : { m: 'in', side: 'b' };
-        galHole = galCornerRect(sw && galFly ? galFly.asp : asp);
+        galHole = galCornerRect(asp);     // the new picture's own shape, a switch too (a switch kept the old box until a refit)
         galWant = href;
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
         if (!sw) ahGalOpen();
