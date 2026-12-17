@@ -14,10 +14,14 @@ the sections below (open items only) instead of keeping them as history.
   originals runs in 8 min. v0.583.0 (GALLERY.md "Loading ahead" and "An Endless switch is not a close"): the switch box
   takes the new shape; `galHqAll` keeps a live run doing the same work; skips what keep trim drops on arrival
   (`keepPastBehind`, real size in `keepRoomFor`); debug sums remaining restarts with callers. Checked on door-long only
-  (Chromium, hidden pane), not on the laptop. **Last asked:** update the laptop to 0.583.0 and rerun with debug, send
-  `gallery originals: restarted mid-way` and `corner picture:` lines — not yet answered. Offered, not answered: the
-  corner picture shows briefly in its windowed place when a slideshow enters fullscreen (refit waits for Firefox's
-  resize; log lines 4–6). Earlier this session: explained the 60 s `PLAY_WAIT_MAX_MS` stall and that saved widget /
+  (Chromium, hidden pane), not on the laptop. The user's next export (0.583.0): corner picture much better; slideshow
+  stalls were exactly pace + 60 s on originals loaded earlier then dropped by the keep (cause of those AHEAD drops not
+  found). v0.584.0 (TOUR.md §20): `playFetch` loads a missing next original at once, the picture on screen leads
+  `galHqSlide` (Endless landing's first picture), `playAwake` keeps the screen on while playing (wake lock, else a 1 px
+  canvas video — unverified on Firefox 115), `fsShowNow` brings widgets back at once on leaving fullscreen.
+  **Last asked:** update the laptop to 0.584.0, say whether the screen stays on, and with debug send any
+  `memory keep: dropped a picture AHEAD` and `gallery originals: restarted mid-way` lines — not yet answered. Offered,
+  not answered: the corner picture shows briefly in its windowed place when a slideshow enters fullscreen. Earlier this session: explained the 60 s `PLAY_WAIT_MAX_MS` stall and that saved widget /
   gallery-picture places do not self-correct (re-place via "Move and size the gallery picture…").
 
 - **Handoff 2026-12-11 #2 (session hit 318k; built v0.570.0–v0.575.0).** Asked and done: gallery rows (placeholders only
