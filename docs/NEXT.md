@@ -6,6 +6,20 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-17 (session hit 301k; built v0.582.0–v0.583.0).** Asked: Windows 7 laptop (Firefox ESR 115.47,
+  slow, often `halt froze`) — in a fullscreen Endless slideshow the hidden corner picture goes wrong after a gallery
+  switch (won't show on hover, wrong place / half off-screen / wrong shape when the preview closes), the slideshow
+  stalls with the ring spinning, nothing preloaded. Done: v0.582.0 `corner picture:` debug lines (`flyNote`); the user's
+  log showed no fly-back and no ghost, but the box kept the old shape across a switch. Their export showed ~3,200
+  originals runs in 8 min. v0.583.0 (GALLERY.md "Loading ahead" and "An Endless switch is not a close"): the switch box
+  takes the new shape; `galHqAll` keeps a live run doing the same work; skips what keep trim drops on arrival
+  (`keepPastBehind`, real size in `keepRoomFor`); debug sums remaining restarts with callers. Checked on door-long only
+  (Chromium, hidden pane), not on the laptop. **Last asked:** update the laptop to 0.583.0 and rerun with debug, send
+  `gallery originals: restarted mid-way` and `corner picture:` lines — not yet answered. Offered, not answered: the
+  corner picture shows briefly in its windowed place when a slideshow enters fullscreen (refit waits for Firefox's
+  resize; log lines 4–6). Earlier this session: explained the 60 s `PLAY_WAIT_MAX_MS` stall and that saved widget /
+  gallery-picture places do not self-correct (re-place via "Move and size the gallery picture…").
+
 - **Handoff 2026-12-11 #2 (session hit 318k; built v0.570.0–v0.575.0).** Asked and done: gallery rows (placeholders only
   in the picture's move mode v0.571; short pages grow, the gallery picture stays on the window's grid v0.572; even
   page spread at the tallest rows that keep the page count v0.573; a row the picture cuts slides to clear it only if it
