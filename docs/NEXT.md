@@ -1,7 +1,8 @@
 # NEXT — open work only
 
 Start line: **"Read docs/NEXT.md and continue."** History is in git (`git log`), not here. Keep this file to what is
-still open; delete an item the moment it is done or answered. When a new handoff lands, fold the previous ones into
+still open; delete an item the moment it is done or answered. Update it as you go (each decision + why, what was
+ruled out + why, before long work), not only at a handoff. When a new handoff lands, fold the previous ones into
 the sections below (open items only) instead of keeping them as history.
 
 ## Next task
