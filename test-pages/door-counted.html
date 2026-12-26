@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Doors to counted galleries</title>
+<!-- Remembered counts (docs/TESTING.md): 12 doors to /counted?g=N; /counted-set?n=N changes them, /counted-reads lists the reads. ?rest: galleries that mount past their HTML. ?new: a 13th door first. ?tall: not at the bottom, so the idle reads run. -->
+<style>
+  :root { color-scheme: dark }
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .results { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 40px; }
+  img { width: 160px; height: 120px; display: block; }
+</style>
+<div class="results"></div>
+<script>
+  (function () {
+    var rest = /rest/.test(location.search) ? '&rest=1' : '', ks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    if (/new/.test(location.search)) ks.unshift(13);
+    if (/tall/.test(location.search)) document.body.style.minHeight = '4000px';
+    ks.forEach(function (k) {
+      var r = document.createElement('div'), a = document.createElement('a'), im = document.createElement('img');
+      r.className = 'result'; a.id = 'd' + k; a.href = '/counted?g=' + k + rest; im.src = '/many/cdoor' + k + '.jpg?w=800&h=600';
+      a.appendChild(im); r.appendChild(a); document.querySelector('.results').appendChild(r);
+    });
+  })();
+  if (!localStorage.getItem('hoverZoomSettings'))
+    localStorage.setItem('hoverZoomSettings', JSON.stringify({ debug: true, galleryHosts: { localhost: { user: true } } }));
+  var GM_getValue = function (key, dflt) {
+    var v = localStorage.getItem(key);
+    return v === null ? dflt : v;
+  };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+  // Test helpers: a new tab after `days` away; the store in short; the activity log's lines about counts.
+  window.__away = function (days) {
+    sessionStorage.clear();
+    var k = 'hzGalInfo:localhost', o = JSON.parse(localStorage.getItem(k) || '{"g":{}}');
+    Object.keys(o.g).forEach(function (h) { o.g[h][2] -= days * 864e5; o.g[h][3] -= days * 864e5; });
+    window.addEventListener('pagehide', function () { sessionStorage.clear(); localStorage.setItem(k, JSON.stringify(o)); });
+  };
+  window.__known = function () {
+    var o = JSON.parse(localStorage.getItem('hzGalInfo:localhost') || '{"g":{}}');
+    return Object.keys(o.g).map(function (h) { var e = o.g[h]; return h.replace(/^.*g=/, '') + ':' + e[0] + (e[1] ? '' : '+'); }).join(' ');
+  };
+  window.__log = function (re) {
+    document.dispatchEvent(new CustomEvent('hover-zoom:activity'));
+    return (document.documentElement.getAttribute('data-hz-activity') || '').split('\n').filter(function (x) { return re.test(x); });
+  };
+</script>
+<script src="../Hover-Zoom.user.js"></script>

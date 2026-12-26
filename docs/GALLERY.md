@@ -72,6 +72,25 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   end, `N+` from the HTML only, nothing when unknown; `galKnownN(href)` reads memory, then the kept list, then
   sessionStorage `hzGalCounts6` {href: [n, at]}, 3000, whole galleries only, written by `galKeep`. `galChipsCount(href)`
   restyles after `galLoad`, `galMore` and `galGrow`'s end.
+- **Remembered counts** (user 2026-12-26, v0.586.0: chips and counts at once on a later visit; before, kind and count died with
+  the tab). Per site GM `hzGalInfo:<host>` `{v, g: {path: [count, whole, first seen, last checked, pictures in its HTML]}}`,
+  `GAL_INFO_MAX` 3000, count 0 = a gallery, count unknown; lists stay in the tab. **Bump `GAL_INFO_V` with the kept-list
+  keys.** An entry also means "this is a gallery": one on the page settles its whole area with no read (`galChipsAll`'s first
+  pass, before any newer door above it is asked). Dropped when judged results / a video page / not a gallery on arrival.
+  - Written by `galRemember` (from `galChipsCount` and each drawn chip); a stored count is judged only against a read of
+    this page load (`galFresh`, or a count on the card). `galKnownN`: a remembered whole count outranks a partial read, so
+    `86` never falls back to `20+` while it is re-read (user: keep the current count until there is a new one).
+  - A remembered door gets no L3 read; an `N+` one is finished by the idle read (`part` in `ahIdleGrow`).
+  - **L28, last of all** (`galSpotNext`, tag `spot`): `GAL_SPOT` 3 random remembered counts per page load, skipping any checked
+    in the last `GAL_CHECK_MS` 10 min; reads other lines made count too. `galRecheck` reads the page again; when it cannot
+    tell, the frame read does (`galCheckGrow`, allowed at the bottom too). One changed → `galCheckAll`: every remembered
+    count on the page, on screen first, one at a time. None changed → nothing more (user: static ones need no update).
+  - `galOpenCheck`: opening a gallery whose list came from an earlier read checks it after all its other lines; new pictures
+    join the open gallery (`galMore`); a change sets `galCheckAll`, run once the gallery is closed.
+  - `galCountDiffers`: the HTML's own number (`galCands.n0`) is compared first — an `N+` count and a whole one read again
+    from HTML only could otherwise never show a change. A pictures-mount-later gallery that grew only past its HTML is
+    caught by the frame read alone. Shrinking is not caught while a gallery is open (its list only grows).
+  - `galWholeSeen` is skipped for a check's frame read: it starts from the full old list, so "nothing more" proves nothing.
 - **Cheap count (L13 split, v0.453.0)**: every fetched gallery page (`galCountRead`, from `galLoad` and `galCountLoad`,
   no extra request) yields candidates (`galCountCands`): short labels (≤ 60 chars, title included) stating a number of
   pictures (`countStated`), and the pager's last page (`pagerNum`: same path with `?page=N` etc., or `/N`, `/page/N`;

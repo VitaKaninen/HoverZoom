@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.585.0
+// @version      0.586.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -354,6 +354,7 @@
     const STORE_LISTS = ['hoverZoomGallerySeen', 'hoverZoomGalleryVisited', 'hoverZoomGallerySaved', 'hoverZoomGallerySavedFrom', 'hoverZoomGallerySavedSite'];
     const STORE_LEARN = ['hoverZoomHoverPattern', 'hoverZoomSizeTrust', 'hzHtmlWhole', 'hoverZoomNoRush', 'hoverZoomSplit', 'ruleHealth',
         'hoverZoomPos', 'hoverZoomDock', 'hoverZoomGalleryAnchor', 'hoverZoomSaveCounts'];
+    const GAL_INFO_KEY = 'hzGalInfo:';          // + host: the site's known galleries and their picture counts; kept as 'learn', forgotten by each entry's first day
     const CFG_LEARN = ['avatarAreas', 'ownPlayerAreas', 'linkAreas', 'doorAreas', 'countAreas', 'badgeAreas', 'pagerAreas',
         'doorScanned', 'galleryHosts', 'videoDelays', 'siteAudio'];
     const STORE_GONE = {};
@@ -401,7 +402,7 @@
     }
     function storeKeeps(k) {
         if (STORE_FREE.indexOf(k) !== -1 || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; })) return true;
-        return recording(STORE_LISTS.indexOf(k) !== -1 ? 'marks' : STORE_LEARN.indexOf(k) !== -1 ? 'learn' : '');
+        return recording(STORE_LISTS.indexOf(k) !== -1 ? 'marks' : STORE_LEARN.indexOf(k) !== -1 || k.indexOf(GAL_INFO_KEY) === 0 ? 'learn' : '');
     }
     function hzGet(k, d) {
         if (storeHeld.has(k)) { const v = storeHeld.get(k); return v === STORE_GONE ? d : v; }
@@ -529,7 +530,7 @@
 
     // Before a store's first write in an hour: what it held, for Forget recent. A list keeps only its last entry.
     function undoNote(k) {
-        if (k === UNDO_KEY || k === PRIV_KEY || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; })) return;
+        if (k === UNDO_KEY || k === PRIV_KEY || k.indexOf(GAL_INFO_KEY) === 0 || STORE_FREE_PREFIX.some(function (p) { return k.indexOf(p) === 0; })) return;
         const now = Date.now(), hr = Math.floor(now / 3600000);
         if (undoNoted[k] === hr) return;
         undoNoted[k] = hr;
@@ -589,7 +590,9 @@
                 if (!u[k].length) delete u[k];
             });
             GM_setValue(UNDO_KEY, JSON.stringify(u));
+            try { GM_listValues().forEach(function (k) { if (k.indexOf(GAL_INFO_KEY) === 0) galInfoForget(k, cut); }); } catch (e) { /* storage unavailable */ }
         }
+        try { galInfoOff = true; } catch (e) { /* not built yet */ }
         GM_setValue(KEY, JSON.stringify(disk));
         try { dlForget(since ? since - 3600000 : 0); } catch (e) { /* the queue is not built yet */ }
         forgetTell();
@@ -653,6 +656,7 @@
             hoverZoomPrivacy: 'Privacy mode timer', hoverZoomForgot: 'When something was last forgotten', hzDlFind: 'Download queue' };
         if (names[k]) return names[k];
         if (k.indexOf('hzDl') === 0) return 'Download queue';
+        if (k.indexOf(GAL_INFO_KEY) === 0) return 'Galleries known on ' + k.slice(GAL_INFO_KEY.length) + ', with their picture counts';
         if (k.indexOf('hzHeldDisk:') === 0) return 'Download queue: pictures kept by ' + k.slice(11);
         return k;
     }
@@ -1199,9 +1203,9 @@
         L11: 'Hovered gallery\'s p1 thumbs', L12: 'Thumbs, page on screen', L13: 'Rest of gallery list (slow)', L14: 'HQ, rest of gallery',
         L16: 'HQ of clicked picture (corner)', L17: 'Next galleries\' thumbs p1–2', L18: 'Next gallery\'s p1 HQ', L19: 'Browse HQ',
         L20: 'Thumbs, next page', L21: 'Thumbs, page after that', L22: 'HQ ±3 around hovered gallery img', L23: 'HQ, page on screen', UC: 'Upgrade clips on the page on screen', L25: 'Full clips', L26: 'HQ of the places you usually look (learned)',
-        L27: 'Next clips/videos after hovering several',
+        L27: 'Next clips/videos after hovering several', L28: 'Remembered picture counts, checked',
     };
-    const ACT_GAL = 'L12 L16 L20 UC:A L26:P L21 L23:A L14:A L25:A L17:E L18:EA L13', ACT_STEP = 'L12 L20 UC:A L26:P L21 L23:A L17:E L14:A L18:EA L13', ACT_PAGE = 'L1 L3 L4r1 L5r1 r2 r3 L2 L7';
+    const ACT_GAL = 'L12 L16 L20 UC:A L26:P L21 L23:A L14:A L25:A L17:E L18:EA L13', ACT_STEP = 'L12 L20 UC:A L26:P L21 L23:A L17:E L14:A L18:EA L13', ACT_PAGE = 'L1 L3 L4r1 L5r1 r2 r3 L2 L7 L28';
     const ACT_M = {
         M1: ['Landed on a results page', ACT_PAGE], M2: ['You hovered a picture', 'L9 L10'], M3: ['Gallery preview — you hovered a gallery', 'L11 L6'],
         M4: ['You scrolled the results page', 'L1 L3 L4r1'], M5: ['Reached the bottom of the results page', 'L8'],
@@ -16015,6 +16019,7 @@
             galDoorKinds.set(href, k || 'unknown');
             galDoorKindAt.set(href, Date.now());
             dbg('door kind of this one door', { href: href, kind: k, was: was || null, area: galKindDone.get(domChain(el)) });
+            if (k === 'results') galInfoDrop(href);
             if (k === 'results') { if (galChipHot === el) { galChipHot = null; galChipRefresh(el); } galMarkSoon(); }
             else if (was === 'results') galMarkSoon();
         }, function () { galDoorKinds.delete(href); });
@@ -16060,7 +16065,7 @@
     }
 
     async function galKindRead(href) {
-        const kept = galKindsKept()[href];
+        const kept = galKindsKept()[href] || (galInfo(href) ? 'gallery' : '');
         if (kept) return kept;
         const k = await galKindFetch(href);
         if (k === 'gallery') galKindKeep(href, k);      // 'results' is never kept: one bad read must not hide a gallery for the tab
@@ -16185,7 +16190,7 @@
         if (fix === 'learn door') doorLearn('door', rec.chain, rec.path, rec.h);
         else if (fix === 'drop door') doorLearn('leaf', rec.chain, rec.path);
         else if (fix === 'keep gallery') galKindKeep(rec.h, 'gallery');
-        else if (fix === 'unkeep gallery') { const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { ssSet(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
+        else if (fix === 'unkeep gallery') { galInfoDrop(rec.h); const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { ssSet(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
         if (!truth) return;
         reloadSettings();
         if (!cfg.missLog || !logOn('missLog')) return;
@@ -16884,6 +16889,7 @@
             galTrace(href, 'load result: ' + (v === 'cancel' ? 'cancelled' : !v ? 'nothing' : v.length + ' pictures') + (weak ? ' (HTML only, not kept)' : ''));
             if (v === 'cancel' || !v || weak) galCache.delete(href);
             if (Array.isArray(v)) {
+                if (!weak) galFresh.set(href, Date.now());
                 galLists.set(href, v);
                 if (galLists.size > GAL_CACHE) galLists.delete(galLists.keys().next().value);
                 if (galNoFrame(href) && !weak && !galGrown.has(href)) { galGrown.add(href); galGrowWhy.set(href, 'html'); galKeep(href, true); galCountTruth(href, v.length); }    // no frame here: the HTML is all
@@ -19472,15 +19478,21 @@
         try { ssDel(GAL_KEPT_KEY); } catch (e) { /* nothing kept */ }
     }
 
-    // A gallery's known picture count: [n, whole] from memory, the kept list, or the kept count.
-    function galKnownN(href) {
+    // A gallery's picture count from this page's own memory: [n, whole], or null.
+    function galLiveN(href) {
         const l = galLists.get(href), s = galStated.get(href);
         if (s && !galGrown.has(href) && s.n >= (l ? l.length : 0)) return [s.n, s.exact];     // a learned place's count (L13 split); a list past it proves it wrong
         if (l && l.length) return [l.length, galGrown.has(href)];
-        const k = galKeptAll()[href];
-        if (k && Array.isArray(k.items) && k.items.length) return [k.items.length, k.whole !== false];
-        const c = galCountsAll()[href];
-        return c ? [c[0], true] : [0, false];
+        return null;
+    }
+    // Its known count: [n, whole] from memory, the remembered count, the kept list, or the kept count. A remembered one stands until a read proves it wrong.
+    function galKnownN(href) {
+        const live = galLiveN(href), r = galInfo(href);
+        if (live && live[1]) return live;
+        if (r && r[1]) return live && live[0] > r[0] ? live : [r[0], true];
+        const k = galKeptAll()[href], c = galCountsAll()[href];
+        const n = live || (k && Array.isArray(k.items) && k.items.length ? [k.items.length, k.whole !== false] : c ? [c[0], true] : [0, false]);
+        return r && r[0] > n[0] && !n[1] ? [r[0], false] : n;
     }
 
     let galKindsMemo = null;
@@ -19491,6 +19503,8 @@
     }
     function galKindKeep(href, k) {
         const all = galKindsKept();
+        if (k === 'gallery' && !galInfo(href)) galInfoPut(href, 0, false);
+        else if (k === 'video') galInfoDrop(href);
         if (all[href] === k) return;
         delete all[href];
         all[href] = k;
@@ -19499,6 +19513,223 @@
             try { ssSet(GAL_KINDS_KEY, JSON.stringify(all)); return; }
             catch (e) { delete all[keys[i]]; }      // full: drop the oldest and try again
         }
+    }
+
+    // ---- a site's known galleries, kept across tabs: {path: [count, whole, first seen, last checked, pictures in its page's HTML]}. docs/GALLERY.md "Remembered counts".
+    const GAL_INFO_V = 6;               // bump with the kept-list keys: other versions are ignored
+    const GAL_INFO_MAX = 3000;          // per site, the longest unchecked dropped first
+    const GAL_CHECK_MS = 600000;        // checked this recently: not checked again
+    const GAL_SPOT = 3;                 // remembered counts checked per page load; one changed = all of them
+    const galInfoDirty = new Map(), galInfoT0 = Date.now();
+    let galInfoMemo = null, galInfoT = 0, galInfoOff = false;
+    function galInfoPath(href) { const h = String(href).split('#')[0]; return h.indexOf(location.origin + '/') === 0 ? h.slice(location.origin.length) : h; }
+    function galInfoRead() {
+        try { const o = JSON.parse(hzGet(GAL_INFO_KEY + pageHost(), '') || 'null'); return o && o.v === GAL_INFO_V && o.g || {}; } catch (e) { return {}; }
+    }
+    function galInfo(href) {
+        if (!href) return null;
+        if (!galInfoMemo) galInfoMemo = Object.assign(galInfoRead(), Object.fromEntries(galInfoDirty));
+        return galInfoMemo[galInfoPath(href)] || null;
+    }
+    // The pictures its page's HTML held, read in this page load; 0 unknown.
+    function galHtmlN(href) { const c = galCands.get(href); return c && c.n0 >= GAL_HTML_ENOUGH ? c.n0 : 0; }
+    // n 0 = a gallery, its count unknown.
+    function galInfoPut(href, n, whole) {
+        const was = galInfo(href), now = Date.now(), e = [n, whole ? 1 : 0, was ? was[2] : now, now, galHtmlN(href) || (was && was[4]) || 0], k = galInfoPath(href);
+        galInfoMemo[k] = e;
+        galInfoDirty.set(k, e);
+        if (!galInfoT) galInfoT = setTimeout(galInfoWrite, 1000);
+    }
+    function galInfoDrop(href) {
+        if (!galInfo(href)) return;
+        const k = galInfoPath(href);
+        delete galInfoMemo[k];
+        galInfoDirty.set(k, null);
+        if (!galInfoT) galInfoT = setTimeout(galInfoWrite, 1000);
+    }
+    // This page's changes onto what is stored now: another tab may have written since.
+    function galInfoWrite() {
+        clearTimeout(galInfoT);
+        galInfoT = 0;
+        if (galInfoOff || !galInfoDirty.size) return;
+        const all = galInfoRead();
+        galInfoDirty.forEach(function (e, k) { if (e) all[k] = e; else delete all[k]; });
+        galInfoDirty.clear();
+        galInfoMemo = galInfoTrim(all, GAL_INFO_MAX);
+        try { hzSet(GAL_INFO_KEY + pageHost(), JSON.stringify({ v: GAL_INFO_V, g: galInfoMemo })); } catch (e) { /* storage unavailable */ }
+    }
+    function galInfoTrim(all, max) {
+        const keys = Object.keys(all);
+        if (keys.length > max) keys.sort(function (a, b) { return all[a][3] - all[b][3]; }).slice(0, keys.length - max).forEach(function (k) { delete all[k]; });
+        return all;
+    }
+    // Forget: a site's galleries first seen since `cut` go; the rest lose the trace of a later check.
+    function galInfoForget(key, cut) {
+        let o = null;
+        try { o = JSON.parse(GM_getValue(key, '') || 'null'); } catch (e) { o = null; }
+        const g = galInfoSince(o && o.g || {}, cut);
+        if (Object.keys(g).length) GM_setValue(key, JSON.stringify({ v: o.v, g: g })); else GM_deleteValue(key);
+    }
+    function galInfoSince(g, cut) {
+        const out = {};
+        Object.keys(g).forEach(function (k) { const e = g[k]; if (e && e[2] < cut) out[k] = [e[0], e[1], e[2], Math.min(e[3], cut), e[4] || 0]; });
+        return out;
+    }
+    // A remembered entry against a count read now ([n, whole], h = its HTML's pictures): true = changed, false = the same, null = this read cannot tell.
+    function galCountDiffers(was, now, h) {
+        if (h && was[4] && h !== was[4]) return true;
+        if (was[1]) return now[1] ? now[0] !== was[0] : now[0] > was[0] ? true : null;
+        if (now[1]) return now[0] < was[0];
+        return now[0] === was[0] ? false : null;
+    }
+
+    // ---- remembered counts checked: a few per page load once all else is loaded, one on opening its gallery; one changed = all on the page.
+    const galFresh = new Map();         // href -> when its page was read in this page load
+    const galChecked = new Set(), galCheckTried = new Set(), galCheckWant = new Set(), galCheckGrow = new Set();
+    let galCheckAll = false, galCheckBusy = false, galSpotN = 0, galSpotT = 0;
+    // A count known on this page: stored when new; against a remembered one only when read in this page load.
+    function galRemember(href) {
+        if (!isTopFrame) return;
+        const live = galLiveN(href), was = galInfo(href);
+        if (!live || !live[0]) return;
+        if (!was || !was[0]) { galInfoPut(href, live[0], live[1]); return; }
+        if (!galFresh.has(href) && !galStated.has(href)) return;
+        const d = galCountDiffers(was, live, galHtmlN(href)), old = was[2] < galInfoT0;
+        if (d && old) galCheckEvery(was, live);
+        if (d && was[1] && !live[1] && live[0] <= was[0]) return;      // changed, the new count not known yet: the old one stands
+        if (d === null) { if (!was[1] && live[0] > was[0]) galInfoPut(href, live[0], live[1]); return; }
+        const seen = galChecked.has(href);
+        galCheckWant.delete(href);
+        galCheckGrow.delete(href);
+        if (old) galChecked.add(href);
+        if (d || (live[1] && !was[1]) || Date.now() - was[3] > GAL_CHECK_MS) galInfoPut(href, live[0], live[1]);
+        if (old && !seen) dbg('remembered count checked', { href: href, was: was[0] + (was[1] ? '' : '+'), now: live[0] + (live[1] ? '' : '+'), changed: d });
+    }
+    // One remembered count changed: all of this page's are checked.
+    function galCheckEvery(was, live) {
+        if (galCheckAll) return;
+        galCheckAll = true;
+        act('info', 'A remembered picture count has changed (was ' + was[0] + ', now ' + live[0] + (live[1] ? '' : '+') + '), so every remembered count on this page is checked again once the rest is loaded');
+        clearTimeout(galSpotT);
+        galSpotT = setTimeout(galPreNext, 1000);
+    }
+
+    // The next remembered gallery to check: one opened meanwhile, then every one if any changed (those on screen first), else a random few.
+    function galSpotPick() {
+        const now = Date.now(), H = vpH(), ds = galDoorList().filter(function (d) {
+            const e = galInfo(d.h);
+            if (!e || !e[0] || galChecked.has(d.h) || galCheckTried.has(d.h)) return false;
+            if (!galCheckWant.has(d.h) && now - e[3] < GAL_CHECK_MS) return false;
+            try { return new URL(d.h).origin === location.origin; } catch (x) { return false; }
+        });
+        if (!ds.length) return null;
+        const w = ds.find(function (d) { return galCheckWant.has(d.h); });
+        if (w) return w.h;
+        if (galCheckAll) return (ds.find(function (d) { const r = galHoleRect(d.img); return r.height > 0 && r.bottom > 0 && r.top < H; }) || ds[0]).h;
+        if (galChecked.size >= GAL_SPOT || galSpotN >= GAL_SPOT * 2) return null;
+        return ds[Math.floor(Math.random() * ds.length)].h;
+    }
+
+    // The last job of a results page: one remembered count checked at a time.
+    function galSpotNext() {
+        if (galCheckBusy) return;
+        if (plQueue.length || plLive.length) { clearTimeout(galSpotT); galSpotT = setTimeout(galPreNext, 3000); return; }     // the page's own pictures first
+        const h = galSpotPick();
+        if (!h) return;
+        galSpotN++;
+        galRecheck(h).then(function () { setTimeout(galPreNext, 0); });
+    }
+
+    // A gallery opened on a list from an earlier read: its page is read again, after everything else of the open gallery.
+    function galOpenCheck(href) {
+        const e = galInfo(href);
+        if (!cfg.hoverPreload || galPreStop || !e || !e[0] || Date.now() - (galFresh.get(href) || 0) < GAL_CHECK_MS) return;
+        galChecked.delete(href);
+        galCheckTried.delete(href);
+        galCheckWant.add(href);
+        if (!galCheckBusy) galRecheck(href).then(function () { setTimeout(galPreNext, 0); });
+    }
+
+    // One remembered gallery's page read again; the shown count stays until this read, or the read to the end after it, gives another.
+    async function galRecheck(href) {
+        galCheckBusy = true;
+        let aj = null;
+        try {
+            const doc = await ahRun(ahPages, 'spot', async function () {
+                if (galPreStop) return null;
+                galCheckTried.add(href);
+                const was = galInfo(href) || [0, 0];
+                aj = actJob('Checking a remembered picture count (' + was[0] + (was[1] ? '' : '+') + '): ' + actGal(href), 1, 'L28');
+                if (!galPreLog) {
+                    usLog.enable(logOn('logRequests'));
+                    galPreLog = usLog.start('gallery', { host: pageHost(), pace: version().replace(/\?/g, '') + ' count check', slowed: noRush(pageHost()) });
+                }
+                if (pageTexts) pageTexts.delete(String(href).split('#')[0]);
+                const req = galPreLog && galPreLog.req();
+                let refused = null;
+                const d = await fetchDoc(href, function (res) {
+                    refused = res;
+                    if (res.status === 429 || res.status === 503) { logBusy(href, res); galPreHalt('limited'); }
+                });
+                if (req) req.done({ status: refused ? refused.status : d ? 200 : 0 });
+                return d;
+            });
+            if (!doc) { if (aj) { actKid(aj, 'warn', '⚠ its page could not be read; the count stays as it was'); actEnd(aj, 'stopped'); } return; }
+            keepDocInfo(href, doc);
+            const got = await galPick(doc, href);
+            if (galDoorKinds.get(href) === 'video') { actEnd(aj, 'done', 'not a gallery any more'); return; }
+            galCountRead(href, doc, got);
+            await galRecheckTake(href, got || []);
+            galFresh.set(href, Date.now());
+            galChipsCount(href);
+            galRemember(href);
+            const now = galInfo(href) || [0, 0];
+            if (!galChecked.has(href) && !galGrown.has(href)) { galCheckGrow.add(href); ahGrowTried.delete(href); }
+            actKid(aj, true, galChecked.has(href) ? 'its count is now ' + now[0] + (now[1] ? '' : '+') : 'its page alone cannot tell; it is read to its end next');
+            actEnd(aj, 'done');
+            if (galCheckGrow.has(href) && galCur && galCur.href === href) galGrowLater(galCur);
+        } catch (e) { dbg('remembered count: the check failed', { href: href, error: String(e) }); actEnd(aj, 'stopped'); } finally { galCheckBusy = false; }
+    }
+
+    // A checked gallery's new list: joined to the old one while a gallery is open, else in its place, the originals already found kept.
+    async function galRecheckTake(href, got) {
+        const busy = function () { return !!(galCur || galWant || galLook || galGrowing === href); };
+        const kept = galKeptAll()[href], old = galLists.get(href) || (kept && kept.items) || null;
+        if (busy()) {
+            if (!galLists.has(href)) return;
+            if (got.length) galMore(href, got);
+            const n = galStatedN(href), len = galLists.get(href).length;
+            if (n ? n !== len : !galHtmlWhole(href) && !galNoFrame(href)) { galGrown.delete(href); galGrowWhy.delete(href); }
+            return;
+        }
+        if (got.length < GAL_HTML_ENOUGH) {        // a script-built page: its rendered read
+            if (galNoFrame(href)) return;
+            const list = galLists.get(href), grown = galGrown.has(href), why = galGrowWhy.get(href);
+            galLists.delete(href); galCache.delete(href); galGrown.delete(href); galGrowWhy.delete(href);
+            delete galKeptAll()[href];
+            const v = await galLoad(href);
+            if (Array.isArray(v) && v.length) { galHitsKeep(v, old); return; }
+            if (kept) galKeptAll()[href] = kept;      // nothing came: all as it was
+            if (list) galLists.set(href, list);
+            if (grown) galGrown.add(href);
+            if (why) galGrowWhy.set(href, why);
+            return;
+        }
+        galHitsKeep(got, old);
+        galGrown.delete(href);
+        galGrowWhy.delete(href);
+        galLists.set(href, got);
+        galFromHtml.add(href);
+        galCache.set(href, Promise.resolve(got));
+        if (galNoFrame(href)) { galGrown.add(href); galGrowWhy.set(href, 'html'); galKeep(href, true); return; }
+        galStatedTake(href);
+        galWholeTake(href, true);
+        if (!galGrown.has(href)) galKeep(href, false);
+    }
+    function galHitsKeep(list, old) {
+        if (!old || old === list) return;
+        const by = new Map(old.map(function (it) { return [it.thumb, it]; }));
+        list.forEach(function (it, i) { if (by.has(it.thumb)) list[i] = by.get(it.thumb); });
     }
 
     // A kept list for href, still fresh: read already, nothing to read again.
@@ -19526,7 +19757,7 @@
             if (why === 'grown' || why === 'reported' || html) { galGrown.add(href); galKeep(href, html); }
             if (html) galGrowWhy.set(href, 'html');
             else if (!galGrown.has(href)) galGrowWhy.set(href, why);
-            if (!html && galGrown.has(href)) { galWholeSeen(href, from, (galLists.get(href) || []).length); galCountTruth(href, (galLists.get(href) || []).length); }
+            if (!html && galGrown.has(href)) { galFresh.set(href, Date.now()); if (!galCheckGrow.has(href)) galWholeSeen(href, from, (galLists.get(href) || []).length); galCountTruth(href, (galLists.get(href) || []).length); }
             galTrace(href, 'reading on: ' + why);
             ahGrowEnd(href, why === 'grown' || why === 'reported' ? '' : why);
             dlqGrowEnd(href, why, galGrown.has(href));
@@ -21562,6 +21793,7 @@
         galLoad(href).then(function (list) {
             galShow(href, list);
             if (galFly && galFly.href === href && Array.isArray(list)) galFlyUpgrade(galFly, list);
+            if (Array.isArray(list)) galOpenCheck(href);
         });
     }
 
@@ -22233,7 +22465,8 @@
 
     // The chips of one door, after its count changed.
     function galChipsCount(href) {
-        galPillMarks(GAL_DOOR_MARK).forEach(function (m) { if (m.__hzHref === href) { galChipStyle(m); if (m.__hzImg) galMarkPlace(m.__hzImg); } });
+        if (galInfo(href)) galRemember(href);
+        galPillMarks(GAL_DOOR_MARK).forEach(function (m) { if (m.__hzHref === href) { galRemember(href); galChipStyle(m); if (m.__hzImg) galMarkPlace(m.__hzImg); } });
     }
 
     // A press on the chip opens its door's gallery, or closes it when open; the page never sees it.
@@ -22957,20 +23190,28 @@
     // A chip on every door's picture whose area leads to galleries. An area's kind is read once, then this runs again.
     function galChipsAll() {
         const st = { ms: Math.round(performance.now()), pics: 0, doors: 0, kept: 0, unsettled: 0, results: 0, drawn: 0 };
+        const known = function (h) { return galKindsKept()[h] === 'gallery' || !!galInfo(h); };
+        doorImgs(document).forEach(function (img) {      // one known gallery settles its area before a new one above it is read
+            const h = galLinkOf(img), key = h && known(h) && doorReason(img) ? domChain(img) : '';
+            if (!key || galKindDone.has(key)) return;
+            galKindDone.set(key, 'gallery');
+            galKinds.set(key, Promise.resolve('gallery'));
+            setTimeout(twRecount, 0);
+        });
         doorImgs(document).forEach(function (img) {
             const h = galLinkOf(img), at = img.closest('picture') || img;
             const old = galMarkFind(at, GAL_DOOR_MARK);
             st.pics++;
             if (!h || !doorReason(img)) { if (old) { old.remove(); galMarkPlace(img); } return; }
             st.doors++;
-            if (galKindsKept()[h] === 'gallery') st.kept++;
+            if (known(h)) st.kept++;
             const key = domChain(img);
-            if (!galKindDone.has(key) && galKindsKept()[h] === 'gallery') { galKindDone.set(key, 'gallery'); galKinds.set(key, Promise.resolve('gallery')); setTimeout(twRecount, 0); }     // kept for the tab: settled now, no read (user v0.575.0)
             if (!galKindDone.has(key)) { st.unsettled++; galKindOf(img, h).then(galMarkSoon); return; }
             if (galResultsAt(img, h)) { st.results++; if (old) { old.remove(); galMarkPlace(img); } return; }
             const chip = galChipEl(img, h);
             if (!chip) return;
             st.drawn++;
+            galRemember(h);
             galMarkPlace(img);
         });
         dbg('gallery chips pass', st);
@@ -23066,6 +23307,7 @@
     // A waiting load's rank (lower starts first) in moment m (PRELOAD.md "Plan"): galh L22, galp L23, galo L14, gal L17, galn L18; gal1 = L17's next gallery, page 1. sw: arrived by Endless (M11).
     function ahPri(tag, m, sw) {
         if (tag === 'grow') return 9;     // L13: last
+        if (tag === 'spot') return 8;     // L28
         if (tag === 'gal1') return !m ? 0 : m === 'slide' ? 1 : m === 'open' && !sw ? 3 : 0.8;
         if (tag === 'galk') return !m ? 0 : 0.7;      // L26: the learned hover positions, after L22 and Upgrade clips
         if (!m) return tag === 'gal' || tag === 'galo' || tag === 'galp' || tag === 'galh' || tag === 'galc' || tag === 'galv' ? 0 : tag === 'galn' ? 0.5 : tag === 'count' ? 1 : 2;
@@ -23100,6 +23342,7 @@
         if (hoverHold && !hoverHold.l9) return true;     // a hover's own original first, everywhere
         if (m && galPvWait && performance.now() - galPvWait.at < AH_PV_HOLD_MS) return true;      // M8 line 1: the rested hover's own original first
         if (tag === 'grow') return !m || busy || ahGalBusy();     // L13 waits for every other line of the open gallery
+        if (tag === 'spot') return m ? busy || ahGalBusy() : ahL1Busy() || galCnt > 0 || !!galPre;
         if (!m) return ((tag === 'count' || tag === 'main' || tag === 'next') && ahL1Busy()) || ((tag === 'main' || tag === 'next') && galCnt > 0);     // M1: L1, then L3, then the rounds
         if (tag === 'count' || tag === 'main' || tag === 'next') return true;
         if (m === 'slide' && tag !== 'gals' && galsQ) return true;     // M13 line 1 first
@@ -23207,6 +23450,8 @@
             const h = galLinkOf(img);
             if (!h || seen.has(h)) return;
             seen.add(h);
+            const known = galInfo(h);
+            if (known && known[0]) return;      // remembered: shown already, checked later
             if (galCountTried.has(h) || galCache.has(h) || galLists.has(h) || !!galCountsAll()[h] || !!galKeptAll()[h]) return;
             const key = domChain(img);
             if (!galKindDone.has(key) || galResultsAt(img, h) || !doorReason(img)) return;     // where a chip shows
@@ -23238,7 +23483,7 @@
                 ahT('page', { tag: tag || 'count', h: href, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: doc ? 1 : 0, st: refused ? refused.status : undefined, n: got ? got.length : 0 }, job);
                 if (job && doc) { if (got && got.length >= GAL_HTML_ENOUGH) job.gal = (job.gal || 0) + 1; else job.few = (job.few || 0) + 1; }
                 dbg('gallery count from its page', { href: href, pictures: got ? got.length : null, why: refused ? 'status ' + refused.status : !doc ? 'no page' : got && got.length < GAL_HTML_ENOUGH ? 'too few, the frame decides' : null, shared: pageTextHits });
-                if (got && got.length >= GAL_HTML_ENOUGH && !galLists.has(href)) { galLists.set(href, got); galFromHtml.add(href); galChipsCount(href); galWholeTake(href); galStatedTake(href); galKeep(href, false); galSureNote(href); }
+                if (got && got.length >= GAL_HTML_ENOUGH && !galLists.has(href)) { galFresh.set(href, Date.now()); galLists.set(href, got); galFromHtml.add(href); galChipsCount(href); galWholeTake(href); galStatedTake(href); galKeep(href, false); galSureNote(href); }
             });
         });
     }
@@ -23330,7 +23575,10 @@
             if (ahRoundsLeft) { ahRoundsLeft = false; if (ahDoorsN) pgWant(3); }     // M1 line 7: the rest of the page's singles
             if (galCnt) return;
             if (galPreLog) { galPreLog.end('done'); galPreLog = null; }
-            if (ahAtBottom() || !ahIdleGrow()) nextCheck();      // M5: no idle frame reads at the bottom
+            const low = ahAtBottom();      // M5: no idle frame reads at the bottom but a count check's
+            if (ahIdleGrow(low)) return;
+            nextCheck();
+            if (!nextBusy) galSpotNext();      // L28, last
             return;
         }
         ahRoundsLeft = true;
@@ -23383,11 +23631,23 @@
     }
 
     // Idle: one door's count read to its end in the hidden frame; galRender's end calls galPreNext again.
-    function ahIdleGrow() {
+    function ahIdleGrow(checks) {
         if (galGrowing || galFrameStop) return true;
         const h = galDoorList().map(function (d) { return d.h; }).find(function (x) {
+            const e = galInfo(x);
+            if (!galCheckGrow.has(x) && (checks || (e && e[1] && (!galCheckAll || galChecked.has(x))))) return false;      // a remembered count needs no read to the end, unless it is being checked
             return galLists.has(x) && !galGrown.has(x) && !ahGrowTried.has(x) && !galNoFrame(x) && !galStatedN(x);     // a learned count needs no frame read
         });
+        const part = h || checks ? null : galDoorList().map(function (d) { return d.h; }).find(function (x) {       // remembered as N+: its page first, then to its end
+            const e = galInfo(x);
+            return e && e[0] && !e[1] && !galLists.has(x) && !galCountTried.has(x) && !galNoFrame(x);
+        });
+        if (part) {
+            galCountTried.add(part);
+            galPre = part;
+            Promise.resolve(galPreRead(part)).catch(function () { /* the next one */ }).then(function () { galPre = null; setTimeout(galPreNext, 0); });
+            return true;
+        }
         if (!h) return false;
         ahGrowTried.add(h);
         dbg('loading ahead: idle, reading a count to its end', { href: h });
@@ -24021,6 +24281,7 @@
         dbg('next page: loaded ahead', { page: store.page, galleries: lists.length, originals: store.files.length, bytes: humanBytes(bytes) });
         if (lg) lg.end(galPreStop ? 'limited' : 'done', bytes);
         nextBusy = false;
+        setTimeout(galPreNext, 0);
     }
 
     // L8's L1: the fetched page's pictures that this page shows in its first 2 screens (as many), full size, covers included.
@@ -24087,7 +24348,7 @@
     if (isTopFrame) {
         try { GAL_OLD_KEYS.forEach(function (k) { sessionStorage.removeItem(k); }); } catch (e) { /* storage refused */ }
         document.addEventListener('scroll', galScroll, { capture: true, passive: true });
-        window.addEventListener('pagehide', function () { try { predSum('leave'); predFlush(); } catch (e) { /* the log is never in the way */ } try { if (galCur && !galLook) hpCommit(galCur); } catch (e) { /* none */ } if (galKeptT) galKeptWrite(); if (galPreLog) { galPreLog.end('cut'); galPreLog = null; } dlqHalt(); dlqPresence(false); });     // a save in flight never calls back after a bfcache freeze: its picture is redone
+        window.addEventListener('pagehide', function () { try { predSum('leave'); predFlush(); } catch (e) { /* the log is never in the way */ } try { if (galCur && !galLook) hpCommit(galCur); } catch (e) { /* none */ } if (galKeptT) galKeptWrite(); galInfoWrite(); if (galPreLog) { galPreLog.end('cut'); galPreLog = null; } dlqHalt(); dlqPresence(false); });     // a save in flight never calls back after a bfcache freeze: its picture is redone
         setTimeout(function () { dlqForgetGone(); dlqTick(); setInterval(dlqTick, DLQ_TICK_MS); dlqFindHere(); }, 800);
         document.addEventListener('click', dlqNavNote, true);
         document.addEventListener('submit', function (e) {
@@ -24849,6 +25110,9 @@
                     cfg.doorAreas = all;
                     saveSettings();
                     diskEdit(KEY, function (o) { if (o.doorAreas) delete o.doorAreas[host]; return o; });
+                    galInfoOff = true;
+                    galInfoMemo = {};
+                    hzDel(GAL_INFO_KEY + host);
                     b.remove();
                     text.textContent = 'Forgotten. Thumbnails on ' + host + ' preview again.';
                     twRecount();
@@ -26095,7 +26359,7 @@
             'Off: nothing is marked, and the links are not kept.' + PRIV_NOTE)
             .el.addEventListener('change', function () { galMarkSoon(); galCellMarksSoon(); });
         check('learnSites', 'Remember what it learns about each site',
-            'Which thumbnails lead to galleries, how long a site’s own video player takes to appear, where in a gallery you tend to look, ' +
+            'Which thumbnails lead to galleries, the galleries listed on pages you visit and their picture counts, how long a site’s own video player takes to appear, where in a gallery you tend to look, ' +
             'and where you put the window and the widget, per site. Off: it still learns within a page, and forgets when the page closes; ' +
             'what it already knows still works.' + PRIV_NOTE);
         check('predictLog', 'Gallery prediction log',
@@ -26245,7 +26509,7 @@
         try { GM_addValueChangeListener(PRIV_KEY, function (n, o, v, remote) { if (!remote) return; privState(true); privacyOn(); refreshSiteMenu(); privTintAll(); }); } catch (e) { /* not every manager */ }
     }
     setTimeout(privAccent, 0);
-    tabHeldLoad(function () { Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); }, function (s) {
+    tabHeldLoad(function () { galInfoMemo = null; Object.keys(galSeen).forEach(function (k) { galSeen[k] = null; }); galMarkSoon(); }, function (s) {
         const merge = function (memo, k) { try { return memo && Object.assign(JSON.parse(s[k] || '{}') || {}, memo); } catch (e) { return memo; } };
         galKeptMemo = merge(galKeptMemo, GAL_KEPT_KEY);
         galCountsMemo = merge(galCountsMemo, GAL_COUNTS_KEY);

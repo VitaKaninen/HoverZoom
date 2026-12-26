@@ -4,6 +4,8 @@
     ?csp=<policy>      send that Content-Security-Policy on the response
     /rotate.php        a forum's "random image" endpoint: what it returns depends on
                        the query, so dropping the query asks a different question
+    /counted?g=N       a gallery whose picture count is set by /counted-set?g=N&n=22 (no g: every one); default 16;
+                       ?rest=1 puts only the first 10 in its HTML, the rest mounted by script at the bottom
     Range: bytes=a-b   answered with 206, as an image CDN does (the duplicate check's ranged GET)
     /big/<name>.mp4    letterbox.mp4 padded with a `free` box to ?mb=N (default 20) MB, Range-aware;
                        ?cap=K caps each response at K KB/s (a per-download cap); ?one=1 answers 429
@@ -53,8 +55,42 @@ BIG_LIVE = {}
 FLAKY = {}        # /many/ path + query -> refusals given so far (?fails=N)
 
 
+COUNTED = {}      # /counted gallery -> its picture count ("" = the default for all)
+COUNTED_READS = []
+
+
 class SlowHandler(SimpleHTTPRequestHandler):
+    def serve_counted(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        g = q.get("g", [""])[0]
+        if u.path == "/counted-set":
+            if not g:
+                COUNTED.clear()
+            COUNTED[g] = int(q["n"][0])
+            body = b"ok"
+        elif u.path == "/counted-reads":        # which galleries were asked for since the last call (f = in a frame)
+            body = " ".join(COUNTED_READS).encode()
+            COUNTED_READS.clear()
+        else:
+            COUNTED_READS.append(g + ("f" if self.headers.get("Sec-Fetch-Dest") == "iframe" else ""))
+            n = COUNTED.get(g, COUNTED.get("", 16))
+            html = min(n, 10) if q.get("rest") else n
+            tile = '<div class="tile"><img src="/many/ct%s-%d.jpg?w=800&amp;h=600" width="200" height="150"></div>'
+            with open("test-pages/counted.html", encoding="utf-8") as fh:
+                page = fh.read()
+            page = page.replace("<!--TILES-->", "".join(tile % (g, i + 1) for i in range(html)))
+            body = page.replace("{{G}}", g).replace("{{N}}", str(n)).replace("{{MADE}}", str(html)).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if urlparse(self.path).path.startswith("/counted"):
+            return self.serve_counted()
         if urlparse(self.path).path.startswith("/limited/"):
             return self.serve_limited()
         if urlparse(self.path).path == "/rotate.php":

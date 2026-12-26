@@ -1896,5 +1896,24 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('nothing waiting: no timer', A.askWait([0, Date.now() - 5]), 0);
     eq('waiting: the first due plus 2 s', Math.round(A.askWait([Date.now() + 9000, Date.now() + 4000, 0]) / 100), 60);
 }
+// Remembered gallery counts: what counts as a change, the per-site cap, and Forget.
+{
+    const c0 = src.indexOf('    function galInfoTrim('), c1 = src.indexOf('    // Forget: a site\'s galleries first seen');
+    const s0 = src.indexOf('    function galInfoSince('), s1 = src.indexOf('    // ---- remembered counts checked:');
+    if (c0 < 0 || c1 < 0 || s0 < 0 || s1 < 0) { console.error('galInfo markers not found'); process.exit(1); }
+    const G = new Function(src.slice(c0, c1) + src.slice(s0, s1) + NL + 'return { galInfoTrim, galInfoSince, galCountDiffers };')();
+    const D = G.galCountDiffers;
+    eq('count: whole, the same', D([86, 1, 0, 0, 20], [86, true], 20), false);
+    eq('count: whole, grown', D([86, 1, 0, 0, 20], [90, true], 20), true);
+    eq('count: whole, shrunk', D([86, 1, 0, 0, 0], [80, true], 0), true);
+    eq('count: a partial read of a whole one cannot tell', D([86, 1, 0, 0, 20], [20, false], 20), null);
+    eq('count: a partial read past a whole one', D([86, 1, 0, 0, 0], [87, false], 0), true);
+    eq('count: the page itself holds another number', D([86, 1, 0, 0, 20], [24, false], 24), true);
+    eq('count: N+ read to its end is not a change', D([20, 0, 0, 0, 20], [86, true], 20), false);
+    eq('count: N+ the same', D([20, 0, 0, 0, 20], [20, false], 20), false);
+    eq('count: N+ from another kind of read cannot tell', D([20, 0, 0, 0, 0], [40, false], 0), null);
+    eq('known galleries: over the cap, the longest unchecked goes', Object.keys(G.galInfoTrim({ a: [1, 1, 1, 5], b: [1, 1, 1, 2], c: [1, 1, 1, 9] }, 2)), ['a', 'c']);
+    eq('known galleries: Forget drops those first seen since, and the trace of a later check', G.galInfoSince({ a: [5, 1, 100, 900, 5], b: [6, 1, 600, 700, 6] }, 500), { a: [5, 1, 100, 500, 5] });
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

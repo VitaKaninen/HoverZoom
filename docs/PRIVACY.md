@@ -86,6 +86,10 @@ Left on the site, holding no addresses: `hzPageDebug`, `hzDlHere`, `hzPredTab` (
   after `t − 1 h` — it may forget up to an hour more, never less. `forgetSince(0)` deletes every
   store but `STORE_FREE`/download keys and the `CFG_LEARN` fields. Both then reload the page; other
   tabs stop keeping (`FORGOT_KEY`).
+- `hzGalInfo:<host>` (known galleries, GALLERY.md "Remembered counts"): kind `learn`, no `undoNote` copies (up to ~300 KB a
+  site, 26 hourly copies each); each entry carries its first-seen time and `galInfoForget` drops by it. It holds galleries
+  merely **listed** on a visited page, not only opened ones (user agreed 2026-12-26). `galInfoOff` stops this page writing
+  after a Forget. Gallery links → Forget deletes the site's.
 - Settings → Privacy → *Everything Hover Zoom keeps*: every GM value by name (`storeName`), size,
   View, Delete, Delete all; closing after a delete reloads the page.
 - Not covered by Forget: the site's own `sessionStorage` from before privacy mode (tab only; tab storage is cleared) and the

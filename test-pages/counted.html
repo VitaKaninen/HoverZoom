@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Counted gallery {{G}}</title>
+<!-- The template test-server.py fills for /counted?g=N; not opened directly. -->
+<style>:root{color-scheme:dark} body{margin:0;background:#1e1e2e;color:#cdd6f4} .tile{margin:6px}</style>
+<div class="grid" id="grid"><!--TILES--></div>
+<script>
+  var made = {{MADE}};
+  window.addEventListener('scroll', function () {
+    if (made >= {{N}} || window.innerHeight + window.scrollY < document.documentElement.scrollHeight - 300) return;
+    for (var i = 0; i < 4 && made < {{N}}; i++) {
+      made++;
+      var d = document.createElement('div'), im = document.createElement('img');
+      d.className = 'tile'; im.width = 200; im.height = 150; im.src = '/many/ct{{G}}-' + made + '.jpg?w=800&h=600';
+      d.appendChild(im); document.getElementById('grid').appendChild(d);
+    }
+  });
+  var GM_getValue = function (key, dflt) {
+    var v = localStorage.getItem(key);
+    return v === null ? dflt : v;
+  };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+</script>
+<script src="/Hover-Zoom.user.js"></script>

@@ -1,4 +1,4 @@
-# Preload kinds — IDs the user cites (`L1` … `L25`, moments `M1` … `M14`)
+# Preload kinds — IDs the user cites (`L1` … `L28`, moments `M1` … `M14`)
 
 **The user's own copy is [`LOADING-REFERENCE.md`](LOADING-REFERENCE.md) (asked for 2026-11-28): change it in the same
 commit as any ID or order here.**
@@ -34,6 +34,7 @@ Queues (each kind below names its own). They do not know about each other; all s
 | **On a hover (asked for, not ahead)** ||||
 | L9 | The hovered picture's full size | the pointer rests `hoverDelay`; in a gallery every AH line waits for it (`galPvWait`, ≤ `AH_PV_HOLD_MS` 8 s) | direct |
 | L10 | The section the hover is in: its on-screen pictures' full size, outward from the hovered one (`hwOrder`) | after a preview (`hwFill`), ahead of L1/L2; scrolled-away ones dropped | PL |
+| L28 | Remembered picture counts checked: 3 a page load, all once one changed; an opened gallery's own | last, nothing else left (`galSpotNext`); opened: after all its lines (`galOpenCheck`); GALLERY.md "Remembered counts" | AH-page `spot`, then frame |
 | L27 | Hover streak: the next `HS_AHEAD` (6) clips/videos after the hovered one, buffered | `HS_AFTER` (3) clips/videos hovered on one page (`hsNote` after `showViewer`); ahead of L1/L2, kept by `hwFill` | PL `streak` |
 | L11 | Gallery preview: the hovered door's first page of thumbnails | door hovered 500 ms (`galLookOpen`) | direct |
 | **A gallery open (middle-click)** ||||
@@ -153,7 +154,7 @@ L16 HQ of clicked picture (corner) · L17 Next galleries' thumbs p1–2 · L18 N
 L20 Thumbs, next page · L21 Thumbs, page after that · L22 HQ ±3 around hovered gallery img · L23 HQ, page on screen ·
 L24 Clip/GIF stills, labelled · L25 Full clips · L26 HQ of the places you usually look (learned) · L17a (no checklist line; runs inside L17's job)
 
-**M1 – Landed on a results page:** 1 L1 · 2 L3 · 3 L4 r1 · 4 L5 r1 · 5 L4/L5 r2 · 6 L4/L5 r3 · 7 L2 · 8 L7 (cut by M5)
+**M1 – Landed on a results page:** 1 L1 · 2 L3 · 3 L4 r1 · 4 L5 r1 · 5 L4/L5 r2 · 6 L4/L5 r3 · 7 L2 · 8 L7 (cut by M5) · 9 L28
 **M2 – Hovering a single picture:** 1 L9 · 2 L10 · 3 back to M1
 **M3 – Gallery preview:** 1 L11 (clips as L24) · 2 L6 · 3 M1 from this gallery on
 **M4 – Scrolling the results page** (a gallery's waiting loads dropped the moment it leaves the screen): 1 L1 for

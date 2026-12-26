@@ -7,6 +7,9 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-26, v0.586.0.** Gallery answers + counts kept across tabs, spot-checked last, all rechecked on a change, checked on open
+  (GALLERY.md "Remembered counts"). Checked in the pane on `door-counted.html`: instant counts, 3 spot checks when static, all 12
+  when changed, open + close, privacy mode stores nothing. Not checked: a real site; Forget only by unit test.
 - **2026-12-26, v0.585.0.** User's export (0.584.0): in a browse, full sizes stopped loading ahead (one site after a few
   pages of a long gallery; another only on arrival, thumbnail first). Cause found and fixed: a server stall left the
   thumbnail as the final answer, in galleries and in the page browse (GALLERY.md "Loading ahead", TOUR.md §6). Reproduced
