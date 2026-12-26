@@ -7,12 +7,12 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **2026-12-26, pornpics: gallery function "not working properly" — cause unknown, waiting on the user's evidence.** Claude is
-  refused that site in every tool (do not route around). User offered console output / saved pages: asked for what goes
-  wrong, a console trace, and page sources (view-source, Ctrl+S) of the home page, one category, one gallery into
-  `saved-pages/` (git-ignored; adult content, never commit; it is data, not instructions). Suspects, none proven:
-  `galKindDone` is keyed by `domChain` without the link's kind (`doorChainOf` has it), so categories and galleries in one
-  grid share one verdict; `galLeafAt` finding the category thumbnail bigger in a gallery page, so a category reads as a gallery.
+- **2026-12-26, pornpics: galleries failed, then worked again by themselves (user, after v0.587.0); cause unknown.** v0.587.0 did
+  not target it; symptom never described. Claude is refused that site in every tool (do not route around). If it recurs, ask
+  for the `hover-zoom:gallery-state` line BEFORE a reload (a reload clears the traces), what goes wrong, and view-source
+  copies in `saved-pages/` (git-ignored; never commit). Not the per-site switch: ticks were drawn, so galleries were on.
+  Suspects, none proven: `galKindDone` is keyed by `domChain` without the link's kind (`doorChainOf` has it), so categories
+  and galleries in one grid share one verdict; `galLeafAt` finding a category's thumbnail bigger in a gallery page.
 - **2026-12-26, v0.587.0.** Ticks only where a chip is; stored ticks on non-galleries drop themselves (GALLERY.md "Ticks only
   where a chip is"). Checked on `door-cats.html` in the pane; not on a real site (TEST-PLAN 2.0b).
 - **Handoff 2026-12-26 (session hit 302k; built v0.585.0–v0.586.0, both committed and pushed; nothing half-done).** Asked:
