@@ -7,6 +7,12 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-26 (session hit 302k; built v0.585.0–v0.586.0, both committed and pushed; nothing half-done).** Asked:
+  (1) full sizes not loading ahead on two sites → v0.585.0; (2) why chips and counts are forgotten between visits → they were
+  kept per tab; (3) keep them for good, spot-check once all else is done, recheck all if one changed (old counts stay until
+  replaced), check on middle-click open too → v0.586.0. Both entries below. **Last asked:** whether to store them
+  permanently; answered yes, built. No open question. My own picks, told to the user, no reply yet: 10 min before a
+  count is checked again, 3 random checks a page load. **Next:** the user's report from real sites.
 - **2026-12-26, v0.586.0.** Gallery answers + counts kept across tabs, spot-checked last, all rechecked on a change, checked on open
   (GALLERY.md "Remembered counts"). Checked in the pane on `door-counted.html`: instant counts, 3 spot checks when static, all 12
   when changed, open + close, privacy mode stores nothing. Not checked: a real site; Forget only by unit test.
