@@ -57,7 +57,8 @@ reads it for **what changes and how long each piece takes**, not file names. Cod
   red; a failed line carries its diagnosis under it (`actDiag`: thumbnail, its link, every try with its answer from
   `galTry`/`tok.tries`, the page, version, browser). **A download stopped mid-way is kind `cut` (⏸, grey), never ✗**:
   before v0.445.0 a hover's cut was written `✗ no full size found` (the user's eporner report: pictures 35–39 at one
-  instant; all load fine). `⚠ only the thumbnail found` is `warn` (yellow), no red corner (a site whose thumbnails are
+  instant; all load fine). `⚠ the full size did not answer, asked again in 30 s` (v0.585.0: a stall / 5xx / 429,
+  GALLERY.md "Loading ahead") and `⚠ only the thumbnail found` are `warn` (yellow), no red corner (a site whose thumbnails are
   the files would turn all red).
 - Tool read-out: `document.dispatchEvent(new CustomEvent('hover-zoom:activity'))` → `<html data-hz-activity>`: lines,
   and each job as `job[state] text · done/total · time — note` with its files indented.

@@ -7,6 +7,13 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-26, v0.585.0.** User's export (0.584.0): in a browse, full sizes stopped loading ahead (one site after a few
+  pages of a long gallery; another only on arrival, thumbnail first). Cause found and fixed: a server stall left the
+  thumbnail as the final answer, in galleries and in the page browse (GALLERY.md "Loading ahead", TOUR.md §6). Reproduced
+  old / fixed new on `door-flaky.html` and `page-flaky.html`. Inferred, not proven, for the user's sites: the log had no field
+  for it (now `pre` 3 / 4, PREDICT.md), and the long-gallery site could not be picked out (its galleries logged `pre` 1).
+  Ruled out: the memory cap (it stopped only pictures behind the user). **Next:** if it recurs, export right away on that
+  page — the activity section covers only the page it is exported from — and look for `did not answer`.
 - **Handoff 2026-12-17 (session hit 301k; built v0.582.0–v0.583.0).** Asked: Windows 7 laptop (Firefox ESR 115.47,
   slow, often `halt froze`) — in a fullscreen Endless slideshow the hidden corner picture goes wrong after a gallery
   switch (won't show on hover, wrong place / half off-screen / wrong shape when the preview closes), the slideshow

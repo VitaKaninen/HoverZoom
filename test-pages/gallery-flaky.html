@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gallery on a flaky server</title>
+<!-- Pictures 1-4 load at once; 5-24 answer 503 to their first 2 requests (the picture and the diagnosis), then load. -->
+<div class="grid">
+  <div class="item"><a href="/many/fj1.jpg?w=1600&amp;h=1200"><img src="/many/fj1.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj2.jpg?w=1600&amp;h=1200"><img src="/many/fj2.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj3.jpg?w=1600&amp;h=1200"><img src="/many/fj3.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj4.jpg?w=1600&amp;h=1200"><img src="/many/fj4.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj5.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj5.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj6.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj6.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj7.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj7.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj8.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj8.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj9.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj9.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj10.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj10.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj11.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj11.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj12.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj12.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj13.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj13.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj14.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj14.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj15.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj15.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj16.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj16.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj17.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj17.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj18.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj18.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj19.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj19.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj20.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj20.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj21.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj21.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj22.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj22.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj23.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj23.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fj24.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fj24.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+</div>

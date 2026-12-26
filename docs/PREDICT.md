@@ -31,7 +31,7 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
   equal totals grouped (`gs` = their numbers).
 - `th` = [thumbnails of that page already loaded, of the page's size] (`galPer`; before a gallery is open,
   `galPer(null)` is a window-based guess, so `open`'s `of` can differ from `ready`'s `n`). `pre` = 1 original
-  loaded ahead (`hqTried && hit`), 2 = in flight (`hqBusy`), 0 = not started. `q` = the paced gates
+  loaded ahead (`hqTried && hit`), 2 = in flight (`hqBusy`), 0 = not started, 3 = only the thumbnail found, 4 = the server did not answer, asked again later (3 and 4 since v0.585.0; both were 0). `q` = the paced gates
   (`ahPics`, `ahPages` as `p.`) per tag `[waiting, in flight]` (`ahGate`'s `on` counts), `vis` = the open
   gallery's own thumbnails loading (ungated). `or` = originals ever loaded ahead (`predOr`, set beside
   `hqTried`; survives the memory keep, which clears `hqTried`), `dr` = those since dropped.
@@ -59,6 +59,9 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
   cuts (not confirmed wrong).
 ## Findings, exports 2026-12-01 (one site, 5 page loads: 2 on v0.469.0, 2 on v0.470.0, 1 header lost; Endless + Load all)
 
+- Export 2026-12-26 (v0.584.0): on one site 163 of 468 browse steps had `pre` 0, 48 of them with an idle queue while
+  `gsum.or` said every original was tried and none dropped — answered with the thumbnail only (fixed v0.585.0). Other
+  sites ~0. Next export: `pre` 4 confirms server stalls there, `pre` 3 = the site rule finds nothing bigger.
 - The log keeps page loads across versions: check each `pg`'s `v` before comparing. The v0.469.0 loads hold the
   `gal` waiter leak fixed in v0.470.0 (`q.gal` waiting grew to ~2,400); v0.470.0 loads stay under ~170.
 - Page steps 306, median 17 ms; Endless arrivals 161, median 850 ms, 77 % of all waiting. Arrival with 0 thumbs

@@ -703,6 +703,14 @@ offline.
 - `probeCache` is keyed by URL and holds a promise, so concurrent probes of one URL
   collapse automatically. Free.
 
+### No answer is not "nothing bigger" — v0.585.0
+
+A preload whose bigger candidate stalled or got a 5xx / 429 ended on the page's own file and was stored in `plDone` as the
+answer for the life of the page (even logged "✓ full size"), so the browse showed the thumbnail and loaded the file only on
+arrival. `plRun` now stores such an answer with `sig: ''` (arrival runs the full search) and `askAt`; `plFill` queues it
+again once due (`plDue`) and arms `plAskSoon`, at most `GAL_ASK_MAX` lookups a picture. Gallery twin: GALLERY.md
+"Loading ahead". Fixture: `page-flaky.html`.
+
 ### The files can go while the answers stay — v0.219.0
 
 `plDone` keeps every answer for the life of the page, so `plFill` never queues an answered entry.

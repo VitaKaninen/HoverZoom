@@ -386,6 +386,10 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   scroll; frames report). Load all off to see the L13 skip (on, the list is wanted for the originals). Opening each
   gallery reads it to its end (the idle L7 read did not start on this page); 3 → `countAreas: learned`; a fresh tab
   (clear sessionStorage) then shows `80` on every chip with no frame.
+- `test-pages/door-flaky.html` (gallery) and `page-flaky.html` (page browse): full-size files answer 503 to their first
+  `?fails=` 2 requests (`/many/` on `test-server.py`; the picture and its diagnosis), then load. Expect `the full size did
+  not answer, asked again in 30 s`, then `✓ full size` ~32 s later with nothing pressed. Refusal counts live in the
+  server and lists in `sessionStorage`: restart the server (or rename the pictures) and clear it for another run.
 - `test-pages/door-whole.html`: 12 doors to `gallery-whole.html?w=N` (static, script inside, frames report); learns
   `hzHtmlWhole` (localStorage on fixtures). Clear `sessionStorage` (`hzNoFrame` from other fixtures) and `hzHtmlWhole` first.
 - **A new gallery fixture shows no ▦ chip until** galleries are on for the site — 8 confirmed galleries, or seed

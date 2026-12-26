@@ -490,6 +490,16 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   miss (`probeMiss`, `PROBE_RETRY_MS`); marking every picture tried made one bad patch permanent — no run ever
   loaded those pictures again and each hover fetched its own (user, LibreWolf, girlstop; Chrome's run: 37/37,
   18.3 MB in 13 s). Not confirmed as the user's cause: their `gallery originals: done {pictures, found}` would show it.
+- **A thumbnail found because the server did not answer is not an answer** (v0.585.0; user: "only the thumbnail, then it
+  loads the full one; waiting never loads the next"). `galResolve` falls back to the thumbnail, a non-null hit, so the
+  rule above still marked the picture `hqTried` for good after one stall / 5xx / 429; only a browse step's or hover's
+  `fresh` probe got the file. Now `galTry` sets `own.hiccup` when a bigger candidate failed with anything but a 4xx
+  (`probeHiccup`; also a linked page that was down, `pageDown`) and `galAskAgain(it, own)` leaves `hqTried` off and sets
+  `it.askAt` (+`PROBE_RETRY_MS`, 30 s), at most `GAL_ASK_MAX` 4 lookups a picture. Runs skip it until then; one timer
+  (`galAskSoon`) re-runs `galHqAhead`, so it loads while the user sits on one picture. Retries go through the same paced
+  gate. Every writer of `hqTried` must ask `galAskAgain` first. The page browse has the twin (TOUR.md §6 "No answer").
+  Also: a cell already upgraded to its original (`galUpgrade`) found nothing bigger than itself and got no `item.hit`,
+  so it read as never loaded; it is now the hit. Fixture: `door-flaky.html`.
 - **Cache check**: originals loaded ahead (`ahFiles`) that a browse paints are timed in `swapViewer`;
   `ahWarmReport` writes us-log `aheadwarm` (ok = under `PL_COLD_MS`) when the gallery closes. Hover previews are
   not timed.

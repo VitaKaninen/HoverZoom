@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pictures on a flaky server</title>
+<!-- Browse the page itself: pictures 5-24 answer 503 to their first 2 requests, then load. -->
+<style>
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .results, .finals { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 40px; }
+  img { width: 160px; height: 120px; display: block; }
+</style>
+
+<div class="results">
+  <div class="item"><a href="/many/fq1.jpg?w=1600&amp;h=1200"><img src="/many/fq1.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq2.jpg?w=1600&amp;h=1200"><img src="/many/fq2.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq3.jpg?w=1600&amp;h=1200"><img src="/many/fq3.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq4.jpg?w=1600&amp;h=1200"><img src="/many/fq4.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq5.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq5.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq6.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq6.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq7.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq7.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq8.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq8.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq9.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq9.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq10.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq10.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq11.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq11.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq12.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq12.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq13.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq13.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq14.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq14.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq15.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq15.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq16.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq16.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq17.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq17.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq18.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq18.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq19.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq19.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq20.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq20.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq21.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq21.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq22.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq22.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq23.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq23.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+  <div class="item"><a href="/many/fq24.jpg?w=1600&amp;h=1200&amp;fails=2"><img src="/many/fq24.jpg?w=300&amp;h=225" width="300" height="225"></a></div>
+</div>
+<script>
+  if (!localStorage.getItem('hoverZoomSettings'))
+    localStorage.setItem('hoverZoomSettings', JSON.stringify({ debug: true, galleryHosts: { localhost: { user: true } } }));
+  var GM_getValue = function (key, dflt) {
+    var v = localStorage.getItem(key);
+    return v === null ? dflt : v;
+  };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  window.__saved = [];      // the download queue's saves, instead of files
+  window.__fail = null;     // a RegExp: saves whose URL matches it fail
+  var GM_download = function (d) { setTimeout(function () {
+    if (window.__fail && window.__fail.test(d.url)) { if (d.onerror) d.onerror({ error: 'not_succeeded' }); return; }
+    window.__saved.push(d.url); if (d.onload) d.onload(); }, 150); };
+  window.__xhr = [];        // GM_xmlhttpRequest calls: {url, range}; whole-file GETs are what a second download would be
+  var GM_xmlhttpRequest = function (o) {
+    var h = o.headers || {}, range = h.Range || h.range || '';
+    window.__xhr.push({ url: o.url, range: range });
+    fetch(o.url, { method: o.method || 'GET', headers: h }).then(function (r) {
+      var hs = ''; r.headers.forEach(function (v, k) { hs += k + ': ' + v + '\r\n'; });
+      var body = o.responseType === 'blob' ? r.blob() : o.responseType === 'arraybuffer' ? r.arrayBuffer() : r.text();
+      return body.then(function (b) {
+        if (o.onload) o.onload({ status: r.status, statusText: r.statusText, responseHeaders: hs, finalUrl: r.url,
+          response: b, responseText: typeof b === 'string' ? b : '' });
+      });
+    }, function (e) { if (o.onerror) o.onerror({ error: String(e) }); });
+    return { abort: function () {} };
+  };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+</script>
+<script src="../Hover-Zoom.user.js"></script>

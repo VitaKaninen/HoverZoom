@@ -50,6 +50,7 @@ GENERAL = "sidebar-600x600.jpg"
 
 BIG_LOCK = threading.Lock()
 BIG_LIVE = {}
+FLAKY = {}        # /many/ path + query -> refusals given so far (?fails=N)
 
 
 class SlowHandler(SimpleHTTPRequestHandler):
@@ -173,6 +174,16 @@ class SlowHandler(SimpleHTTPRequestHandler):
         w, h = int(q.get("w", ["200"])[0]), int(q.get("h", ["150"])[0])
         if q.get("slow"):
             time.sleep(min(float(q["slow"][0]), 20.0))
+        with BIG_LOCK:      # ?fails=N: the first N requests get a 503, then the picture (a server having a bad patch)
+            n = FLAKY.get(self.path, 0)
+            refuse = n < int(q.get("fails", ["0"])[0])
+            FLAKY[self.path] = n + 1
+        if refuse:
+            self.send_response(503)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         seed = hashlib.md5(name.encode("utf-8")).digest()
         im = Image.new("RGB", (w, h), (seed[0], seed[1], seed[2]))
         d = ImageDraw.Draw(im)

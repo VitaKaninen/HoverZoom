@@ -1880,5 +1880,21 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     for (let i = 0; i < 6; i++) { now += 16; x += 15; if (fsDeliberate(x, 300)) woke = true; }
     eq('fullscreen wake: a flick of 90 px in 0.1 s wakes', woke, true);
 }
+// A lookup that ended on the thumbnail because the server did not answer is asked again, a bounded number of times; a real "nothing bigger" stands.
+{
+    const a0 = src.indexOf('    const GAL_ASK_MAX'), a1 = src.indexOf('    let galAskT = 0;');
+    if (a0 < 0 || a1 < 0) { console.error('galAskAgain markers not found'); process.exit(1); }
+    let soon = 0;
+    const A = new Function('PROBE_RETRY_MS', 'dbg', 'galAskSoon', src.slice(a0, a1) + NL + 'return { galAskAgain, askWait, GAL_ASK_MAX };')(30000, function () {}, function () { soon++; });
+    const it = {}, bad = { hiccup: true };
+    const got = [];
+    for (let i = 0; i < A.GAL_ASK_MAX; i++) got.push(A.galAskAgain(it, bad));
+    eq('no answer: asked again, then its answer stands', got, [true, true, true, false]);
+    eq('no answer: one timer request per ask', soon, 3);
+    eq('nothing bigger: never asked again', A.galAskAgain({}, {}), false);
+    eq('found: never asked again', A.galAskAgain({ hit: {} }, bad), false);
+    eq('nothing waiting: no timer', A.askWait([0, Date.now() - 5]), 0);
+    eq('waiting: the first due plus 2 s', Math.round(A.askWait([Date.now() + 9000, Date.now() + 4000, 0]) / 100), 60);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

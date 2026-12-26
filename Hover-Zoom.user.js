@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.584.0
+// @version      0.585.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -1701,7 +1701,7 @@
         else if (ev === 'orig') {
             if (!o.cut) actTagEv(o.tag, job);
             if (o.cut) actKid(job, 'cut', '⏸ stopped mid-way (' + o.cut + '), loads again later: ' + actPic(o.u) + ' · ' + actSecs(o.ms) + why);
-            else if (o.ok && o.only) actKid(job, 'warn', '⚠ only the thumbnail found, nothing bigger: ' + actPic(o.u) + ' · ' + actSecs(o.ms) + why + actDiag(o));
+            else if (o.ok && o.only) actKid(job, 'warn', (o.again ? '⚠ the full size did not answer, asked again in ' + PROBE_RETRY_MS / 1000 + ' s: ' : '⚠ only the thumbnail found, nothing bigger: ') + actPic(o.u) + ' · ' + actSecs(o.ms) + why + actDiag(o));
             else actKid(job, !!o.ok, (o.ok ? '✓ full size ' : '✗ no full size found ') + actPic(o.u) + ' · ' + actSecs(o.ms) + why + (o.ok ? '' : actDiag(o)));
         }
         else if (ev === 'clip') {
@@ -3145,6 +3145,13 @@
         return p;
     }
 
+    // This URL's last answer was a stall or a server error, not "no such file": worth asking again.
+    function probeHiccup(url) {
+        if (!probeMiss.has(url)) return false;
+        const d = diagValue.get(url);
+        return !d || d.kind !== 'gone';
+    }
+
     // Cancel every load in flight whose owners are all background jobs matching cut(owner): stopped mid-download.
     function netCutWhere(cut, why) {
         let n = 0;
@@ -3588,7 +3595,7 @@
                 if (!res.ok) return { refused: res };
                 if (!/text\/html|application\/xhtml/i.test(res.headers.get('content-type') || '')) return {};
                 return { text: await res.text() };
-            } catch (e) { return {}; }                   // offline, blocked, CSP, aborted
+            } catch (e) { return { down: true }; }                   // offline, blocked, CSP, aborted
         })();
         pageTexts.set(key, p);
         if (pageTexts.size > PAGE_TEXT_KEEP) pageTexts.delete(pageTexts.keys().next().value);
@@ -3596,8 +3603,10 @@
         return { p: p, mine: true };
     }
 
+    const pageDown = new Set();     // linked pages whose last read got no answer, or a 429 / 5xx: worth asking again
     async function fetchPageMedia(pageUrl) {
         const r = await pageText(pageUrl.href).p;
+        if (r.down || (r.refused && (r.refused.status === 429 || r.refused.status >= 500))) pageDown.add(pageUrl.href); else pageDown.delete(pageUrl.href);
         if (!r.text) return null;
         const m = pageMediaFrom(new DOMParser().parseFromString(r.text, 'text/html'), pageUrl);
         if (m) m.lists = pageUrlLists(r.text, pageUrl.href);
@@ -3802,6 +3811,7 @@
         if (pageCache.has(u.href)) return pageCache.get(u.href);
         const p = fetchPageMedia(u);
         pageCache.set(u.href, p);
+        p.then(function (r) { if (!r && pageDown.has(u.href)) setTimeout(function () { if (pageCache.get(u.href) === p) pageCache.delete(u.href); }, PROBE_RETRY_MS); });
         return p;
     }
 
@@ -12199,9 +12209,10 @@
         play.fetched = el;
         it.hqBusy = true;
         dbg('slideshow: the next original is not in; loading it now', { tried: !!it.hqTried, hit: !!it.hit });
-        galResolve(el, { cancelled: false, fresh: true }).then(function (hit) {
+        const own = { cancelled: false, fresh: true };
+        galResolve(el, own).then(function (hit) {
             if (!hit) return;
-            it.hqTried = it.predOr = true;
+            if (!galAskAgain(it, own)) it.hqTried = it.predOr = true;
             if (play) play.got = el;        // ready for this step even if the keep drops it again at once
             if (!hit.video) plKeepImage(hit, it);
         }, function () { /* the step goes on at the longest wait */ }).then(function () { it.hqBusy = false; playPoke(); });
@@ -15172,7 +15183,7 @@
         if (job.gen !== plGen || (!tour && !job.hover)) return;
         if (job.rewarm) { job.rewarm.warm = plWarmGen; plKeepImage(job.rewarm.res); return; }
         primeLink(job.el);
-        if (plHas(job.el)) return;
+        if (plHas(job.el) && !plDue(plGet(job.el))) return;
         const token = { cancelled: false, fresh: false, bg: true, it: job.el, tag: 'pl', cutNow: false };
         plLive.push(token);
         let hit = null;
@@ -15187,9 +15198,15 @@
             return;
         }
         if (job.gen !== plGen || token.cancelled) return;
-        plSet(job.el, { res: hit, displayed: displayed, sig: candSig(job.el, PL_GUESSES), warm: plWarmGen });
+        const ans = { res: hit, displayed: displayed, sig: candSig(job.el, PL_GUESSES), warm: plWarmGen }, was = plGet(job.el);
+        if ((!hit || hit.url === shownUrl(job.el)) && collectCandidates(job.el).some(function (c) { return probeHiccup(c.url); })) {     // the bigger file did not answer: asked again, not "nothing bigger"
+            ans.askN = ((was && was.askN) || 0) + 1;
+            ans.sig = '';
+            if (ans.askN < GAL_ASK_MAX) { ans.askAt = Date.now() + PROBE_RETRY_MS; if (tour) plAskSoon(); }
+        }
+        plSet(job.el, ans);
         job.told = true;
-        actKid(job.aj, !!hit, (hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : job.streak ? 'the clips and videos after the ones hovered' : 'for browsing, ' + job.dist + ' ahead')));
+        actKid(job.aj, ans.askAt ? 'warn' : !!hit, (ans.askAt ? '⚠ the full size did not answer, asked again in ' + PROBE_RETRY_MS / 1000 + ' s: ' : hit ? '✓ full size ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(job.el) || '') + (job.aj ? '' : ' · ' + (job.page ? 'for the pictures on screen' : job.streak ? 'the clips and videos after the ones hovered' : 'for browsing, ' + job.dist + ' ahead')));
         dbg('preloaded', { ahead: job.dist, buffered: plDone.size, queued: plQueue.length,
             workers: plWorkers(), got: hit ? hit.w + '×' + hit.h + ' ' + hit.url.slice(-48)
                                           : 'nothing (the full search runs on arrival)' });
@@ -15198,6 +15215,18 @@
         // probeVideo() aborts the fetch the moment it has the dimensions.
         if (hit.video) { if (job.streak || (!job.hover && job.dist <= plVidsAhead)) plWarmVideo(hit.url); }
         else { plKeepImage(hit); fpTake(job.el, hit); }
+    }
+
+    function plDue(pre) { return !!(pre && pre.askAt && pre.askAt <= Date.now()); }
+    let plAskT = 0;
+    // The browse's list is filled again once its unanswered pictures are due.
+    function plAskSoon(ms) {
+        if (!plAskT) plAskT = setTimeout(function () {
+            plAskT = 0;
+            if (!tour || !tour.on || tour.gal || tour.index < 0) return;
+            const list = tourEntries();
+            plFill(list, tourAt(list), plDir || 1);
+        }, ms || PROBE_RETRY_MS + 2000);
     }
 
     // Queue every entry not yet answered, nearest first and ahead before behind. Nothing running
@@ -15213,7 +15242,7 @@
             if (depth && Math.abs(d) > depth) continue;
             const dist = d >= 0 ? d : -2 * d;
             const pre = plDone.get(list[i].pk || plKey(list[i].el));     // pk: taken when the list was built
-            if (pre) {
+            if (pre && !plDue(pre)) {
                 if (plWarmGen && pre.warm !== plWarmGen && pre.res && !pre.res.video) jobs.push({ rewarm: pre, dist: dist, gen: plGen });
                 continue;
             }
@@ -15224,6 +15253,8 @@
             const e = list[at + k * dir], pre = e && plDone.get(e.pk || plKey(e.el));
             if (pre && pre.res && pre.res.video) plWarmVideo(pre.res.url);
         }
+        const w = askWait(list.map(function (e) { const p = plDone.get(e.pk || plKey(e.el)); return (p && p.askAt) || 0; }));
+        if (w) plAskSoon(w);
         jobs.sort(function (x, y) { return x.dist - y.dist; });
         const real = jobs.filter(function (j) { return !j.rewarm; });
         if (real.length) {
@@ -19557,8 +19588,9 @@
     function galHqAll(set, imgs, tags) {
         const tagOf = function (img) { return (tags && tags.get(img)) || 'galo'; };
         const clips = imgs.filter(function (img) { const it = img.__hzItem; return it && it.hqTried && it.hit && it.hit.video && !it.clipFull && !it.clipWait; });
-        const todo = function (img) { return !(img.__hzItem && (img.__hzItem.hqTried || img.__hzItem.hqBusy)); };
-        const KP = keepPlaces();
+        const todo = function (img) { const it = img.__hzItem; return !(it && (it.hqTried || it.hqBusy || it.askAt > Date.now())); };
+        const KP = keepPlaces(), w = askWait(imgs.map(function (img) { return (img.__hzItem && img.__hzItem.askAt) || 0; }));
+        if (w) galAskSoon(w);
         imgs = imgs.filter(function (img) { return todo(img) && !keepPastBehind(img.__hzItem, KP); });     // past the keep behind: trim drops it on arrival (a reload loop)
         if (!imgs.length) {
             if (clips.length) { set.hqTok = { cancelled: false, fresh: false }; clips.forEach(function (img) { galClipQueue(set, img, tagOf(img), null); }); }     // known clips: their full loads only
@@ -19623,7 +19655,7 @@
                     galResolve(img, own).then(function (hit) {
                         galOrigNote(it, hit, own);
                         ahT('orig', galOrigEv(tag, (img.__hzItem && img.__hzItem.thumb) || img.src, t0, hit, own, it), job);
-                        if (hit && !tok.cancelled && img.__hzItem) { img.__hzItem.hqTried = img.__hzItem.predOr = true; setTimeout(playPoke, 0); }     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
+                        if (hit && !tok.cancelled && img.__hzItem && !galAskAgain(img.__hzItem, own)) { img.__hzItem.hqTried = img.__hzItem.predOr = true; setTimeout(playPoke, 0); }     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
                         if (hit) { got++; if (!hit.video) { plKeepImage(hit, img.__hzItem); ahFiles.add(hit.url); } size(hit); nextWarmSeen(hit.url, performance.now() - t0); }
                         if (hit && hit.video && !own.cutNow) galClipQueue(set, img, tag, job);
                         if (r) r.done({ status: hit ? 200 : 0 });
@@ -19738,7 +19770,7 @@
             if (hh ? hoverHold === hh : myToken === token) hoverDone();
             const it0 = img.__hzItem;
             if (hit && it0) {     // kept whether or not the pointer stayed: its cell turns blue, a clip loads on in full
-                it0.hqTried = true;
+                it0.hqTried = !galAskAgain(it0, rt);
                 if (hit.video) galClipHover(img);
                 else { plKeepImage(hit, it0); ahFiles.add(hit.url); }     // as the background runs: the thumbnail itself too (a GIF's still then plays)
             }
@@ -19756,7 +19788,7 @@
             }
             if (it.hqFail || hit.video) { it.hqFail = false; galCellMarksSoon(); }
             if (hit.url === it.thumb) dbg('gallery preview: only the thumbnail itself', { thumb: it.thumb, link: it.link, tries: myToken.tries });
-            if (hit.url === it.thumb) it.hqTried = true;      // no bigger file: the next hover of it stops nothing (a real original sets it.hit)
+            if (hit.url === it.thumb && !(it.askAt > Date.now())) it.hqTried = true;      // no bigger file: the next hover of it stops nothing (a real original sets it.hit)
             showViewer(hit, pointer);
             ahSaw(img, 1, Math.round(performance.now() - t1));      // a hover counts once its preview shows, not for every cell the pointer crosses
             if (pinOnShow === img) { pinOnShow = null; place(); }
@@ -19797,7 +19829,35 @@
         if (tok.bg && netCutOf(tok)) return null;
         const d = own ? await probe(own, false, tok) : null;
         if (own) galTry(tok, 'the thumbnail itself', own, d);
+        if (d && !tok.hiccup && nw && own !== item.thumb && /^https?:/i.test(own)) return (item.hit = hitOf(own, d));     // the cell already shows a bigger file (galUpgrade)
         return d ? hitOf(own, d) : null;
+    }
+
+    const GAL_ASK_MAX = 4;          // lookups of one picture that end on its thumbnail because the server did not answer
+    // A lookup found only the thumbnail because a bigger file did not answer: asked again after PROBE_RETRY_MS, not marked done. False = its answer stands.
+    function galAskAgain(it, own) {
+        if (it.hit || !own.hiccup) { it.askN = it.askAt = 0; return false; }
+        it.askN = (it.askN || 0) + 1;
+        if (it.askN >= GAL_ASK_MAX) { it.askAt = 0; return false; }
+        it.askAt = Date.now() + PROBE_RETRY_MS;
+        dbg('gallery original: no answer from the server, asked again later', { thumb: it.thumb, time: it.askN, tries: own.tries });
+        galAskSoon();
+        return true;
+    }
+    // ms until the first of these is due again, plus 2 s so its neighbours go with it; 0 = none waiting.
+    function askWait(ats) {
+        const now = Date.now(), due = ats.filter(function (a) { return a > now; });
+        return due.length ? Math.min.apply(null, due) - now + 2000 : 0;
+    }
+    let galAskT = 0;
+    // The open gallery's originals run again once its unanswered pictures are due.
+    function galAskSoon(ms) {
+        if (!galAskT) galAskT = setTimeout(function () {
+            galAskT = 0;
+            const set = galCur;
+            if (!set || galLook) return;
+            galHqAhead(set);
+        }, ms || PROBE_RETRY_MS + 2000);
     }
 
     // A background original's outcome on its item: a real miss marks it (the red corner), a cut leaves it as it was.
@@ -19814,13 +19874,14 @@
     function galOrigEv(tag, u, t0, hit, own, it) {
         const e = { tag: tag, u: u, s: Math.round(t0), ms: Math.round(performance.now() - t0), ok: hit ? 1 : 0 };
         if (own.cutNow) e.cut = own.cutWhy || 'stopped';
-        else if (hit && it && hit.url === it.thumb) { e.only = 1; e.tries = (own.tries || []).slice(); e.link = it.link; e.thumb = it.thumb; }
+        else if (hit && it && hit.url === it.thumb) { e.only = 1; if (own.hiccup && (it.askN || 0) + 1 < GAL_ASK_MAX) e.again = 1; e.tries = (own.tries || []).slice(); e.link = it.link; e.thumb = it.thumb; }
         else if (!hit) { e.tries = (own.tries || []).slice(); e.link = it && it.link; e.thumb = it && it.thumb; }
         return e;
     }
 
     // A background lookup's tries, for the activity window's diagnosis of a miss.
     function galTry(tok, how, u, d) {
+        if (tok && !d && how !== 'the thumbnail itself' && probeHiccup(u)) tok.hiccup = true;
         if (tok && tok.tries && tok.tries.length < 14) tok.tries.push(how + ': ' + u + ' → ' + (d ? d.w + '×' + d.h + (d.video ? ' clip' : '') : failureText(u)) + (tok.cutNow ? ' (stopped mid-way)' : ''));
     }
 
@@ -19966,6 +20027,7 @@
         try { u = item.link ? new URL(item.link) : null; } catch (e) { u = null; }
         if (!u || u.origin !== location.origin || looksLikeImage(u.href) || isVideoUrl(u.href)) return null;
         const page = await linkedMedia(u);
+        if (tok && !page && pageDown.has(u.href)) tok.hiccup = true;
         if (tok && tok.tries) tok.tries.push('its own page: ' + u.href + ' → ' + (page ? 'declares ' + (page.declared ? page.declared.url : 'nothing') + ', ' + (page.body || []).length + ' pictures in it' : 'could not be read'));
         const best = await galPageBest(page, item, img, tok);
         dbg('gallery preview: the picture\'s own page', { link: u.href, declared: page && page.declared && page.declared.url, hit: best && best.url });
@@ -23085,7 +23147,7 @@
             return galResolve({ __hzItem: item, naturalWidth: 0, naturalHeight: 0, src: item.thumb, currentSrc: item.thumb }, own).then(function (hit) {
                 galOrigNote(item, hit, own);
                 ahT('orig', galOrigEv(tag, item.thumb, t0, hit, own, item), tok.job);
-                if (hit && !tok.cancelled) item.hqTried = item.predOr = true;     // as galHqAll: a run skips it
+                if (hit && !tok.cancelled && !galAskAgain(item, own)) item.hqTried = item.predOr = true;     // as galHqAll: a run skips it
                 return hit;
             }).finally(function () { item.hqBusy = false; });
         }, tok).then(function (hit) { if (hit && !hit.video && hit.url !== item.thumb) { plKeepImage(hit, item); ahFiles.add(hit.url); } return hit; });
@@ -23409,7 +23471,7 @@
         if (k < 0) return;
         ahT('act', { a: tour ? 'slide' : 'preview', pic: k + 1, dir: dir });
         if (!tour) hpNote(set, k);
-        { const it = set.pics[k].item; predNote(tour ? 'slide' : 'pv', { g: predGal(set.href), i: k + 1, ms: ms != null ? ms : null, pat: set.hpIx && set.hpIx.indexOf(k) >= 0 ? 1 : null, pre: it && it.hqTried && it.hit ? 1 : it && it.hqBusy ? 2 : 0, q: predQ() }); }
+        { const it = set.pics[k].item; predNote(tour ? 'slide' : 'pv', { g: predGal(set.href), i: k + 1, ms: ms != null ? ms : null, pat: set.hpIx && set.hpIx.indexOf(k) >= 0 ? 1 : null, pre: it && it.hqTried && it.hit ? 1 : it && it.hqBusy ? 2 : it && it.askAt > Date.now() ? 4 : it && it.hqTried ? 3 : 0, q: predQ() }); }
         if (tour && tour.gal === set) { const p = galPageOf(set, k); if (p > (set.far || 0)) { set.far = p; galFeed(set); } }     // the browse's page and those ahead get their thumbnails
         const fresh = !g.saw;
         g.saw = true;
