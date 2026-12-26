@@ -111,6 +111,10 @@ Test pages:
       on the page, says "Marks cleared on this site", and they stay gone after a reload; another site's marks stay.
     - **Fail:** the browser's own menu, a click outside opening the card, or marks back after a reload.
 
+2.0b **No ticks on categories** (v0.587.0). Open a category from a page of category tiles, wait 3 s, go back.
+    - **Expect:** no ✓ or ✓✓ on any tile without a ▦ chip; galleries you opened keep theirs beside their chip.
+    - **Fail:** a tick with no chip, or a gallery's tick gone after a reload.
+
 2.1 **Counts first, for every gallery.** On a fresh tab, without moving the mouse, watch the chips.
     - **Expect:** numbers appear on the chips, starting with the galleries nearest the middle of the
       screen and spreading outward, at the 1.3 pace. Counts keep coming during fast scrolls.

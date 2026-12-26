@@ -1081,6 +1081,15 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   true on the user's site so far: the result link is the URL that loads (no redirect / extra params)
   and the site reloads between pages (no SPA). `:visited` cannot be read by script, hence our own
   list. Visited wins over seen; a mark of the wrong kind is replaced.
+- **Ticks only where a chip is** (user 2026-12-26, v0.587.0). Every page load is stored as visited, so category pages were,
+  and their tiles showed double ticks. `galMarkAll` draws a tick only on a link `galChipsAll` gave a chip (it returns
+  them), so none until the area is settled. The saved disc is not gated (pictures were saved from there).
+  Stored ticks correct themselves (`galTickFix`, rule `tickDrop`, pure, tested): the page itself, once settled, reads as
+  results or a video page (`missJudge`; `tickArrive` when no thumbnail press opened it: text link, typed address; skipped
+  for a gallery in `hzGalInfo`) → dropped at once; read from afar → only when the link's own read **and** its area say
+  results, since one bad read must not erase a real tick (a hover on a ticked link in a results area makes that own read).
+  Never dropped: a link pictures were saved from, and on a `leaf` verdict (it can be the gallery's own cover).
+  Not stored-after-judging instead: a gallery left within 2.5 s would lose its tick. Fixture `door-cats.html`.
 - Test: the Browser pane's background tab fires **no** scroll events (`scrollBy` moves the page,
   listeners get nothing) — dispatch `new Event('scroll')` on `document` by hand.
 - Backdrop (user, v0.247.0 — so the page's picture can't be taken for a thumbnail): `.shade`

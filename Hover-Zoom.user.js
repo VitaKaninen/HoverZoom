@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.586.0
+// @version      0.587.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -16007,6 +16007,21 @@
     // Does this door lead to more results, by its area or by its own read?
     function galResultsAt(img, h) { return galKindDone.get(domChain(img)) === 'results' || galDoorKinds.get(h) === 'results'; }
 
+    // Pure: may a link's stored ticks go? Its own read must say 'results' and either be the live page or have its area agree; a link pictures were saved from held some.
+    function tickDrop(own, area, live, saved) {
+        if (saved) return false;
+        return live ? own === 'results' || own === 'video' : own === 'results' && area === 'results';
+    }
+
+    // A link found not to lead to a gallery: its stored ticks go. See GALLERY.md "Ticks only where a chip is".
+    function galTickFix(href, own, area, live) {
+        if (!galTicked(href) || !tickDrop(own, area, live, galList(GAL_SAVEDFROM_KEY).has(href))) return;
+        galListDel(GAL_SEEN_KEY, href);
+        galListDel(GAL_VISITED_KEY, href);
+        dbg('gallery ticks dropped: the link is not a gallery', { href: href, own: own, area: area || null, live: !!live });
+    }
+    function galTicked(href) { return galList(GAL_SEEN_KEY).has(href) || galList(GAL_VISITED_KEY).has(href); }
+
     // One hovered door judged on its own: an area of creators can hold both picture pages and pages of galleries.
     // A 'results' or unknown verdict is read again by a hover this long after it, so a bad read is not final.
     const GAL_DOOR_REREAD_MS = 20000;
@@ -16041,6 +16056,7 @@
                 if (other) actTotal(aj, 2);
                 const k2 = other ? await galKindRead(other) : null;
                 if (other) said(other, k2);
+                if (other && k2) galDoorKinds.set(other, k2);
                 dbg('door kind: second opinion', { first: href, other: other, kind: k2 });
                 if (k2 && k2 !== 'results') k = k2;
             }
@@ -16166,10 +16182,20 @@
         const here = location.href.split('#')[0], same = function (a) { return a === here || a.replace(/\/$/, '') === here.replace(/\/$/, ''); };
         const now = Date.now(), all = missRead(MISS_PEND_KEY, []);
         const rec = all.find(function (p) { return p && now - p.at < MISS_PEND_MS && same(p.h) && p.from !== here; });
-        if (!rec) return;
+        const settled = function (fn) {
+            const go = function () { setTimeout(function () { fn().catch(function (e) { dbg('arrival check failed', String(e)); }); }, MISS_SETTLE_MS); };
+            if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+        };
+        if (!rec) { settled(tickArrive); return; }
         hzSet(MISS_PEND_KEY, JSON.stringify(all.filter(function (p) { return p !== rec && now - p.at < MISS_PEND_MS; })));
-        const go = function () { setTimeout(function () { missJudge(rec).catch(function (e) { dbg('arrival check failed', String(e)); }); }, MISS_SETTLE_MS); };
-        if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+        settled(function () { return missJudge(rec); });
+    }
+
+    // Opened by a text link, a typed address…: boot stored it as visited; a page of more results is taken out again. A known gallery is not re-read.
+    async function tickArrive() {
+        const here = location.href.split('#')[0];
+        if (!galMarksHere() || !galSiteOn() || galInfo(here) || !galTicked(here)) return;
+        galTickFix(here, await galKindFetch(here, document), '', true);
     }
 
     // This page, as the pressed link's ground truth: the pressed picture drawn bigger here → 'leaf'; else its pictures' kind.
@@ -16192,6 +16218,8 @@
         else if (fix === 'keep gallery') galKindKeep(rec.h, 'gallery');
         else if (fix === 'unkeep gallery') { galInfoDrop(rec.h); const k = galKindsKept(); if (k[rec.h]) { delete k[rec.h]; try { ssSet(GAL_KINDS_KEY, JSON.stringify(k)); } catch (e) { /* tab only */ } } }
         if (!truth) return;
+        galTickFix(rec.h, truth, '', true);
+        galTickFix(location.href.split('#')[0], truth, '', true);
         reloadSettings();
         if (!cfg.missLog || !logOn('missLog')) return;
         const log = missRead(MISS_LOG_KEY, {});
@@ -22333,6 +22361,7 @@
         if (!href || galChipHot === el) return;
         if (galLook && galLook.el !== el) galHide('look');     // mouseover lands before the move that would close it
         galKindOf(el, href).then(function (kind) {
+            if (kind === 'results' && galTicked(href)) galDoorKindRead(el, href);      // a stored tick in an area of results: this link's own read settles it
             if (kind === 'results' || galChipHot === el) return;
             galDoorKindRead(el, href);
             if (galDoorKinds.get(href) === 'results') return;
@@ -23127,14 +23156,14 @@
         if (!isTopFrame || !galMarksHere()) return;
         if (!galSiteOn()) { galKindsAsk(); return; }
         const seen = galList(GAL_SEEN_KEY), went = galList(GAL_VISITED_KEY), from = galList(GAL_SAVEDFROM_KEY);
-        galChipsAll();
+        const chips = galChipsAll();     // no chip, no tick
         if (!seen.size && !went.size && !from.size) { galMarkLog({ stored: 'none' }); return; }
         const dbgOn = debugOn(), st = { seenStored: seen.size, visitedStored: went.size, pictures: 0, linked: 0, ticks: 0, tooSmall: 0, hidden: [] };
         const links = new Set(), biggest = new Map(), area = function (img) { const r = galMarkRect(img, img.closest('picture') || img); return r.width * r.height; };
         const imgs = doorImgs(document);
         imgs.forEach(function (img) {
             const h = galLinkOf(img);
-            if (h && (went.has(h) || seen.has(h) || from.has(h)) && (!biggest.has(h) || area(img) > area(biggest.get(h)))) biggest.set(h, img);
+            if (h && ((chips.has(h) && (went.has(h) || seen.has(h))) || from.has(h)) && (!biggest.has(h) || area(img) > area(biggest.get(h)))) biggest.set(h, img);
         });
         imgs.forEach(function (img) {
             st.pictures++;
@@ -23152,15 +23181,15 @@
             const saved = from.has(h) && cfg.galleryTicks ? galMarkSaved(img, h) : null;
             if (!saved) { const x = galMarkFind(atp, GAL_SAVED_MARK); if (x) x.remove(); }
             let m = null;
-            if (cfg.galleryTicks) {
+            const ticked = chips.has(h) && (went.has(h) || seen.has(h));
+            if (cfg.galleryTicks && ticked) {
                 if (went.has(h)) m = galMarkImg(img, '2', h);
                 else if (seen.has(h)) m = galMarkImg(img, '1', h);
             }
             if (!m) { const x = galMarkFind(atp, GAL_MARK); if (x) x.remove(); }
-            if (!cfg.galleryTicks && (went.has(h) || seen.has(h))) { galMarkPlace(img); return; }
-            const chip = galMarkFind(img.closest('picture') || img, GAL_DOOR_MARK);
+            if (!cfg.galleryTicks && ticked) { galMarkPlace(img); return; }
             galMarkPlace(img);
-            if (!went.has(h) && !seen.has(h)) return;
+            if (!ticked) return;
             if (!m) {
                 st.tooSmall++;
                 if (dbgOn && (st.small || (st.small = [])).length < 3) {
@@ -23188,7 +23217,9 @@
     }
 
     // A chip on every door's picture whose area leads to galleries. An area's kind is read once, then this runs again.
+    // Returns the links that have one.
     function galChipsAll() {
+        const chips = new Set();
         const st = { ms: Math.round(performance.now()), pics: 0, doors: 0, kept: 0, unsettled: 0, results: 0, drawn: 0 };
         const known = function (h) { return galKindsKept()[h] === 'gallery' || !!galInfo(h); };
         doorImgs(document).forEach(function (img) {      // one known gallery settles its area before a new one above it is read
@@ -23207,14 +23238,16 @@
             if (known(h)) st.kept++;
             const key = domChain(img);
             if (!galKindDone.has(key)) { st.unsettled++; galKindOf(img, h).then(galMarkSoon); return; }
-            if (galResultsAt(img, h)) { st.results++; if (old) { old.remove(); galMarkPlace(img); } return; }
+            if (galResultsAt(img, h)) { st.results++; galTickFix(h, galDoorKinds.get(h), galKindDone.get(key), false); if (old) { old.remove(); galMarkPlace(img); } return; }
             const chip = galChipEl(img, h);
             if (!chip) return;
             st.drawn++;
+            chips.add(h);
             galRemember(h);
             galMarkPlace(img);
         });
         dbg('gallery chips pass', st);
+        return chips;
     }
 
     // Galleries not on here yet: each door area's kind is still read (the counts that decide need it); nothing is drawn.

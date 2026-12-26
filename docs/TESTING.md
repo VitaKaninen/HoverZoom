@@ -390,6 +390,8 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   `?fails=` 2 requests (`/many/` on `test-server.py`; the picture and its diagnosis), then load. Expect `the full size did
   not answer, asked again in 30 s`, then `✓ full size` ~32 s later with nothing pressed. Refusal counts live in the
   server and lists in `sessionStorage`: restart the server (or rename the pictures) and clear it for another run.
+- `test-pages/door-cats.html`: ticks only where a chip is. `.cat` tiles and a text link → `cat-page.html` (more galleries),
+  `.result` tiles → `/counted`; `__marks()` = chip / tick per tile, `__stored()` = the seen and visited lists (`cats-shim.js`).
 - `test-pages/door-counted.html`: remembered counts. 12 doors to `/counted?g=N` (`test-server.py`; `/counted-set?n=22` changes
   them, `/counted-reads` lists reads since the last call, `f` = frame). `?tall` (not at the bottom, idle reads run), `?rest` (6 of
   16 mount later), `?new` (a 13th door first). `__away(days)` then navigate = a new tab days later; `__known()` = the store;

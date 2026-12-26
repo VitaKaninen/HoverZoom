@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Categories and galleries</title>
+<!-- Ticks only where a chip is (docs/GALLERY.md): .cat tiles lead to a page of more galleries, .result tiles to galleries. The text link opens a category with no thumbnail press. -->
+<style>
+  :root { color-scheme: dark }
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .results, .cats { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 40px; }
+  img { width: 160px; height: 120px; display: block; }
+  a { color: #89b4fa; }
+</style>
+<p><a id="t1" href="cat-page.html?c=1">category 1 (text link)</a></p>
+<div class="cats">
+  <div class="cat"><a id="c1" href="cat-page.html?c=1"><img src="/many/cat1.jpg?w=800&amp;h=600"></a></div>
+  <div class="cat"><a id="c2" href="cat-page.html?c=2"><img src="/many/cat2.jpg?w=800&amp;h=600"></a></div>
+  <div class="cat"><a id="c3" href="cat-page.html?c=3"><img src="/many/cat3.jpg?w=800&amp;h=600"></a></div>
+  <div class="cat"><a id="c4" href="cat-page.html?c=4"><img src="/many/cat4.jpg?w=800&amp;h=600"></a></div>
+</div>
+<div class="results">
+  <div class="result"><a id="g1" href="/counted?g=1"><img src="/many/cdoor1.jpg?w=800&amp;h=600"></a></div>
+  <div class="result"><a id="g2" href="/counted?g=2"><img src="/many/cdoor2.jpg?w=800&amp;h=600"></a></div>
+  <div class="result"><a id="g3" href="/counted?g=3"><img src="/many/cdoor3.jpg?w=800&amp;h=600"></a></div>
+</div>
+<script src="cats-shim.js"></script>
+<script src="../Hover-Zoom.user.js"></script>

@@ -1682,6 +1682,15 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('arrival: a results verdict that is a gallery keeps it', af('results', 'gallery'), 'keep gallery');
     eq('arrival: agreement and unknown change nothing', [af('gallery', 'gallery'), af('results', 'results'), af('none', null)], [null, null, null]);
 }
+// ---- stored ticks: when a link's may be dropped (v0.587.0).
+{
+    const at = srcLf.indexOf('    function tickDrop(');
+    const td = new Function(srcLf.slice(at, srcLf.indexOf('\n    }\n', at) + 7) + NL + 'return tickDrop;')();
+    eq('ticks: the live page is results or a video page: dropped', [td('results', '', true, false), td('video', '', true, false)], [true, true]);
+    eq('ticks: the live page is a gallery or unknown: kept', [td('gallery', '', true, false), td(null, '', true, false)], [false, false]);
+    eq('ticks: read from afar, its own read and its area must agree', [td('results', 'results', false, false), td('results', 'gallery', false, false), td(undefined, 'results', false, false)], [true, false, false]);
+    eq('ticks: a link pictures were saved from is never dropped', [td('results', '', true, true), td('results', 'results', false, true)], [false, false]);
+}
 // ---- the memory keep: distance from the user, and the horizon a run stops at (v0.420.0).
 {
     const fn = function (name) { const at = srcLf.indexOf('    function ' + name + '('); return srcLf.slice(at, srcLf.indexOf('\n    }\n', at) + 7); };
