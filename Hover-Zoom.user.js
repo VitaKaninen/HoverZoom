@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.591.0
+// @version      0.592.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -42,9 +42,8 @@
 (function () {
     'use strict';
 
-    // eatWatch()'s state: up here because hzShadow() can run during boot.
-    const eatRoots = new WeakSet(), eatSeen = new WeakSet(), EAT_TYPES = ['mousedown', 'click'];
-    let eatPre = false;
+    // Ad blockers drop click listeners whose own source holds this method's name (uBlock Origin on efukt.com): handlers call this. VIEWER.md E86.
+    function noDefault(e) { e.preventDefault(); }
 
     // ---- perf recorder: document.dispatchEvent(new CustomEvent('hover-zoom:perf', {detail: true | false | 'report'}))
     // Prints totals only — no URLs, no page names. See docs/TESTING.md "Perf recorder".
@@ -4223,27 +4222,7 @@
         r.append = function () { Array.prototype.forEach.call(arguments, no); return P.append.apply(this, arguments); };
         r.prepend = function () { Array.prototype.forEach.call(arguments, no); return P.prepend.apply(this, arguments); };
         drGuard(r);
-        eatWatch(r);
         return r;
-    }
-
-    // A press on our UI that the page swallows on its way in is delivered again, inside our root only. VIEWER.md E86.
-    function eatWatch(r) {
-        eatRoots.add(r);
-        EAT_TYPES.forEach(function (t) { r.addEventListener(t, function (e) { eatSeen.add(e); }, true); });
-    }
-    function eatFirst(e) { eatPre = e.cancelBubble; }
-    function eatLast(e) {
-        if (e.cancelBubble && !eatPre) return;      // one of our own window listeners took it
-        const path = e.composedPath(), t = path[0];
-        if (!t || !t.getRootNode || !eatRoots.has(t.getRootNode())) return;
-        if (e.type === 'click' && t.closest('input,select,textarea,label,a[href],summary')) return;      // the browser already acted on these
-        setTimeout(function () {
-            if (eatSeen.has(e) || !t.isConnected) return;
-            dbg('the page swallowed a ' + e.type + ' on our own control: delivered again', describeEl(t));
-            t.dispatchEvent(new MouseEvent(e.type, { bubbles: true, cancelable: true, composed: false, detail: e.detail, button: e.button, buttons: e.buttons,
-                clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
-        }, 0);
     }
 
     // Our UI is dark already: every sheet Dark Reader puts in one of our shadow roots is switched off, whenever it lands (user v0.560.0).
@@ -4555,8 +4534,8 @@
 
         dimEl = document.createElement('div');
         dimEl.className = 'dim';
-        dimEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        dimEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); dismiss(); }, true);
+        dimEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        dimEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); dismiss(); }, true);
         root.appendChild(dimEl);
 
         gripEl = document.createElement('div');
@@ -4607,56 +4586,56 @@
         blockEl.className = 'btn block';
         setTip(blockEl, 'Never preview this image');
         blockEl.textContent = '⊘';
-        blockEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        blockEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); togglePop(blockPopEl); }, true);
+        blockEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        blockEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); togglePop(blockPopEl); }, true);
 
         vidOffEl = document.createElement('span');
         vidOffEl.className = 'btn vidoff';
         setTip(vidOffEl, 'No clips in this tab');
         vidOffEl.appendChild(mkIcon(ICON_NOPLAY));
-        vidOffEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        vidOffEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); stopVideoPreviews(); }, true);
+        vidOffEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        vidOffEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); stopVideoPreviews(); }, true);
 
         aaEl = document.createElement('span');
         aaEl.className = 'btn aa';
         aaEl.textContent = 'AA';
-        aaEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        aaEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleSmoothing(); }, true);
+        aaEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        aaEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); toggleSmoothing(); }, true);
 
         retryEl = document.createElement('span');
         retryEl.className = 'btn retry';
         retryEl.appendChild(mkIcon(ICON_RETRY));
         setTip(retryEl, 'Retry');
-        retryEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        retryEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); tourShow(); }, true);
+        retryEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        retryEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); tourShow(); }, true);
 
         teachEl = document.createElement('span');
         teachEl.className = 'btn teach';
         teachEl.appendChild(mkIcon(ICON_FIND));
         setTip(teachEl, 'Show Hover Zoom where the full-size picture is');
-        teachEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        teachEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openTeach(); }, true);
+        teachEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        teachEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); openTeach(); }, true);
 
         fsEl = document.createElement('span');
         fsEl.className = 'btn fs';
         fsEl.appendChild(mkIcon(ICON_FULL));
         setTip(fsEl, 'Fullscreen');
-        fsEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        fsEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playKeepAt = Date.now(); toggleFull(); }, true);
+        fsEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        fsEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); playKeepAt = Date.now(); toggleFull(); }, true);
 
         xEl = document.createElement('span');
         xEl.className = 'btn xb';
         xEl.appendChild(mkIcon(ICON_CLOSE));
         setTip(xEl, 'Close');
-        xEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        xEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeByButton(); }, true);
+        xEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        xEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); closeByButton(); }, true);
 
         cornerXEl = document.createElement('span');
         cornerXEl.className = 'cx';
         cornerXEl.appendChild(mkIcon(['M12 1.8a10.2 10.2 0 1 1 0 20.4a10.2 10.2 0 1 1 0-20.4z', 'M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6']));
         setTip(cornerXEl, 'Close');
-        cornerXEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        cornerXEl.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeByButton(); }, true);
+        cornerXEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        cornerXEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); closeByButton(); }, true);
         box.appendChild(cornerXEl);
 
         buildZoomControl();
@@ -4683,13 +4662,13 @@
         const noBtn = document.createElement('button');
         noBtn.textContent = 'Cancel';
         noBtn.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); closePops();
+            noDefault(e); e.stopPropagation(); closePops();
         }, true);
         const yesBtn = document.createElement('button');
         yesBtn.className = 'go';
         yesBtn.textContent = 'Never preview it';
         yesBtn.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); closePops(); blockCurrent();
+            noDefault(e); e.stopPropagation(); closePops(); blockCurrent();
         }, true);
         acts.appendChild(noBtn);
         acts.appendChild(yesBtn);
@@ -5386,10 +5365,10 @@
         zinEl.spellcheck = false;
         zinEl.hidden = true;
         zvalEl.addEventListener('mousedown', function (e) {
-            e.preventDefault(); e.stopPropagation();
+            noDefault(e); e.stopPropagation();
         }, true);
         zvalEl.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); openZoomField();
+            noDefault(e); e.stopPropagation(); openZoomField();
         }, true);
         zinEl.addEventListener('mousedown', function (e) { e.stopPropagation(); }, true);
         zinEl.addEventListener('blur', function () { closeZoomField(true); });
@@ -5423,7 +5402,7 @@
         zinEl.select();
     }
 
-    // The window swallows presses (onBoxDown preventDefaults), so `blur` never fires on its own:
+    // The window swallows presses (onBoxDown cancels the default), so `blur` never fires on its own:
     // a press outside the readout, or the pointer leaving, is what commits. True when it closed the field.
     function commitZoomField(e) {
         if (!zinEl || zinEl.hidden) return false;
@@ -5485,9 +5464,9 @@
         b.className = 'vbtn';
         b.appendChild(mkIcon(icon));
         if (tip) setTip(b, tip);
-        b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+        b.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
         b.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); onClick(); showBar();
+            noDefault(e); e.stopPropagation(); onClick(); showBar();
         }, true);
         return b;
     }
@@ -5527,9 +5506,9 @@
         vrateEl.className = 'vrate';
         vrateEl.textContent = '100%';
         setTip(vrateEl, 'Speed');
-        vrateEl.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+        vrateEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
         vrateEl.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); toggleRateMenu(); showBar();
+            noDefault(e); e.stopPropagation(); toggleRateMenu(); showBar();
         }, true);
         buildRateMenu();
 
@@ -5717,7 +5696,7 @@
             o.dataset.rate = String(r);
             o.textContent = Math.round(r * 100) + '%';
             o.addEventListener('click', function (e) {
-                e.preventDefault(); e.stopPropagation(); setRate(r); closeRateMenu(); showBar();
+                noDefault(e); e.stopPropagation(); setRate(r); closeRateMenu(); showBar();
             }, true);
             ratePopEl.appendChild(o);
         });
@@ -5733,8 +5712,8 @@
         rateInEl.addEventListener('mousedown', function (e) { e.stopPropagation(); }, true);
         rateInEl.addEventListener('keydown', function (e) {
             e.stopPropagation();                    // onPinKey is capture on window
-            if (e.key === 'Enter') { commitRateField(); e.preventDefault(); }
-            else if (e.key === 'Escape') { closeRateMenu(); e.preventDefault(); }
+            if (e.key === 'Enter') { commitRateField(); noDefault(e); }
+            else if (e.key === 'Escape') { closeRateMenu(); noDefault(e); }
         }, true);
         const pct = document.createElement('span');
         pct.textContent = '%';
@@ -7327,7 +7306,7 @@
     function buildPop() {
         const d = document.createElement('div');
         d.className = 'pop';
-        d.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
+        d.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
         return d;
     }
 
@@ -7385,7 +7364,7 @@
             o.className = 'item';
             o.textContent = it[0];
             o.addEventListener('click', function (e) {
-                e.preventDefault(); e.stopPropagation();
+                noDefault(e); e.stopPropagation();
                 const url = view && view.url;
                 closePops();
                 if (url) it[1](url);
@@ -7973,7 +7952,7 @@
         d.className = 'pop teachpop';
         d.addEventListener('mousedown', function (e) {
             const t = e.composedPath ? e.composedPath()[0] : e.target;
-            if (!t || t.tagName !== 'INPUT') e.preventDefault();      // the field must still take focus
+            if (!t || t.tagName !== 'INPUT') noDefault(e);      // the field must still take focus
             e.stopPropagation();
         }, true);
         popHead(d, 'Where is the full-size picture?',
@@ -7988,16 +7967,16 @@
         teachInEl.placeholder = 'Paste the picture’s address';
         teachInEl.addEventListener('keydown', function (e) {
             e.stopPropagation();
-            if (e.key === 'Enter') { e.preventDefault(); teachSubmit(); }
-            else if (e.key === 'Escape') { e.preventDefault(); closePops(); layout(); }
+            if (e.key === 'Enter') { noDefault(e); teachSubmit(); }
+            else if (e.key === 'Escape') { noDefault(e); closePops(); layout(); }
         });
-        teachInEl.addEventListener('dragover', function (e) { e.preventDefault(); });
+        teachInEl.addEventListener('dragover', function (e) { noDefault(e); });
         teachInEl.addEventListener('drop', function (e) {
             const dt = e.dataTransfer;
             const v = dt && ((dt.getData('text/uri-list') || '').split(/\r?\n/).filter(function (l) { return l && l[0] !== '#'; })[0] ||
                 dt.getData('text/plain'));
             if (!v) return;
-            e.preventDefault();
+            noDefault(e);
             teachInEl.value = v.trim();
             teachSubmit();
         });
@@ -8011,13 +7990,13 @@
         teachNoEl = document.createElement('button');
         teachNoEl.textContent = 'Cancel';
         teachNoEl.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); closePops(); layout();
+            noDefault(e); e.stopPropagation(); closePops(); layout();
         }, true);
         teachGoEl = document.createElement('button');
         teachGoEl.className = 'ok';
         teachGoEl.textContent = 'Use it';
         teachGoEl.addEventListener('click', function (e) {
-            e.preventDefault(); e.stopPropagation(); teachSubmit();
+            noDefault(e); e.stopPropagation(); teachSubmit();
         }, true);
         acts.appendChild(teachNoEl);
         acts.appendChild(teachGoEl);
@@ -8161,7 +8140,7 @@
     // Placing happens on the PRESS, so by the time a click arrives the window is already placed and there is nothing left f...
     function onBoxClick(e) {
         if (isBoxControl(e.target)) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
     }
 
@@ -8184,7 +8163,7 @@
         hideTip();
         tap = null;
         if (commitZoomField(e)) {       // a press away from the zoom box only closes it, as for the number boxes
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             swallowNextClick = true;
             return;
@@ -8202,7 +8181,7 @@
             return;
         }
 
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
         if (!view) return;
         swallowNextClick = true;    // the click half of this press is ours too
@@ -8300,7 +8279,7 @@
             // document-level Escape below it would cancel the whole preview.
             if (zinEl && !zinEl.hidden && (e.key === 'Escape' || e.key === 'Enter')) {
                 closeZoomField(e.key === 'Enter');
-                e.preventDefault();
+                noDefault(e);
                 e.stopPropagation();
             }
             return;
@@ -8309,12 +8288,12 @@
         // wherever the focus happens to be. One press must not close both.
         if (e.key === 'Escape' && panelHost) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;   // leave browser/page chords alone
-        if (e.key === 'Escape' && isOpen(bytesPopEl)) { closePops(); e.preventDefault(); e.stopPropagation(); return; }
+        if (e.key === 'Escape' && isOpen(bytesPopEl)) { closePops(); noDefault(e); e.stopPropagation(); return; }
         // Fullscreen is the layer above the pin, so Escape leaves it first. The browser eats the
         // key itself when the API is what put us there; this covers the maximise fallback.
         if (e.key === 'Escape' && fullActive()) {
             if (galScreen) galScreenLeave(); else toggleFull();
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             return;
         }
@@ -8333,7 +8312,7 @@
             case '0': playPause('zoom'); zoomCentre(view.fitScale); break;
             default: handled = false;
         }
-        if (handled) { e.preventDefault(); e.stopPropagation(); }
+        if (handled) { noDefault(e); e.stopPropagation(); }
     }
 
     // A wheel over a PLACED window is the window's; anywhere else, and in every other state, it is the page's.
@@ -8341,7 +8320,7 @@
         if (!view || !placed) return;
         if (panelOwns(e)) return;
         if (!pointInPreview(e.clientX, e.clientY)) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
         const f = 1 + WHEEL_ZOOM_STEP / 100;
         playPause('zoom');
@@ -9925,7 +9904,7 @@
         if (placed) return false;       // hands the press to the browser; see above
         if (!active && !view) return false;
         dismiss();
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
         if (e.button === 2) swallowMenuAt = Date.now();
         return true;
@@ -10162,7 +10141,7 @@
             setTip(bigChipEl, 'Preview it anyway — the page already shows this picture as large as a preview would be');
             ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick'].forEach(function (t) {
                 bigChipEl.addEventListener(t, function (e) {
-                    e.preventDefault();
+                    noDefault(e);
                     e.stopPropagation();
                     if (t === 'mousedown' && e.button === 0) bigChipOpen();
                 });
@@ -10385,7 +10364,7 @@
         return true;
     }
     function midClaim(e) {
-        e.preventDefault();         // no autoscroll
+        noDefault(e);         // no autoscroll
         e.stopImmediatePropagation();
         claimClick();
         midSaveAt = Date.now();
@@ -10419,10 +10398,9 @@
     // The click half of that press: a hover preview lets it through to the link underneath, which would open a tab.
     function midSaveClick(e) {
         if (e.button !== 1 || Date.now() - midSaveAt > MENU_CLAIM_MS) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
     }
-    EAT_TYPES.forEach(function (t) { CAP_TARGET.addEventListener(t, eatFirst, true); });      // before every other window listener of ours
     CAP_TARGET.addEventListener('mousedown', function (e) { galInfoPress(e); }, true);      // first of all: a press that closes the ⓘ box reaches nothing else
     CAP_TARGET.addEventListener('mousedown', function (e) { missPress(e); actPress(); }, true);       // records only: never stops or prevents
     ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { CAP_TARGET.addEventListener(t, function (e) { galInfoAfter(e); }, true); });
@@ -10443,7 +10421,7 @@
         lastUserAct = Date.now();
         pressHeld = true;
         if (e.button === 2 && placed && dimEl && e.composedPath && e.composedPath()[0] === dimEl) {
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             claimClick();
             swallowMenuAt = Date.now();     // off the window, a right press closes it; no menu
@@ -10461,7 +10439,7 @@
             const onIt = pointInPreview(e.clientX, e.clientY);
             place();
             // On the preview, the browser's menu is for the picture: let it come. Off it, it is not.
-            if (!onIt) { e.preventDefault(); e.stopPropagation(); swallowMenuAt = Date.now(); }
+            if (!onIt) { noDefault(e); e.stopPropagation(); swallowMenuAt = Date.now(); }
             return;
         }
         if (!placed && (e.button === 0 || e.button === 2) && pressPinsPreview(e)) {
@@ -10477,14 +10455,14 @@
     CAP_TARGET.addEventListener('click', function (e) {
         if (swallowNextClick) {
             swallowNextClick = false;
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             boxTap(e);      // onBoxClick never sees this one; the stop above is on `window`
             return;
         }
         if (dimEl && dimEl.classList.contains('catch') && e.composedPath &&
             e.composedPath()[0] === dimEl) {
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             dismiss();
             return;
@@ -10498,13 +10476,13 @@
         const ours = swallowMenuAt && Date.now() - swallowMenuAt <= MENU_CLAIM_MS;
         swallowMenuAt = 0;
         if (!ours && shownFromBytes() && e.composedPath && e.composedPath()[0] === mediaEl) {
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             openBytesPop(e.clientX, e.clientY);
             return;
         }
         if (!ours) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
     }, true);
     // The three slider flags are armed on `mousedown` and disarmed on `change` — but a press that
@@ -10553,7 +10531,7 @@
             lastUserAct = Date.now();       // the close this causes is not a player's; see E62
             place();
             tourNav(dir, e.repeat, true);
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             return;
         }
@@ -10616,7 +10594,7 @@
     }, true);
 
     // → / ← with nothing open is ▶ / ◀ on the widget. Bubble phase on window, so a page that handles
-    // the key itself — preventDefault or stopPropagation — keeps it.
+    // the key itself — cancelled or stopped — keeps it.
     const KEY_START_BUSY = /^(INPUT|SELECT|TEXTAREA|VIDEO|AUDIO|IFRAME)$/;
     window.addEventListener('keydown', function (e) {
         const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -10628,7 +10606,7 @@
         if (ae && (KEY_START_BUSY.test(ae.tagName) || ae.isContentEditable ||
             /^(slider|tab|listbox|menu|menuitem|grid|radiogroup|spinbutton)$/.test(ae.getAttribute('role') || ''))) return;
         if (twCount() < 2) return;
-        e.preventDefault();
+        noDefault(e);
         tourFromStart(dir);
     });
 
@@ -12437,9 +12415,9 @@
         is.appendChild(b.__icon);
         b.appendChild(rs);
         b.appendChild(is);
-        b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playToggle(); }, true);
-        b.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); hideTip(); playAsk(b); });
+        b.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        b.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); playToggle(); }, true);
+        b.addEventListener('contextmenu', function (e) { noDefault(e); e.stopPropagation(); hideTip(); playAsk(b); });
         playBtns.push(b);
         playSync();
         return b;
@@ -12469,7 +12447,7 @@
         veil.className = 'veil';
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (ty) {
             veil.addEventListener(ty, function (e) {
-                e.preventDefault();
+                noDefault(e);
                 e.stopPropagation();
                 if (ty === 'mousedown') box.hidden = true;      // the veil stays until the release: removed now, the click lands on the page
                 if (ty === 'mouseup') setTimeout(playAskClose, 60);
@@ -12499,10 +12477,10 @@
         inp.addEventListener('input', keep);
         inp.addEventListener('keydown', function (e) {
             e.stopPropagation();
-            if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); keep(); playAskClose(); }
+            if (e.key === 'Enter' || e.key === 'Escape') { noDefault(e); keep(); playAskClose(); }
         });
-        x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
-        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); playAskClose(); });
+        x.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); });
+        x.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); playAskClose(); });
         box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
         box.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
         [a, inp, b, x].forEach(function (n) { box.appendChild(n); });
@@ -12735,7 +12713,7 @@
         const dim = document.createElement('div');
         dim.className = 'dim';
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (t) {
-            dim.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+            dim.addEventListener(t, function (e) { noDefault(e); e.stopPropagation(); }, { passive: false });
         });
         root.appendChild(dim);
         const lines = document.createElement('div');
@@ -12763,8 +12741,8 @@
             const b = document.createElement('button');
             b.textContent = text;
             if (cls) b.className = cls;
-            b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
-            b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); act(); });
+            b.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); });
+            b.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); act(); });
             return b;
         };
         if (kind === 'gal') {
@@ -12785,7 +12763,7 @@
             old: hzGet(kind === 'tw' ? DOCK_KEY : GAL_ANCHOR_KEY, ''), asp: kind === 'gal' ? galFly.asp : 0 };
         mv.keys = function (e) {
             if (e.key !== 'Enter' && e.key !== 'Escape') return;
-            e.preventDefault();
+            noDefault(e);
             e.stopImmediatePropagation();
             moveEnd(e.key === 'Enter');
         };
@@ -12931,8 +12909,8 @@
         const dlb = document.createElement('span'), dlRingEl = dlRing();
         dlb.className = 'vbtn dlb';
         dlb.appendChild(dlRingEl);
-        dlb.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
-        dlb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hideTip(); dlWinToggle(e); }, true);
+        dlb.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
+        dlb.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); hideTip(); dlWinToggle(e); }, true);
         row.appendChild(dlb);
         row.appendChild(load);
         const pageRow = document.createElement('div');
@@ -12950,7 +12928,7 @@
         tw = { host: host, box: box, pageRow: pageRow, pgNum: pgNum, prev: prev, count: count, num: num, dup: dup, dead: deadEl, next: next, dl: dlb, dlRing: dlRingEl, load: load, dock: null, rect: null, near: false };
         // A pointer already resting where the widget appears sends no mousemove, only this.
         host.addEventListener('mouseover', function (e) { twNear(e.clientX, e.clientY); });
-        host.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); galMenuShow(e.clientX, e.clientY); });
+        host.addEventListener('contextmenu', function (e) { noDefault(e); e.stopPropagation(); galMenuShow(e.clientX, e.clientY); });
         count.addEventListener('click', function () { twAsk('pic'); });
         pgNum.addEventListener('click', function () { twAsk('page'); });
         document.body.appendChild(host);
@@ -13425,7 +13403,7 @@
     // the browse; over a preview it zooms (a hover one is pinned first); anywhere else the page scrolls and a pinned preview goes.
     function twWheel(e) {
         if (!e.deltaY) return;
-        if (galMenuEl && !galMenuEl.hidden && e.composedPath().indexOf(galMenuEl) >= 0) { e.preventDefault(); e.stopImmediatePropagation(); return; }    // our menu: the page behind stays put, as under the widgets
+        if (galMenuEl && !galMenuEl.hidden && e.composedPath().indexOf(galMenuEl) >= 0) { noDefault(e); e.stopImmediatePropagation(); return; }    // our menu: the page behind stays put, as under the widgets
         if (tw) twNear(e.clientX, e.clientY);
         if (e.ctrlKey || panelOwns(e)) return;
         const up = !!view && !!box && box.classList.contains('on');
@@ -13433,7 +13411,7 @@
             if (!up) return;
             if (pointInPreview(e.clientX, e.clientY) || (!placed && active && e.target instanceof Node && active.contains(e.target))) {
                 if (placed) return;     // onPinWheel zooms it
-                e.preventDefault();
+                noDefault(e);
                 e.stopImmediatePropagation();
                 place(true);
                 const f = 1 + WHEEL_ZOOM_STEP / 100;
@@ -13443,7 +13421,7 @@
             if (placed && !galCur) { lastUserAct = Date.now(); dismiss(); }    // the page scrolls; in a gallery galWheel eats it
             return;
         }
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();       // the tip's own wheel listener never sees this one
         twWheelStep(e);
     }
@@ -13565,7 +13543,7 @@
     window.addEventListener('mousedown', function (e) {
         const t = twTyping;
         if (!t || e.composedPath().indexOf(t.input) >= 0) return;      // only the field itself: its row beside it is "away" (user)
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
         twAskEatUntil = Date.now() + 1500;
         twAskEnd(t.input.value !== t.start);
@@ -13573,7 +13551,7 @@
     ['mouseup', 'click', 'auxclick', 'contextmenu'].forEach(function (type) {
         window.addEventListener(type, function (e) {
             if (Date.now() > twAskEatUntil) return;
-            e.preventDefault();
+            noDefault(e);
             e.stopImmediatePropagation();
             if (type !== 'mouseup') twAskEatUntil = 0;
         }, true);
@@ -13583,8 +13561,8 @@
     window.addEventListener('keydown', function (e) {
         if (!twTyping || e.composedPath()[0] !== twTyping.input) return;
         e.stopImmediatePropagation();
-        if (e.key === 'Enter') { e.preventDefault(); twAskEnd(true); }
-        else if (e.key === 'Escape') { e.preventDefault(); twAskEnd(false); }
+        if (e.key === 'Enter') { noDefault(e); twAskEnd(true); }
+        else if (e.key === 'Escape') { noDefault(e); twAskEnd(false); }
     }, true);
 
     // Picture k: there, or the furthest one loaded when it is not yet; past the end, more is asked for so the next try reaches further.
@@ -18094,7 +18072,7 @@
                 b.appendChild(mkIcon(dir < 0 ? ICON_PREV : ICON_NEXT));
                 void text;
                 b.addEventListener('mousedown', function (e) {
-                    e.preventDefault();
+                    noDefault(e);
                     e.stopPropagation();
                     if (e.button === 0 && b.classList.contains('faint') && cls === 'pg' && dir > 0) { if (galStepG && galEndless()) galRowStep(1); else galNoMore(); return; }
                     if (e.button !== 0 || b.classList.contains('faint')) return;
@@ -18116,7 +18094,7 @@
                 x.hidden = true;
                 x.textContent = '✕';
                 wTip(x, 'Close the gallery');
-                x.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) galHide('hole'); });
+                x.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); if (e.button === 0) galHide('hole'); });
                 r.appendChild(x);
             }
             r.appendChild(s[nk]);
@@ -18137,7 +18115,7 @@
         });
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) {
             el.addEventListener(t, function (e) {
-                e.preventDefault();
+                noDefault(e);
                 e.stopPropagation();
                 if (t === 'mousedown' && !galEdit && e.button === 0 && moving('gal')) galEditDown(e);
                 if (t === 'contextmenu' && !galEdit && galFly) galMenuShow(e.clientX, e.clientY);
@@ -18951,7 +18929,7 @@
         };
         tab.addEventListener('mouseenter', tabTip);
         tabTip();
-        const eat = function (e) { e.preventDefault(); e.stopPropagation(); };
+        const eat = function (e) { noDefault(e); e.stopPropagation(); };
         lb.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galEndlessCycle(); });
         fk.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galFullStart(); });
         info.addEventListener('mousedown', function (e) { eat(e); if (e.button === 0) galInfoShow(info); });
@@ -19002,7 +18980,7 @@
         if (m && !m.hidden && (info ? galInfoEat : e.composedPath().indexOf(m) < 0)) {
             galInfoEat = false;
             galInfoUntil = Date.now() + 5000;     // the next press ends it sooner
-            e.preventDefault();
+            noDefault(e);
             e.stopImmediatePropagation();
             galMenuHide();
             return;
@@ -19011,7 +18989,7 @@
     }
     function galInfoAfter(e) {
         if (Date.now() > galInfoUntil) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
     }
 
@@ -19031,7 +19009,7 @@
         const set = galCur;
         if (!set || galLook || e.ctrlKey || panelOwns(e)) return;
         if (view && box && box.classList.contains('on') && pointInPreview(e.clientX, e.clientY)) return;    // twWheel pins a hover one, onPinWheel zooms
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
         if (placed) { lastUserAct = Date.now(); dismiss(); }
     }
@@ -19416,7 +19394,7 @@
             cell.classList.add('go');
             cell.addEventListener('click', function (e) {     // as on its own page: the picture's link
                 if (e.button !== 0 || (view && box && box.classList.contains('on'))) return;
-                e.preventDefault();
+                noDefault(e);
                 location.assign(p.item.link);
             });
         }
@@ -19493,7 +19471,7 @@
         set.el.className = 'set';
         set.shade.className = 'shade';
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick'].forEach(function (t) {
-            set.shade.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); });   // between pictures: nothing under it is reached
+            set.shade.addEventListener(t, function (e) { noDefault(e); e.stopPropagation(); });   // between pictures: nothing under it is reached
         });
         set.el.appendChild(set.shade);
         const saved = galList(GAL_SAVED_KEY);
@@ -20528,13 +20506,13 @@
             wTip(b, tip);
             if (fade) b.className = 'fd';
             b.addEventListener('mousedown', function (e) {
-                e.preventDefault();
+                noDefault(e);
                 e.stopPropagation();
                 galDlAt = e;
                 if (e.button === 0) act(b);
             });
             ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) {
-                b.addEventListener(t, function (e) { e.preventDefault(); e.stopPropagation(); });
+                b.addEventListener(t, function (e) { noDefault(e); e.stopPropagation(); });
             });
             (into || bar).appendChild(b);
             return b;
@@ -20981,7 +20959,7 @@
     // The site's last tab with downloads left: the browser asks whether to leave (they pause).
     function dlqLeaveAsk(e) {
         if (Date.now() - dlqNavAt < 3000 || !dlqBusyHere() || dlqOtherTabs()) return;
-        e.preventDefault();
+        noDefault(e);
         e.returnValue = '';
     }
 
@@ -21308,16 +21286,16 @@
             el.addEventListener(t, function (e) {
                 e.stopPropagation();
                 if (t === 'contextmenu') {
-                    e.preventDefault();
+                    noDefault(e);
                     const m = e.composedPath().find(function (n) { return n && n.__menu; });
                     if (m) m.__menu(e);
                     return;
                 }
-                if (t !== 'mousedown') { if (t !== 'click') e.preventDefault(); return; }
+                if (t !== 'mousedown') { if (t !== 'click') noDefault(e); return; }
                 if (e.button === 0 && dlWin && dlWin.menu && e.composedPath().indexOf(dlWin.menu) < 0) dlMenuHide();
                 const hit = e.composedPath().find(function (n) { return n && n.__act; });
-                if (hit) { e.preventDefault(); if (e.button === 0) hit.__act(e); return; }
-                if (drag && e.button === 0 && e.composedPath().indexOf(drag) >= 0) { e.preventDefault(); dlWinDrag(e); }
+                if (hit) { noDefault(e); if (e.button === 0) hit.__act(e); return; }
+                if (drag && e.button === 0 && e.composedPath().indexOf(drag) >= 0) { noDefault(e); dlWinDrag(e); }
             });
         });
     }
@@ -21596,7 +21574,7 @@
                 ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick'].forEach(function (t) {
                     m.addEventListener(t, function (e) {
                         if (t === 'mousedown') document.documentElement.setAttribute('data-userscript-click-claim', String(Date.now()));
-                        e.preventDefault();
+                        noDefault(e);
                         e.stopImmediatePropagation();
                         hideTip();
                         if (t === 'mousedown' && e.button === 0) dlWinShow(e, chip.__hzHref);
@@ -22209,7 +22187,7 @@
 
     // A press on the clicked picture: a click opens or closes the preview (twice: gallery fullscreen); dragged, it moves the picture with any attached strip, or from a corner resizes it (its own shape kept); both snap unless Ctrl is held, and the drop is saved.
     function galEditDown(e) {
-        e.preventDefault();
+        noDefault(e);
         e.stopPropagation();
         if (e.button !== 0 || !galFly) return;
         const edit = moving('gal');      // dragging and resizing only in move mode (user v0.556.0)
@@ -22324,7 +22302,7 @@
             withGalIcon(tx, text);
             it.appendChild(ck);
             it.appendChild(tx);
-            it.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) act(); });
+            it.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); if (e.button === 0) act(); });
             if (tip) setTip(it, tip);
             m.appendChild(it);
         };
@@ -22334,7 +22312,7 @@
         xb.className = 'x';
         xb.textContent = '✕';
         setTip(xb, 'Close this menu');
-        xb.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) { galMenuHide(); hideTip(); } });
+        xb.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); if (e.button === 0) { galMenuHide(); hideTip(); } });
         m.appendChild(xb);
         if (galCur || (galMarksHere() && galSiteOn())) {
             label('Galleries');
@@ -22378,7 +22356,7 @@
             hd.className = 'hd ' + c;
             hd.__hzCorner = c;
             hd.addEventListener('mousedown', galEditDown);
-            hd.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
+            hd.addEventListener('contextmenu', function (e) { noDefault(e); e.stopPropagation(); });
             return hd;
         });
         const pair = function (cls, label, yes, no, act) {
@@ -22392,7 +22370,7 @@
                 setTip(x, b[2]);
                 x.addEventListener('mousedown', function (e) {
                     if (e.button !== 0) return;
-                    e.preventDefault();
+                    noDefault(e);
                     e.stopPropagation();
                     act(b[3]);
                 });
@@ -22404,14 +22382,14 @@
         galEndlessBuild(pw, href);
         el.addEventListener('mousedown', function (e) {
             if (e.button !== 0 && e.button !== 1) return;
-            e.preventDefault();         // middle too: no autoscroll, and galMidEat eats its click
+            noDefault(e);         // middle too: no autoscroll, and galMidEat eats its click
             e.stopPropagation();
             if (e.button === 0) { galEditDown(e); return; }
             galMidAt = Date.now();
             galHide('middle');
         });
         el.addEventListener('contextmenu', function (e) {
-            e.preventDefault();
+            noDefault(e);
             e.stopPropagation();
             if (!galEdit) galMenuShow(e.clientX, e.clientY);
         });
@@ -22677,7 +22655,7 @@
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick'].forEach(function (t) {
             m.addEventListener(t, function (e) {
                 if (t === 'mousedown') document.documentElement.setAttribute('data-userscript-click-claim', String(Date.now()));
-                e.preventDefault();
+                noDefault(e);
                 e.stopImmediatePropagation();
                 hideTip();
                 if (t !== 'mousedown' || e.button !== 0 || !m.__hzHref || !m.__hzImg) return;
@@ -22687,7 +22665,7 @@
             }, true);
         });
         m.addEventListener('contextmenu', function (e) {
-            e.preventDefault();
+            noDefault(e);
             e.stopImmediatePropagation();
             hideTip();
             chipAsk(m);
@@ -22767,7 +22745,7 @@
         box.className = 'box';
         ['mousedown', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu', 'wheel'].forEach(function (ty) {
             veil.addEventListener(ty, function (e) {
-                e.preventDefault();
+                noDefault(e);
                 e.stopPropagation();
                 if (e.button === 2 && Date.now() - t0 < 400) return;      // the opening right press's own release
                 if (ty === 'mousedown') box.hidden = true;      // the veil stays until the release: removed now, the click lands on the page
@@ -22781,8 +22759,8 @@
             b.className = cls;
             b.textContent = text;
             b.tabIndex = 0;
-            b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
-            b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+            b.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); });
+            b.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); fn(); });
             return b;
         };
         const go = mk('bt go', 'Clear', function () {
@@ -22794,11 +22772,11 @@
         const x = mk('x', '✕', chipAskClose);
         setTip(x, 'Close');
         box.addEventListener('mousedown', function (e) { e.stopPropagation(); });
-        box.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); });
+        box.addEventListener('contextmenu', function (e) { noDefault(e); e.stopPropagation(); });
         box.addEventListener('keydown', function (e) {
             e.stopPropagation();
-            if (e.key === 'Escape') { e.preventDefault(); chipAskClose(); }
-            else if (e.key === 'Enter' && (e.composedPath()[0] === go || e.composedPath()[0] === no)) { e.preventDefault(); e.composedPath()[0].click(); }
+            if (e.key === 'Escape') { noDefault(e); chipAskClose(); }
+            else if (e.key === 'Enter' && (e.composedPath()[0] === go || e.composedPath()[0] === no)) { noDefault(e); e.composedPath()[0].click(); }
         });
         [a, go, no, x].forEach(function (n) { box.appendChild(n); });
         sr.appendChild(veil);
@@ -22942,7 +22920,7 @@
     function galMidEat(e) {
         const at = e.button === 1 ? galMidAt : e.button === 0 ? galLeftAt : 0;
         if (!at || Date.now() - at > 1000) return;
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
     }
 
@@ -23038,7 +23016,7 @@
 
     // A click on a tick or a saved disc: the link is no longer seen, visited or saved-from, and its marks go.
     function galMarkClear(m, e) {
-        e.preventDefault();
+        noDefault(e);
         e.stopImmediatePropagation();
         hideTip();
         const h = m.__hzHref;
@@ -23197,7 +23175,7 @@
             pill.addEventListener(t, function (e) {
                 const t0 = e.composedPath()[0];
                 if (t0 !== pill && t0 !== box) return;
-                e.preventDefault();
+                noDefault(e);
                 e.stopImmediatePropagation();
             }, true);
         });
@@ -24614,10 +24592,10 @@
             if (e.composedPath().some(function (n) { return n.nodeType === 1 && n.hasAttribute(GAL_PILL); })) return;   // our marks act on their own
             const plain = e.button === 1 && cfg.galleryMiddle && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
             if (plain && !CAPTCHA_HERE && siteEnabled() && galSiteOn()) {
-                if (e.target === galHost && galCur) { e.preventDefault(); return; }
+                if (e.target === galHost && galCur) { noDefault(e); return; }
                 const door = doorAt(e.target, e.clientX, e.clientY), href = door && galLinkOf(door);
                 if (href && !galResultsAt(door, href)) {     // a door to a gallery, anywhere: peek at its pictures. See P17.
-                    e.preventDefault();
+                    noDefault(e);
                     e.stopImmediatePropagation();
                     galMidAt = Date.now();
                     galPeek = true;
@@ -24629,7 +24607,7 @@
             if (galLook) { galHide('look'); return; }
             const H = galHole;
             if (H && e.target !== galHost && !ours(e.target) && !pointInPreview(e.clientX, e.clientY) && e.clientX >= H.x && e.clientX <= H.x + H.w && e.clientY >= H.y && e.clientY <= H.y + H.h) {
-                e.preventDefault();         // the original card: closes, and its link is not followed
+                noDefault(e);         // the original card: closes, and its link is not followed
                 e.stopImmediatePropagation();
                 galLeftAt = Date.now();
                 galHide('hole');
@@ -24647,11 +24625,11 @@
             const step = { ArrowRight: 1, ']': 1, ArrowLeft: -1, '[': -1 }[e.key];
             if (placed && (step || /^Arrow(Up|Down)$/.test(e.key))) return;     // onPinKey, as on a page
             if (pg) {
-                e.preventDefault();
+                noDefault(e);
                 e.stopImmediatePropagation();
                 twPageBtn(pg);
             } else if (step && !e.repeat && !(view && box && box.classList.contains('on'))) {     // a hover preview: the document's listener pins it and steps from it
-                e.preventDefault();
+                noDefault(e);
                 e.stopImmediatePropagation();
                 twPress(step);
             }
@@ -24965,7 +24943,7 @@
 
         // Text and controls keep their own press; everything else — padding, gaps, the row
         // background, the panel itself — moves the window. Only the drag path calls
-        // preventDefault(), so selecting and copying the text still works normally.
+        // cancelling it, so selecting and copying the text still works normally.
         const TEXTY = 'label,p,h3,span,b,.hint,.listdesc,.listhead,.listex,' +
             '.empty,.guide,.auto';
 
@@ -24992,7 +24970,7 @@
         function startPanelDrag(e) {
             if (e.button !== 0) return;
             if (!dragBg(e)) return;
-            e.preventDefault();
+            noDefault(e);
             const r = panel.getBoundingClientRect();
             const ox = e.clientX - r.left, oy = e.clientY - r.top;
             const move = function (ev) {
@@ -25044,7 +25022,7 @@
                 if (n.scrollHeight > n.clientHeight + 1 &&
                     (down ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
             }
-            e.preventDefault();
+            noDefault(e);
         }, { passive: false });
         panel.appendChild(body);
 
@@ -25368,7 +25346,7 @@
             });
             // Enter fires `change` on its own, but leaves the caret sitting in the box.
             el.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+                if (e.key === 'Enter') { noDefault(e); el.blur(); }
             });
             return { el: el, row: row(labelText, hintText, el) };
         }
@@ -25478,7 +25456,7 @@
                         render();
                     }
                     inp.addEventListener('keydown', function (ev) {
-                        if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+                        if (ev.key === 'Enter') { noDefault(ev); commit(); }
                     });
                     inp.addEventListener('blur', commit);
                 });
@@ -25548,10 +25526,10 @@
             addBtn.addEventListener('click', function () { add(input.value); });
             cur.addEventListener('click', function () { add(pageHost()); });
             input.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); add(input.value); }
+                if (e.key === 'Enter') { noDefault(e); add(input.value); }
             });
             ms.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); add(input.value); }
+                if (e.key === 'Enter') { noDefault(e); add(input.value); }
             });
 
             wrap.appendChild(addRow);
@@ -25652,7 +25630,7 @@
 
             addBtn.addEventListener('click', function () { add(input.value); });
             input.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); add(input.value); }
+                if (e.key === 'Enter') { noDefault(e); add(input.value); }
             });
 
             if (opts.addCurrentLabel) {
@@ -25710,7 +25688,7 @@
             textarea.addEventListener('blur', commitText);
             // Or the press blurs the textarea, commitText() closes it, and the click that follows
             // sees "not editing" and re-opens it — Done looks dead.
-            editBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            editBtn.addEventListener('mousedown', function (e) { noDefault(e); });
             editBtn.addEventListener('click', function () {
                 if (editing()) { commitText(); } else { openText(); }
             });
@@ -26019,7 +25997,7 @@
                 el.value = cfg[key];
                 persist();
             });
-            el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+            el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { noDefault(e); el.blur(); } });
             return el;
         }
 
@@ -26236,7 +26214,7 @@
         };
         dirIn.addEventListener('input', syncDir);
         dirIn.addEventListener('change', function () { cfg.saveFolder = dirIn.value.trim(); cfg.saveFolderAsked = true; persist(); syncDir(); });
-        dirIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); dirIn.blur(); } });
+        dirIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { noDefault(e); dirIn.blur(); } });
         dirWrap.appendChild(dirHead);
         dirWrap.appendChild(dirIn);
         dirWrap.appendChild(dirEx);
@@ -26296,7 +26274,7 @@
         }
         tplIn.addEventListener('input', syncTpl);
         tplIn.addEventListener('change', function () { cfg.saveNameTemplate = tplIn.value.trim() || DEFAULTS.saveNameTemplate; if (!tplIn.value.trim()) tplIn.value = cfg.saveNameTemplate; persist(); syncTpl(); });
-        tplIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tplIn.blur(); } });
+        tplIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { noDefault(e); tplIn.blur(); } });
         ren.el.addEventListener('change', syncTpl);
         syncTpl();
 
@@ -26750,8 +26728,6 @@
     // Scroll and drag are not written as they happen; the snapshot at unload carries them.
     window.addEventListener('pagehide', savePanelState);
     restorePanelState();
-
-    EAT_TYPES.forEach(function (t) { CAP_TARGET.addEventListener(t, eatLast, true); });      // after every other window listener of ours
 
     dbg('loaded', {
         version: version(),

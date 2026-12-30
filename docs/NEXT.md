@@ -7,12 +7,10 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **2026-12-30, v0.590.0–v0.591.0 (`E86`): both ✕ dead on a pinned preview on efukt.com's GIF page; clicking away works. NOT
-  FIXED.** v0.590.0 (swallowed presses delivered again) did not help the user, who runs an ad blocker and NoScript there, so the
-  page's pop-up script may never run. Claude is refused that site: do not route around. Ruled out on `lone-gif.html`
-  (Chromium only): ✕ over the picture, ✕ over arrow strips on the picture. **Waiting on the user:** the output of
-  `docs/click-check.js` on that page. Keep v0.590.0's fix only if the report, or another site, shows a swallowed press.
-  Built v0.591.0 as asked: close border and flight only on grid pages, border under our windows.
+- **Handoff 2026-12-30 (session past 313k; built v0.590.0–v0.592.0, committed and pushed; nothing half-done).** Both ✕ dead on efukt.com with the ad blocker on (user): uBlock Origin's rule dropped our click
+  listeners (`E86`), fixed and checked on `lone-gif.html?aeld=…`. Close border and flight only on grid pages, border under our
+  windows (`E83`). **Next:** the user's word that ✕ works on the site (Claude is refused it). The sibling scripts name
+  the method in their click handlers too and would lose them on such a site; not changed. **Last asked:** whether to change them; no reply yet.
 - **2026-12-30, v0.589.0.** User's rule: originals at once = as many as all arrive within 15 s, else one at a time (GALLERY.md
   "How many at once"); the small-picture check no longer downloads 3 whole originals first. Checked on `door-slow.html`,
   slow and fast line; not on the laptop, and the page browse's share (`plWorkers`) not run.

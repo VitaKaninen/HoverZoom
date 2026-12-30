@@ -1913,6 +1913,12 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('originals at once (user: all within 15 s): untimed 1, untimable 6, 1 s 10, 2 s 7, 7 s 2, 10 s 1, 40 s 1; the one waited on is one of them',
         [par(null, 0, null), par(null, 1, null), par(1000, 0, null), par(2000, 0, null), par(7000, 0, null), par(10000, 0, null), par(40000, 0, null), par(2000, 0, {}), par(10000, 0, {}), par(2000, 0, { cancelled: true })], [1, 6, 10, 7, 2, 1, 1, 6, 0, 7]);
 }
+// Ad blockers drop click listeners whose source names this method (E86): only noDefault() and the synced dock may.
+{
+    const word = 'prevent' + 'Default', dock0 = src.indexOf('// ==== us-dock begin'), dock1 = src.indexOf('// ==== us-dock end');
+    const own = src.slice(src.indexOf('(function () {'), dock0) + src.slice(dock1);
+    eq('E86: handlers call noDefault(e), never the method by name', own.split(word).length - 1, 1);
+}
 // Remembered gallery counts: what counts as a change, the per-site cap, and Forget.
 {
     const c0 = src.indexOf('    function galInfoTrim('), c1 = src.indexOf('    // Forget: a site\'s galleries first seen');

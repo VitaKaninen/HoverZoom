@@ -89,6 +89,8 @@ the time you would look one up the symptom has already been misdiagnosed. (The s
 - **Store through `hzSet` / `hzGet` / `hzDel`, never `GM_setValue` / `GM_getValue` / `GM_deleteValue`.** A direct
   call writes through privacy mode and an off site, silently. A new store that records browsing joins
   `STORE_LISTS` or `STORE_LEARN` (or `CFG_LEARN` inside the settings). See [`docs/PRIVACY.md`](docs/PRIVACY.md).
+- **In a handler call `noDefault(e)`, never `e.preventDefault()`**, not even in a comment there: ad blockers drop click
+  listeners whose source holds that word, silently (`E86`, [`docs/VIEWER.md`](docs/VIEWER.md)).
 - **Make every shadow root with `hzShadow(host)`, never `attachShadow` directly.** It marks the host and each
   element put straight into the root `translate="no"`; without it the browser's page translation rewrites our UI
   ("50 / 86" became "50 and 86", user v0.478.0).

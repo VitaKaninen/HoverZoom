@@ -1501,21 +1501,18 @@ popover, the zoom cluster and the video strip. Any new control placed inside the
 goes in there — it is not optional, and the symptom is silence. Found 2026-09-03 in browser testing; nothing
 static catches it — `node --check` passes and the markup is fine.
 
-## A page that swallows presses on our controls · `E86`
+## Ad blockers drop our click listeners by their source text · `E86`
 
-A page's own capture listener on `document` / `<html>` (pop-up ad scripts) can stop a `mousedown` or `click` before it
-descends into our shadow root: every button goes dead, both ✕ included, while pinning and clicking away still work
-(they are `window` capture). `eatWatch` (called by `hzShadow`) marks each event that reaches a root's capture phase;
-`eatLast`, the last `window` listener, checks a task later and dispatches a copy inside the root only
-(`composed:false`, so the page never sees it).
-- Marks are a `WeakSet`, not "the last event": a click can arrive before the mousedown's check runs, and one slot
-  re-delivered presses on normal pages.
-- `eatFirst` / `eatLast` bracket our own `window` listeners: one of ours stopping the event is not the page's doing. A new
-  `window` mousedown/click listener that stops events goes between them.
-- A click on an input, label or link is not re-delivered: the browser already ran its default action, a copy would toggle twice.
-- Not covered: a page stopping it on `window` before us (`stopImmediatePropagation`): nothing of ours sees the event.
-- Fixture: `test-pages/lone-gif.html?eat=doc&on=click,mousedown`; debug line `the page swallowed a …`. For a site Claude cannot
-  open: the user pastes `docs/click-check.js` in the console; it reports where each press goes and who stops it.
+uBlock Origin's `aeld` scriptlet (`prevent-addEventListener`) replaces `addEventListener` in the page: a listener whose type
+and source text match a site's rule is silently never attached. Tampermonkey's scripts get the same replaced function.
+efukt.com's rule is `aeld, click, preventDefault` (uAssets `filters.txt`): 40 of our click listeners were gone, both ✕ included,
+while everything on `mousedown` (pinning, dragging) worked (user v0.589.0).
+- **Handlers call `noDefault(e)`, never the method by name**, in code or in a comment inside the handler: the rule reads the
+  source text. `test-resolver.js` fails on it. The dock's one use is on `mousedown`, no known rule.
+- Same symptom on another site (a button dead only with the ad blocker on): grep the site in uAssets `filters/*.txt` and
+  AdGuard's base list for `aeld` / `prevent-addEventListener`, and look for its word in the handler.
+- Tried and removed: re-delivering clicks "swallowed by the page" (v0.590.0). The click arrived; there was no listener.
+- Fixture: `test-pages/lone-gif.html?aeld=click,preventDefault`; `__dropped` lists what was refused.
 
 ### Widget and link bar vs the window (v0.315.0)
 

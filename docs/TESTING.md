@@ -390,7 +390,7 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   `?fails=` 2 requests (`/many/` on `test-server.py`; the picture and its diagnosis), then load. Expect `the full size did
   not answer, asked again in 30 s`, then `✓ full size` ~32 s later with nothing pressed. Refusal counts live in the
   server and lists in `sessionStorage`: restart the server (or rename the pictures) and clear it for another run.
-- `test-pages/lone-gif.html`: one GIF in a link to itself; `?eat=doc&on=click,mousedown` makes the page swallow presses (`E86`).
+- `test-pages/lone-gif.html`: one GIF in a link to itself; `?aeld=click,preventDefault` acts as uBlock Origin's rule (`E86`), `?wide` puts the ✕ over the picture.
   The pane's click sends no mousemove: hover the ✕ first, or the closed picture stays suppressed as if the pointer were on it.
 - `test-pages/door-slow.html`: 20 originals of 5 MB over one shared 500 KB/s line (`/many/…&mb=5&line=500`, bytes refused
   with a 403 as a hotlink-protected host does). v0.589.0: one at a time, each ~10.4 s, the first 10.4 s after opening; `line=8000` in
