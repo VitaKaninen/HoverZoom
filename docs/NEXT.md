@@ -7,10 +7,14 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **Handoff 2026-12-30 (session past 313k; built v0.590.0–v0.592.0, committed and pushed; nothing half-done).** Both ✕ dead on efukt.com with the ad blocker on (user): uBlock Origin's rule dropped our click
-  listeners (`E86`), fixed and checked on `lone-gif.html?aeld=…`. Close border and flight only on grid pages, border under our
-  windows (`E83`). **Next:** the user's word that ✕ works on the site (Claude is refused it). The sibling scripts name
-  the method in their click handlers too and would lose them on such a site; not changed. **Last asked:** whether to change them; no reply yet.
+- **Handoff 2026-12-30 (session hit 349k; built v0.590.0–v0.592.0, committed and pushed; nothing half-done).** Asked:
+  (1) on efukt.com's GIF page both ✕ of a pinned preview do nothing, clicking away works; (2) the close border only on pages
+  with many images, by the widget's own count; (3) that border under the settings window and most other things.
+  Done: (1) the user found it needs the ad blocker on; uBlock Origin's rule dropped our click listeners (`E86`), fixed in
+  v0.592.0, v0.590.0's wrong fix removed; checked on `lone-gif.html?aeld=…` only (Claude is refused the site: do not route
+  around). (2) and (3) v0.591.0 (`E83`); the flight follows the same count, my pick, told to the user.
+  **Last asked, not answered:** make the same `noDefault` change in Open Links in New Tab, Forum Stumbler and Reddit
+  Notifications Floating Panel? **Next:** that answer, and the user's word that both ✕ work on the site.
 - **2026-12-30, v0.589.0.** User's rule: originals at once = as many as all arrive within 15 s, else one at a time (GALLERY.md
   "How many at once"); the small-picture check no longer downloads 3 whole originals first. Checked on `door-slow.html`,
   slow and fast line; not on the laptop, and the page browse's share (`plWorkers`) not run.
