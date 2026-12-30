@@ -7,6 +7,13 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-30 (session hit 336k; built v0.588.0, committed and pushed; nothing half-done).** Asked: (1) why originals
+  never load and the next key does nothing on the Windows 7 laptop, then a lock-up; (2) mid-task: more logging (press to
+  screen, anything useful; privacy no concern), and why the clicked picture and its widget open in the wrong place and
+  will not hide. Done: the entry below. Tested only in the built-in browser on `door-slow.html` (loading, on-screen upgrade,
+  `step` / `freeze` / `corner` lines); not tested: Firefox, the laptop, the hide fix, presses queued by a freeze.
+  **Last asked:** no question; told the user to update the laptop, export right after it misbehaves and before a reload,
+  and to try Galleries memory at 256 MB if it still locks up. No reply yet.
 - **2026-12-30, v0.588.0 (Windows 7 laptop: originals never upgrade, → does nothing, freezes, clicked picture misplaced, will
   not hide).** Found from three exports and reproduced on `door-slow.html`: downloads cut at 30 s while arriving, then given up
   on after 4 (RESOLVER.md E52 step 5, GALLERY.md "How many at once"). By reading, not reproduced: presses queued by a frozen
