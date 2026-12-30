@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- One GIF in a link to itself, pager arrows over it; ?eat=win|doc|html&on=click,mousedown : the page swallows those events at capture. -->
+<html><head><meta charset="utf-8"><title>lone gif</title>
+<style>:root{color-scheme:dark}body{background:#1b1b1a;color:#e8e5df;margin:0}.image_viewer{position:relative;width:720px;margin:60px auto;text-align:center}.image_content{max-width:100%;width:480px}
+.image_pager{position:absolute;top:45%;font-size:30px;color:#e8e5df}.image_pager-next{left:0}.image_pager-prev{right:0}</style>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), at = q.get('eat');
+  if (!at) return;
+  var t = at === 'win' ? window : at === 'html' ? document.documentElement : document;
+  (q.get('on') || 'click').split(',').forEach(function (n) { t.addEventListener(n, function (e) { e.stopImmediatePropagation(); }, true); });
+})();
+</script></head><body>
+<div class="image_viewer"><a href="/test-images/gif/anim-1.gif" target="_blank" class="image_anchor"><img src="/test-images/gif/anim-1.gif" class="image_content" alt="lone"></a>
+<a href="pager-1.html" class="image_pager image_pager-next">&lt;</a><a href="pager-2.html" class="image_pager image_pager-prev">&gt;</a></div>
+<h1>Lone GIF</h1>
+<script>
+  var GM_getValue = function (key, dflt) { var v = localStorage.getItem(key); return v === null ? dflt : v; };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+</script>
+<script src="../Hover-Zoom.user.js"></script>
+</body></html>

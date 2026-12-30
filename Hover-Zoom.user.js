@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.589.0
+// @version      0.590.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -41,6 +41,10 @@
 
 (function () {
     'use strict';
+
+    // eatWatch()'s state: up here because hzShadow() can run during boot.
+    const eatRoots = new WeakSet(), eatSeen = new WeakSet(), EAT_TYPES = ['mousedown', 'click'];
+    let eatPre = false;
 
     // ---- perf recorder: document.dispatchEvent(new CustomEvent('hover-zoom:perf', {detail: true | false | 'report'}))
     // Prints totals only — no URLs, no page names. See docs/TESTING.md "Perf recorder".
@@ -4219,7 +4223,27 @@
         r.append = function () { Array.prototype.forEach.call(arguments, no); return P.append.apply(this, arguments); };
         r.prepend = function () { Array.prototype.forEach.call(arguments, no); return P.prepend.apply(this, arguments); };
         drGuard(r);
+        eatWatch(r);
         return r;
+    }
+
+    // A press on our UI that the page swallows on its way in is delivered again, inside our root only. VIEWER.md E86.
+    function eatWatch(r) {
+        eatRoots.add(r);
+        EAT_TYPES.forEach(function (t) { r.addEventListener(t, function (e) { eatSeen.add(e); }, true); });
+    }
+    function eatFirst(e) { eatPre = e.cancelBubble; }
+    function eatLast(e) {
+        if (e.cancelBubble && !eatPre) return;      // one of our own window listeners took it
+        const path = e.composedPath(), t = path[0];
+        if (!t || !t.getRootNode || !eatRoots.has(t.getRootNode())) return;
+        if (e.type === 'click' && t.closest('input,select,textarea,label,a[href],summary')) return;      // the browser already acted on these
+        setTimeout(function () {
+            if (eatSeen.has(e) || !t.isConnected) return;
+            dbg('the page swallowed a ' + e.type + ' on our own control: delivered again', describeEl(t));
+            t.dispatchEvent(new MouseEvent(e.type, { bubbles: true, cancelable: true, composed: false, detail: e.detail, button: e.button, buttons: e.buttons,
+                clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
+        }, 0);
     }
 
     // Our UI is dark already: every sheet Dark Reader puts in one of our shadow roots is switched off, whenever it lands (user v0.560.0).
@@ -10396,6 +10420,7 @@
         e.preventDefault();
         e.stopImmediatePropagation();
     }
+    EAT_TYPES.forEach(function (t) { CAP_TARGET.addEventListener(t, eatFirst, true); });      // before every other window listener of ours
     CAP_TARGET.addEventListener('mousedown', function (e) { galInfoPress(e); }, true);      // first of all: a press that closes the ⓘ box reaches nothing else
     CAP_TARGET.addEventListener('mousedown', function (e) { missPress(e); actPress(); }, true);       // records only: never stops or prevents
     ['mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'].forEach(function (t) { CAP_TARGET.addEventListener(t, function (e) { galInfoAfter(e); }, true); });
@@ -26723,6 +26748,8 @@
     // Scroll and drag are not written as they happen; the snapshot at unload carries them.
     window.addEventListener('pagehide', savePanelState);
     restorePanelState();
+
+    EAT_TYPES.forEach(function (t) { CAP_TARGET.addEventListener(t, eatLast, true); });      // after every other window listener of ours
 
     dbg('loaded', {
         version: version(),

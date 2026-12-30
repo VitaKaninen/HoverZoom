@@ -1501,6 +1501,21 @@ popover, the zoom cluster and the video strip. Any new control placed inside the
 goes in there — it is not optional, and the symptom is silence. Found 2026-09-03 in browser testing; nothing
 static catches it — `node --check` passes and the markup is fine.
 
+## A page that swallows presses on our controls · `E86`
+
+A page's own capture listener on `document` / `<html>` (pop-up ad scripts) can stop a `mousedown` or `click` before it
+descends into our shadow root: every button goes dead, both ✕ included, while pinning and clicking away still work
+(they are `window` capture). `eatWatch` (called by `hzShadow`) marks each event that reaches a root's capture phase;
+`eatLast`, the last `window` listener, checks a task later and dispatches a copy inside the root only
+(`composed:false`, so the page never sees it).
+- Marks are a `WeakSet`, not "the last event": a click can arrive before the mousedown's check runs, and one slot
+  re-delivered presses on normal pages.
+- `eatFirst` / `eatLast` bracket our own `window` listeners: one of ours stopping the event is not the page's doing. A new
+  `window` mousedown/click listener that stops events goes between them.
+- A click on an input, label or link is not re-delivered: the browser already ran its default action, a copy would toggle twice.
+- Not covered: a page stopping it on `window` before us (`stopImmediatePropagation`): nothing of ours sees the event.
+- Fixture: `test-pages/lone-gif.html?eat=doc&on=click,mousedown`; debug line `the page swallowed a …`.
+
 ### Widget and link bar vs the window (v0.315.0)
 
 The frame is capped at the viewport (4 px edge gap); `bottomGap()` is that gap plus `STATUS_TIP_H` only
