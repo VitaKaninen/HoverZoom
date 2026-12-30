@@ -49,7 +49,8 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
 - **Small pictures are never a gallery's** (v0.522.0–v0.523.0; user: galleries are for big photos, 600 px+, unless many
   similar ones share the good ones' pattern). `galGroupSized`: the picked group's first `GAL_ICON_PROBE` 3 pictures are
   measured — thumbnail probe, icon-sized (`galIconSize`, side < 48) = small at once, `galBigSize` (long ≥ `GAL_BIG_PX`
-  600, short ≥ 200: a 744×171 logo is not) = big at once, else `galResolve` to the original. Mostly small → group
+  600, short ≥ 200: a 744×171 logo is not) = big at once, else `galResolve` to the original, cut as soon as its file
+  header says big (`early`, v0.589.0: it downloaded 3 whole originals side by side before the gallery's first). Mostly small → group
   skipped, pick again (≤ `GAL_ICON_ROUNDS` 8, then none). Verdict cached per host|chain as a promise
   (`galGroupSmall`), so a site layout is measured once per tab; icon URLs in `galSmall`, skipped by every `galGroup`.
   Frame read: `list()` drops a loaded icon-sized `<img>` only. Steam mod pages, measured: share icons 14×14, share
@@ -519,10 +520,13 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   gate. Every writer of `hqTried` must ask `galAskAgain` first. The page browse has the twin (TOUR.md §6 "No answer").
   Also: a cell already upgraded to its original (`galUpgrade`) found nothing bigger than itself and got no `item.hit`,
   so it read as never loaded; it is now the hit. Fixture: `door-flaky.html`.
-- **How many at once** (v0.588.0, `ahOrigPar`): as many originals as still finish in 12 s sharing the line (`ahLine`, the
-  averaged line time of a 1 MP+ picture), 2 to 6; 2 until the first is timed; 1 beside the one a browse step waits on
-  (`ahFront`). Thumbnails and clips are not counted. Known cost: a server that caps each download (not the line) with
-  files over ~10 s stays at 2. Evidence: 13.3 MB took 6.9 s alone, over 30 s among six.
+- **How many at once** (user's rule, v0.589.0, `ahOrigPar`; replaced v0.588.0's 2–6): as many originals as **all arrive within 15 s**
+  sharing the line, 1 to 10: ten in 15 s → ten; two in 20 s → one at a time. Why: six big files at once means waiting for all
+  six before any can be looked at. `ahLine` = line time of a 1 MP+ picture, the newest half the weight; each gallery starts at 1
+  until its first is timed (`ahLineNew`: files in one gallery are about one size); 6 when the answers cannot be timed (small or
+  failed). The one a browse step waits on (`ahFront`) is one of them. The page browse (`plWorkers`) follows it up to its 6.
+  Thumbnails and clips are not counted. Known cost: a server that caps each download, not the line, with files over ~7 s
+  stays at 1. Evidence: 13.3 MB took 6.9 s alone, over 30 s among six.
 - **The picture on screen** (v0.588.0): one that lands through the background replaces its thumbnail at once
   (`galLandOn`; before, only the step's own lookup could, and it ended at the first timeout). One given up on after
   `GAL_ASK_MAX` stalls is asked for again when the browse steps onto it. `loadedKeep` hands the loaded `Image` to

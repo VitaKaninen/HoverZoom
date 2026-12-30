@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.588.0
+// @version      0.589.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -3145,7 +3145,7 @@
             spLive--;
             if (dim && dim.w > 0 && dim.h > 0 && !dim.video && performance.now() - t0 >= SPEED_CACHED_MS) {
                 spRecord(url, dim.w * dim.h / 1e6, spV - v0);
-                if (dim.w * dim.h >= 1e6) ahLine = ahLine == null ? spV - v0 : ahLine * 0.7 + (spV - v0) * 0.3;
+                if (dim.w * dim.h >= 1e6) ahLine = ahLine == null ? spV - v0 : (ahLine + spV - v0) / 2;
             }
         };
         p.then(fin, function () { fin(null); });
@@ -15214,7 +15214,7 @@
 
     function plWorkers() {
         if (plSerial) return 1;
-        return PL_WORKERS;
+        return Math.max(1, Math.min(PL_WORKERS, ahOrigPar()));     // big files: fewer, as in a gallery
     }
 
     // Everything queued or in flight is abandoned; what has already been answered is kept.
@@ -15284,6 +15284,7 @@
 
     function plDoneOne() {
         plRunning--;
+        ahLineN++;
         setTimeout(playPoke, 0);
         plPump();
         twLoadLater();
@@ -15777,7 +15778,7 @@
     const galGroupSmall = new Map();    // host|chain -> Promise<true small | false big | null unmeasured>; this tab
     const GAL_REPORT_MS = 4500;         // longest wait for its report once loaded (the frame's own cap + slack)
     const GAL_AHEAD_ON = 5;             // pages of thumbnails kept ahead once the user steps forward in a gallery
-    const GAL_HQ_PAR = 6;               // originals in flight at most (their starts are paced by ahPics)
+    const GAL_HQ_PAR = 6;               // loads in flight at most; originals by ahOrigPar (starts paced by ahPics)
     const GAL_HQ_Q = 12;                // originals a run keeps waiting or in flight: more than the gate starts, so a lower line never slips in between
     const AH_PIC_GAP = [50, 200], AH_PAGE_GAP = [300, 800];     // ms between starts, random in the range (pages: Forum Stumbler's gap)
     const AH_THUMBS_STEP = 10;          // main page: thumbnails per gallery per round; each round also loads that round's one original
@@ -16105,7 +16106,15 @@
             if (galIconSize(d.w, d.h)) { galSmall.add(x.thumb); return d; }
             if (galBigSize(d.w, d.h)) return d;
             const item = galItem(x.el, x.thumb, href);
-            const hit = await galResolve({ __hzItem: item, naturalWidth: d.w, naturalHeight: d.h, src: x.thumb, currentSrc: x.thumb }, { cancelled: false, fresh: false }).catch(function () { return null; });
+            const own = netJob({ cancelled: false, fresh: false }, item, 'size');
+            const hit = await new Promise(function (res) {
+                own.early = function (w, h) {      // its header says it is big: enough, the rest is not downloaded for this
+                    if (!galBigSize(w, h)) return;
+                    res({ w: w, h: h });
+                    setTimeout(function () { netCutWhere(function (o) { return o === own; }, 'only its size was needed'); }, 0);
+                };
+                galResolve({ __hzItem: item, naturalWidth: d.w, naturalHeight: d.h, src: x.thumb, currentSrc: x.thumb }, own).then(res, function () { res(null); });
+            });
             return hit && hit.w && hit.h && !hit.video ? hit : d;
         }));
         let n = 0, known = 0;
@@ -19966,7 +19975,7 @@
         galHqRestarts[by] = (galHqRestarts[by] || 0) + 1;
     }
 
-    // Every cell's original, GAL_HQ_PAR at a time, through the hover's own probe, so a hover finds it loaded. tags: img -> its line (default galo).
+    // Every cell's original, ahOrigPar() at a time, through the hover's own probe, so a hover finds it loaded. tags: img -> its line (default galo).
     function galHqAll(set, imgs, tags) {
         const tagOf = function (img) { return (tags && tags.get(img)) || 'galo'; };
         const clips = imgs.filter(function (img) { const it = img.__hzItem; return it && it.hqTried && it.hit && it.hit.video && !it.clipFull && !it.clipWait; });
@@ -19992,7 +20001,7 @@
         usLog.enable(logOn('logRequests'));
         const tagN = {};
         imgs.forEach(function (img) { const t = tagOf(img); tagN[t] = (tagN[t] || 0) + 1; });
-        const lg = usLog.start('origs', { host: pageHost(), pace: version().replace(/\?/g, '') + ' ' + AH_PIC_GAP.join('-') + 'ms, ' + GAL_HQ_PAR + ' max, ' + Object.keys(tagN).map(function (t) { return t + ' ' + tagN[t]; }).join(' '), slowed: noRush(pageHost()) });
+        const lg = usLog.start('origs', { host: pageHost(), pace: version().replace(/\?/g, '') + ' ' + AH_PIC_GAP.join('-') + 'ms, ' + ahOrigPar() + ' at once, ' + Object.keys(tagN).map(function (t) { return t + ' ' + tagN[t]; }).join(' '), slowed: noRush(pageHost()) });
         const tok = set.hqTok = { cancelled: false, fresh: false };
         clips.forEach(function (img) { galClipQueue(set, img, tagOf(img), job); });
         const cutWhy = function () { return set.hqTok !== tok ? 'restarted' : 'cut'; };     // a newer run replaced this one
@@ -21944,6 +21953,7 @@
         act('you', (sw ? 'Endless moved on to ' : 'You opened ') + actGal(href) + (sw ? '' : ' — the page\'s own loading pauses while it is open'));
         if (!sw) ahGalOpen();
         clearTimeout(galHoverTimer);
+        ahLineNew();
         flyNote(sw ? 'Endless switch, before' : 'gallery opening, before', { hadPicture: !!galFly, land: !!(galChain && galChain.land), hole: [galHole.x, galHole.y, galHole.w, galHole.h].map(Math.round).join(',') });
         if (sw) galFlyGone(); else galFlyBack();     // a switch is not a close: the old picture just goes, the new one shows in its place (user v0.567.0)
         if (pic) galFlyOut(pic, hr, href, sw);
@@ -23451,8 +23461,8 @@
             g.wait = g.wait.filter(function (w) { if (!w.tok || !(w.tok.stop || w.tok.cancelled)) return true; w.resolve(null); return false; });     // a stopped run's waiters leave the line
             const m = ahMoment(), busy = ahThumbsBusy(), sw = !!(ahG && ahG.sw);
             let galsQ = false;
-            const ok = function (w) { return !ahHeld(w.tag, m, busy, galsQ) && !ahOrigFull(g, w.tag); }, rank = function (t) { return ahPri(t, m, sw); };
-            while (g.wait.length && g.live < max) {
+            const ok = function (w) { return !ahHeld(w.tag, m, busy, galsQ) && !ahOrigFull(g, w.tag) && (g.live < max || ahOrigTag(w.tag)); }, rank = function (t) { return ahPri(t, m, sw); };
+            while (g.wait.length && g.live < Math.max(max, ahOrigPar())) {
                 const now = performance.now();
                 galsQ = m === 'slide' && (ahPics.wait.some(function (w) { return w.tag === 'gals'; }) || (ahPics.on.gals || 0) > 0);     // once per start, never per waiter
                 let k = -1;
@@ -23474,16 +23484,18 @@
         };
         return g;
     }
-    // Originals allowed at once: as many as still finish within 12 s sharing the line; 2 until the first is timed; 1 beside the one the user waits on. GALLERY.md "How many at once".
-    var ahLine, ahLineN = 0, ahFront = null;     // ahLine: line time of a 1 MP+ picture, averaged; ahLineN: slow answers that gave none; ahFront: the browse's own lookup. var: read before this line at boot
+    // Originals allowed at once: as many as all arrive within AH_SHARE_MS (user: 15 s), 1 to AH_ORIG_MAX; 1 until the first is timed. GALLERY.md "How many at once".
+    var ahLine, ahLineN = 0, ahFront = null;     // ahLine: line time of a 1 MP+ picture, the newest half the weight; ahLineN: slow answers that gave none; ahFront: the browse's own lookup. var: read before this line at boot
     function ahOrigPar() {
-        if (ahFront && !ahFront.cancelled) return 1;
-        if (ahLine == null) return ahLineN ? 6 : 2;
-        return Math.max(2, Math.min(6, Math.floor(12000 / Math.max(1, ahLine))));
+        const AH_SHARE_MS = 15000, AH_ORIG_MAX = 10;
+        const n = ahLine == null ? (ahLineN ? 6 : 1) : Math.max(1, Math.min(AH_ORIG_MAX, Math.floor(AH_SHARE_MS / Math.max(1, ahLine))));
+        return ahFront && !ahFront.cancelled ? n - 1 : n;     // the one the user waits on is one of them
     }
+    // Another gallery: its files may be another size, so its first one is timed alone.
+    function ahLineNew() { ahLine = null; ahLineN = 0; }
+    function ahOrigTag(tag) { return ['gals', 'galh', 'galk', 'galp', 'galo', 'galn'].indexOf(tag) >= 0; }
     function ahOrigFull(g, tag) {
-        const T = ['gals', 'galh', 'galk', 'galp', 'galo', 'galn'];
-        return T.indexOf(tag) >= 0 && T.reduce(function (n, t) { return n + (g.on[t] || 0); }, 0) >= ahOrigPar();
+        return ahOrigTag(tag) && Object.keys(g.on).reduce(function (n, t) { return n + (ahOrigTag(t) ? g.on[t] : 0); }, 0) >= ahOrigPar();
     }
     // A waiting load's rank (lower starts first) in moment m (PRELOAD.md "Plan"): galh L22, galp L23, galo L14, gal L17, galn L18; gal1 = L17's next gallery, page 1. sw: arrived by Endless (M11).
     function ahPri(tag, m, sw) {

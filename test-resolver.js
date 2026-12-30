@@ -1910,8 +1910,8 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     const a = src.indexOf('    var ahLine,'), b = src.indexOf("    // A waiting load's rank");
     if (a < 0 || b < 0) { console.error('ahOrigPar markers not found'); process.exit(1); }
     const par = function (line, n, front) { return new Function('l', 'n', 'f', src.slice(a, b) + NL + 'ahLine = l; ahLineN = n; ahFront = f; return ahOrigPar();')(line, n, front); };
-    eq('originals at once: untimed 2, small files 6, fast line 6, slow line 3 then 2, beside a waiting user 1',
-        [par(null, 0, null), par(null, 1, null), par(300, 0, null), par(4000, 0, null), par(7000, 0, null), par(300, 0, {}), par(300, 0, { cancelled: true })], [2, 6, 6, 3, 2, 1, 6]);
+    eq('originals at once (user: all within 15 s): untimed 1, untimable 6, 1 s 10, 2 s 7, 7 s 2, 10 s 1, 40 s 1; the one waited on is one of them',
+        [par(null, 0, null), par(null, 1, null), par(1000, 0, null), par(2000, 0, null), par(7000, 0, null), par(10000, 0, null), par(40000, 0, null), par(2000, 0, {}), par(10000, 0, {}), par(2000, 0, { cancelled: true })], [1, 6, 10, 7, 2, 1, 1, 6, 0, 7]);
 }
 // Remembered gallery counts: what counts as a change, the per-site cap, and Forget.
 {

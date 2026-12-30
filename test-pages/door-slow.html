@@ -31,6 +31,15 @@
   var GM_download = function (d) { setTimeout(function () {
     if (window.__fail && window.__fail.test(d.url)) { if (d.onerror) d.onerror({ error: 'not_succeeded' }); return; }
     window.__saved.push(d.url); if (d.onload) d.onload(); }, 150); };
+  window.__img = [];        // who set each slow file as an image's src: {t, f, by}
+  (function () {
+    var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, enumerable: true, get: d.get, set: function (v) {
+      if (/line=/.test(v)) window.__img.push({ t: Math.round(performance.now() / 100) / 10, f: String(v).replace(/\?.*$/, '').replace(/^.*\//, ''),
+        by: new Error().stack.split('\n').slice(2, 7).map(function (l) { return (l.match(/at (?:async )?([\w$.]+)/) || [])[1]; }).join('<') });
+      d.set.call(this, v);
+    } });
+  })();
   window.__xhr = [];        // GM_xmlhttpRequest calls: {url, range}; whole-file GETs are what a second download would be
   // &gm=1: a manager's request does not share the page's cache; a ranged fetch of the same URL here would evict the picture.
   var GM_xmlhttpRequest = function (o) {

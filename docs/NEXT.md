@@ -7,6 +7,9 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-30, v0.589.0.** User's rule: originals at once = as many as all arrive within 15 s, else one at a time (GALLERY.md
+  "How many at once"); the small-picture check no longer downloads 3 whole originals first. Checked on `door-slow.html`,
+  slow and fast line; not on the laptop, and the page browse's share (`plWorkers`) not run.
 - **Handoff 2026-12-30 (session hit 336k; built v0.588.0, committed and pushed; nothing half-done).** Asked: (1) why originals
   never load and the next key does nothing on the Windows 7 laptop, then a lock-up; (2) mid-task: more logging (press to
   screen, anything useful; privacy no concern), and why the clicked picture and its widget open in the wrong place and
