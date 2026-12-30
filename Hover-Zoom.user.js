@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.587.0
+// @version      0.588.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2739,24 +2739,28 @@
     }
 
     // GM_xhr is not subject to the page's CSP, so the bytes are always reachable.
+    const bytesStall = new Set();   // urls whose byte fetch went silent: no word on whether the host serves bytes
     function fetchBlob(url) {
         return new Promise(function (res) {
             if (typeof GM_xmlhttpRequest !== 'function' || netCut.has(url)) { res(null); return; }
-            let settled = false;
-            const fin = function (v) { if (!settled) { settled = true; res(v); } };
-            // GM_xhr's own timeout does not cover a pending permission dialog, and a request that
-            // never calls back parks the whole candidate loop on this URL.
-            setTimeout(function () { fin(null); }, IMAGE_PROBE_MS);
+            let settled = false, t = 0, h = null;
+            const fin = function (v) { if (!settled) { settled = true; clearTimeout(t); res(v); } };
+            // Silence, not length: every arriving piece starts the wait again. Our own timer: GM's does not cover a pending permission dialog.
+            const arm = function () {
+                clearTimeout(t);
+                if (!settled) t = setTimeout(function () { bytesStall.add(url); try { if (h && h.abort) h.abort(); } catch (e) { /* gone */ } fin(null); }, IMAGE_PROBE_MS);
+            };
+            arm();
             try {
                 const live = netLive.get(url);
-                const h = GM_xmlhttpRequest({
-                    method: 'GET', url: url, responseType: 'blob', timeout: IMAGE_PROBE_MS,
+                h = GM_xmlhttpRequest({
+                    method: 'GET', url: url, responseType: 'blob',
+                    onprogress: arm,
                     onload: function (r) {
                         if (r.status && (r.status < 200 || r.status >= 300)) { fin(null); return; }
                         fin(r.response || null);
                     },
                     onerror: function () { fin(null); },
-                    ontimeout: function () { fin(null); },
                 });
                 if (live) live.abort = function () { try { if (h && h.abort) h.abort(); } catch (e) { /* gone */ } fin(null); };
             } catch (e) { fin(null); }
@@ -2932,6 +2936,8 @@
     const ATTEMPT_FLOOR_MS = 5000;  // no single attempt is cut shorter than this
     const ATTEMPT_CEIL_MS = 20000;  // and none runs longer, whatever the file size says
     const PROBE_TOTAL_MS = 30000;   // across every attempt at one URL
+    const SLOW_MAX_MS = 300000;     // a file seen to be arriving (or big and alive) may take this long
+    const SLOW_SHARE = 3;           // ...or this many times its size at IMG_RATE: other downloads share the line
     const IMAGE_TRIES = 3;
     const IMG_RATE = 100 * 1024;    // bytes/sec assumed, the measured floor for images
     const DIAG_BYTES = 4096;
@@ -2998,22 +3004,35 @@
         return new Promise(function (res) {
             const img = new Image();
             if (noReferrerHere()) img.referrerPolicy = 'no-referrer';
-            let live = 0, cap = 0, settled = false;
+            let live = 0, cap = 0, settled = false, longer = false;
+            const early = setInterval(function () { if (img.naturalWidth > 0) { clearInterval(early); netSize(url, img.naturalWidth, img.naturalHeight); } }, 200);
             const fin = function (v) {
                 if (settled) return;
                 settled = true;
-                clearTimeout(live); clearTimeout(cap);
+                clearTimeout(live); clearTimeout(cap); clearInterval(early);
                 img.onload = img.onerror = null;
                 if (!v.dim) img.src = '';           // abort a transfer we have stopped waiting for
                 res(v);
             };
+            // ms more for a file whose header has arrived, or a big one its server answers for: a cut throws away all of it. 0 = silent.
+            const slow = function () {
+                const d = diagValue.get(url), total = (d && d.total) || img.naturalWidth * img.naturalHeight * PL_BYTES_PER_PX;
+                if (!(img.naturalWidth > 0) && !(d && d.kind === 'alive' && total > IMG_RATE * ATTEMPT_CEIL_MS / 1000)) return 0;
+                return Math.min(SLOW_MAX_MS, Math.max(ATTEMPT_CEIL_MS, SLOW_SHARE * total / IMG_RATE * 1000));
+            };
             const arm = function (ms) {
+                if (longer) return;
                 clearTimeout(cap);
-                cap = setTimeout(function () { fin({ retry: true, timedOut: true }); },
-                    Math.max(0, Math.min(ms, deadlineAt - Date.now())));
+                cap = setTimeout(function () {
+                    const more = slow();
+                    if (!more) { fin({ retry: true, timedOut: true }); return; }
+                    longer = true;
+                    dbg('slow, but arriving: given ' + Math.round(more / 1000) + ' s more', url);
+                    cap = setTimeout(function () { fin({ retry: true, timedOut: true }); }, more);
+                }, Math.max(0, Math.min(ms, deadlineAt - Date.now())));
             };
             img.onload = function () {
-                fin(img.naturalWidth > 0 ? { dim: { w: img.naturalWidth, h: img.naturalHeight } }
+                fin(img.naturalWidth > 0 ? { im: img, dim: { w: img.naturalWidth, h: img.naturalHeight } }
                     : { stop: true, why: 'the file is not a picture' });
             };
             // Deferred a tick: the violation event must land before we decide why this failed.
@@ -3035,8 +3054,16 @@
             const nl = netLive.get(url);
             if (nl) nl.abort = function () { fin({ stop: true, cut: true }); };
             img.src = url;
-            if (img.complete && img.naturalWidth > 0) fin({ dim: { w: img.naturalWidth, h: img.naturalHeight } });
+            if (img.complete && img.naturalWidth > 0) fin({ im: img, dim: { w: img.naturalWidth, h: img.naturalHeight } });
         });
+    }
+
+    // The Images just loaded, until plKeepImage takes them: a new one would download the file again where the browser did not cache it.
+    const loadedIm = new Map(), LOADED_MAX = 12;
+    function loadedKeep(url, im) {
+        loadedIm.delete(url);
+        if (im) loadedIm.set(url, im);
+        if (loadedIm.size > LOADED_MAX) loadedIm.delete(loadedIm.keys().next().value);
     }
 
     async function probeImage(url) {
@@ -3047,14 +3074,14 @@
             if (b) return b;
             bytesCache.delete(url);
             if (netCut.has(url)) return null;
-            noBytes = true;
+            noBytes = !bytesStall.delete(url);
         }
         const deadlineAt = Date.now() + PROBE_TOTAL_MS;
         for (let i = 0; i < IMAGE_TRIES; i++) {
             if (netCut.has(url)) return null;
             const r = await imageAttempt(url, deadlineAt);
             if (r.cut) return null;
-            if (r.dim) { if (noBytes) { bytesNoHosts.add(host); dbg('bytes refused, the picture served: ' + host); } return r.dim; }
+            if (r.dim) { loadedKeep(url, r.im); if (noBytes) { bytesNoHosts.add(host); dbg('bytes refused, the picture served: ' + host); } return r.dim; }
             // A refusal is not a failure: the bytes are still reachable. See E49.
             if (r.csp) { dbg('refused by the page CSP — fetching the bytes instead', url); return bytesFor(url); }
             if (r.stop) { dbg('gave up', { url: url, why: r.why || failureText(url) }); return null; }
@@ -3116,7 +3143,10 @@
         const fin = function (dim) {
             spTick();
             spLive--;
-            if (dim && dim.w > 0 && dim.h > 0 && !dim.video && performance.now() - t0 >= SPEED_CACHED_MS) spRecord(url, dim.w * dim.h / 1e6, spV - v0);
+            if (dim && dim.w > 0 && dim.h > 0 && !dim.video && performance.now() - t0 >= SPEED_CACHED_MS) {
+                spRecord(url, dim.w * dim.h / 1e6, spV - v0);
+                if (dim.w * dim.h >= 1e6) ahLine = ahLine == null ? spV - v0 : ahLine * 0.7 + (spV - v0) * 0.3;
+            }
         };
         p.then(fin, function () { fin(null); });
         return p;
@@ -3131,7 +3161,11 @@
             probeCache.delete(url); probeMiss.delete(url);
             diagCache.delete(url); diagValue.delete(url);
         }
-        if (probeCache.has(url)) { const e = netLive.get(url); if (e) e.owners.add(owner || null); return probeCache.get(url); }
+        if (probeCache.has(url)) {
+            const e = netLive.get(url);
+            if (e) { e.owners.add(owner || null); if (e.size && owner && owner.early) owner.early(e.size.w, e.size.h); }
+            return probeCache.get(url);
+        }
         netCut.delete(url);
         const live = { abort: null, owners: new Set([owner || null]) };
         netLive.set(url, live);
@@ -3147,6 +3181,14 @@
             }, PROBE_RETRY_MS);
         });
         return p;
+    }
+
+    // A download's picture size, known from its header long before the file is in: told to every owner with an early().
+    function netSize(url, w, h) {
+        const e = netLive.get(url);
+        if (!e) return;
+        e.size = { w: w, h: h };
+        e.owners.forEach(function (o) { if (o && o.early) o.early(w, h); });
     }
 
     // This URL's last answer was a stall or a server error, not "no such file": worth asking again.
@@ -6502,17 +6544,28 @@
     // A DIFFERENT picture into the same window, at the browse's spot. A hand-set size stays; zoom and pan
     // reset, because a pan offset means nothing carried into another picture. See TOUR.md.
     // Stages an image off-screen; the commit paints it on coverEl so frame size and picture change in one paint. See TOUR.md §2.
+    const SWAP_SLOW_MS = 600;       // a loaded picture not drawn by then: its thumbnail shows meanwhile
+    let swapIm = null;              // the picture being decoded for the window
     function swapViewer(res, warm) {
         if (!view) return;
         const seq = ++swapSeq;
         if (res.video) { commitSwap(res); return; }
-        const im = new Image();
+        const im = new Image(), el = tour && tour.el;
         if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
         const t0 = Date.now();
+        if (swapIm) swapIm.src = '';        // stepped past before it was drawn: its decode would hold up this one
+        swapIm = im;
         im.src = res.display || res.url;
         showSpinner();
         dockSpinner();
+        const wait = warm && el ? setTimeout(async function () {
+            const r = await tourPageRes(el, sizeOf(el));
+            if (r && swapIm === im && seq === swapSeq && view && tourActive() && r.url !== res.url) commitSwap(r);
+        }, SWAP_SLOW_MS) : 0;
         const done = function () {
+            clearTimeout(wait);
+            if (swapIm === im) swapIm = null; else if (!im.naturalWidth) return;
+            if (stepLive) stepLive.o.dec = Date.now() - t0;
             if (warm && im.naturalWidth && Date.now() - t0 > PL_COLD_MS) plWentCold();
             if (ahFiles.has(res.url)) ahWarmSeen(res.url, Date.now() - t0);
             if (seq !== swapSeq || !view || !tourActive()) return;
@@ -6525,6 +6578,7 @@
     }
 
     function commitSwap(res) {
+        stepPaint(res);
         view.url = res.url;
         view.natW = res.w;
         view.natH = res.h;
@@ -12013,6 +12067,7 @@
 
     function tourEnd() {
         playStop('browsing closed');
+        stepEnd('closed');
         clearTimeout(tourRestTimer);
         seamDir = 0;
         if (seamNoteEl) seamNoteEl.classList.remove('on');
@@ -12506,7 +12561,7 @@
         if (e && e.clientX !== undefined) {
             if ((e.clientX === fsPt.x && e.clientY === fsPt.y) || !ptrOnScene(e)) return;
             fsPt.x = e.clientX; fsPt.y = e.clientY;
-            if (fsActive() && !fsDeliberate(e.clientX, e.clientY) && !(fsAsleep && fsOver())) return;
+            if (fsActive() && !fsDeliberate(e.clientX, e.clientY) && !(fsAsleep && fsOver()) && (fsAsleep || fsIdleT)) return;     // up with no wait running (it ended over a widget): any move starts it
         }
         clearTimeout(fsIdleT);
         fsIdleT = 0;
@@ -12524,7 +12579,9 @@
     function fsPreviewUp() { if (!fsAsleep && !fsIdleT && fsActive() && +cfg.fsIdleSec > 0) fsIdleT = setTimeout(fsSleep, cfg.fsIdleSec * 1000); }
     function fsSleep() {
         fsIdleT = 0;
-        if (!fsActive() || fsAsleep || galEdit || playAskHost || twTyping || (galMenuEl && !galMenuEl.hidden) || fsOver()) return;     // over one: the next move off it starts the wait again
+        const no = !fsActive() ? 'no fullscreen preview' : fsAsleep ? 'hidden already' : galEdit ? 'being moved' : playAskHost ? 'the slideshow box is open' : twTyping ? 'typing a number' : galMenuEl && !galMenuEl.hidden ? 'its menu is open' : fsOver() ? 'the pointer is over it' : '';
+        predNote('hide', { ok: no ? 0 : 1, why: no || null, x: fsPt.x, y: fsPt.y });
+        if (no) return;     // over one: the next move starts the wait again
         fsAsleep = true;
         const ms = fsFade(true);
         if (galFly) flyNote('widgets fading out');
@@ -14103,12 +14160,67 @@
     // would outrun any buffer instantly. See TOUR.md §5.
     // `user`: a key, click, hold or wheel — paced by the picture on screen and stopped once at each end.
     function tourNav(dir, repeat, user) {
+        const t0 = performance.now(), gap = stepAt ? Math.round(t0 - stepAt) : null;
+        navWhy = 'nothing open';
+        stepAt = t0;
+        const list = tourNavDo(dir, repeat, user);
+        lagWatch();
+        const o = { dir: dir, by: user === true ? 'user' : user || 'auto', rep: repeat ? 1 : null, gap: gap, lag: user && t0 - inAt < 2000 ? Math.round(inLag) : null, did: navWhy,
+            took: Math.round(performance.now() - t0), i: tour ? tour.index + 1 : null, busy: ahPics.live };
+        if (navWhy === 'stepped') stepEnd('next step');
+        if (navWhy === 'stepped') stepLive = { t0: t0, o: o }; else predNote('step', o);
+        return list;
+    }
+
+    // ---- press timing and freezes, for the prediction log (docs/PREDICT.md "Timing").
+    var stepLive = null, stepAt = 0, navWhy = '', inAt = 0, inLag = 0, lagT = 0, lagAt = 0, lagHid = false;     // var: read by paths that run before this line
+    if (isTopFrame) ['keydown', 'mousedown', 'wheel'].forEach(function (t) {
+        window.addEventListener(t, function (e) { inAt = performance.now(); inLag = inAt - e.timeStamp; }, { capture: true, passive: true });      // how long the page took to hear of it
+    });
+    function stepEnd(why) {
+        const s = stepLive;
+        if (!s) return;
+        stepLive = null;
+        s.o.end = why;
+        s.o.stay = Math.round(performance.now() - s.t0);
+        predNote('step', s.o);
+    }
+    // Something was put in the window after a step: first = anything new, full = the original.
+    function stepPaint(res) {
+        const s = stepLive;
+        if (!s) return;
+        const full = !(tour && tour.el && res.url === shownUrl(tour.el));
+        requestAnimationFrame(function () {
+            const ms = Math.round(performance.now() - s.t0);
+            if (s.o.first == null) s.o.first = ms;
+            if (full && s === stepLive) { s.o.full = ms; s.o.mp = Math.round(res.w * res.h / 1e5) / 10; stepEnd('full'); }
+        });
+    }
+    const LAG_EVERY_MS = 250, LAG_MS = 400;
+    // While a gallery or a browse is open: every time the page stood still, how long and beside what.
+    function lagWatch() {
+        if (lagT || !isTopFrame) return;
+        lagAt = performance.now();
+        lagHid = document.hidden;
+        lagT = setInterval(function () {
+            const now = performance.now(), late = now - lagAt - LAG_EVERY_MS, hid = lagHid || document.hidden;
+            lagAt = now;
+            lagHid = document.hidden;
+            if (late > LAG_MS && !hid) predNote('freeze', { ms: Math.round(late), step: stepAt ? Math.round(now - stepAt) : null, i: tour ? tour.index + 1 : null, gal: galCur ? 1 : null, play: play && play.on ? 1 : null,
+                busy: ahPics.live, held: Math.round(heldBytes / 1048576), keep: Math.round(plKeepBytes / 1048576), mp: view && view.natW ? Math.round(view.natW * view.natH / 1e5) / 10 : null });
+            if (!galCur && !galWant && !tour) { clearInterval(lagT); lagT = 0; }
+        }, LAG_EVERY_MS);
+    }
+
+    function tourNavDo(dir, repeat, user) {
         if (!placed || !view || !tour) return;
+        navWhy = 'held at the end';
         if (user && dir === seamDir && Date.now() < seamHoldUntil) return;
         if (user) {
-            const now = Date.now();
+            const now = Date.now() - (performance.now() - inAt < 50 ? Math.max(0, inLag) : 0);     // when it was pressed: presses queued by a frozen page all arrive at once
             if (!repeat) navHoldFrom = now;
             else if (now - navHoldFrom >= FAST_HOLD_MS) tourFast('held ' + FAST_HOLD_MS / 1000 + ' s');
+            navWhy = 'dropped: under ' + STEP_GAP_MS + ' ms after the last';
             if (!tour.fast && now - userStepAt < STEP_GAP_MS) return;
             userStepAt = now;
         }
@@ -14121,6 +14233,7 @@
         if (to < 0) {
             tour.index = tourAt(list);
             twSync();
+            navWhy = wallBusy ? 'at the end, still asking for more' : 'at the end';
             if (wallBusy) return;
             if (dir < 0 && tour.gal && galSeam(-1, user, 'last')) return;
             // A press past either end wraps; forward asks the page for more first.
@@ -14129,6 +14242,7 @@
             return;
         }
         seamDir = 0;
+        navWhy = 'stepped';
         plVidLeft();
         tourGo(list, to, dir, repeat);
     }
@@ -14244,15 +14358,20 @@
         tourRestTimer = setTimeout(async function () {
             if (myToken.cancelled || !tour || tour.el !== el || !view) return;
             plPaused = true;        // a resolve the user is waiting on never queues behind six
+            ahFront = myToken;
             showSpinner();
             dockSpinner();
             let hit = null;
             const t0 = performance.now();
             try {
                 hit = await resolve(el, displayed, myToken, null);
-                if (!myToken.cancelled && !had) act(hit ? 'ok' : 'bad', (hit ? '✓ full size found ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(el) || '') + ' · ' + actSecs(performance.now() - t0) + ' · the browse was waiting on it');
+                const git = galOwns(el) ? el.__hzItem : null, again = !!git && !git.hit && !!myToken.hiccup;
+                if (again && !myToken.cancelled) { if (git.askN >= GAL_ASK_MAX) git.askN = 0; git.hqTried = false; galAskAgain(git, myToken); }
+                const small = !!hit && !!git && hit.url === git.thumb;
+                if (!myToken.cancelled && !had) act(small ? 'warn' : hit ? 'ok' : 'bad', (again ? '⚠ the full size did not answer, asked again in ' + PROBE_RETRY_MS / 1000 + ' s: ' : small ? '⚠ only the thumbnail found ' : hit ? '✓ full size found ' : '✗ no full size found ') + actFile(hit ? hit.url : pictureUrl(el) || '') + ' · ' + actSecs(performance.now() - t0) + ' · the browse was waiting on it');
             } finally {
                 plPaused = false;
+                if (ahFront === myToken) { ahFront = null; ahPump(); }
                 plPump();
                 if (!myToken.cancelled) hideSpinner();
             }
@@ -15408,9 +15527,12 @@
         const thumb = item && item.thumb;
         if (item) keepItem.set(res.url, item);
         if (blobDead(res.display) || plKeep.some(function (k) { return k.url === res.url; })) return;
-        const im = new Image();
-        if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
-        im.src = res.display || res.url;
+        const had = res.display ? null : loadedIm.get(res.url), im = had || new Image();
+        loadedIm.delete(res.url);
+        if (!had) {
+            if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
+            im.src = res.display || res.url;
+        }
         const bytes = Math.max(1, (res.w * res.h) || 0) * PL_BYTES_PER_PX;
         plKeep.push({ url: res.url, im: im, bytes: bytes, thumb: thumb || null });
         plKeepBytes += bytes;
@@ -17731,7 +17853,7 @@
 
     // Debug: the clicked picture's box, every .fly in the layer (a ghost is one that is neither it nor flying back), the screen and fade state.
     function flyNote(what, extra) {
-        if (!debugOn()) return;
+        if (!debugOn() && !predOn()) return;
         try {
             const f = galFly, b = f && f.el ? galFlyRect() : null, r = galFlyRootEl, rd = function (v) { return Math.round(v); };
             const all = r ? Array.prototype.map.call(r.querySelectorAll('.fly'), function (el) {
@@ -17743,6 +17865,7 @@
                 screen: (document.fullscreenElement ? 'full' : 'windowed') + ' ' + vpW() + 'x' + vpH(), previewFull: !!fullPrev, galleryFull: !!galScreen,
                 faded: !!fsAsleep, layerOp: galFlyHost ? getComputedStyle(galFlyHost).opacity : '', slideshow: play ? (play.on ? 'on' : 'paused') : 'off',
                 switching: !!(galChain && galChain.land) }, extra || {});
+            predNote('corner', Object.assign({ what: what }, d));
             dbg('corner picture: ' + what + ' — ' + Object.keys(d).map(function (k) { return k + ' ' + d[k]; }).join(' · '));     // one flat line: a copied console keeps all of it
         } catch (e) { dbg('corner picture: note failed', { e: String(e) }); }
     }
@@ -19915,10 +20038,10 @@
                         galOrigNote(it, hit, own);
                         ahT('orig', galOrigEv(tag, (img.__hzItem && img.__hzItem.thumb) || img.src, t0, hit, own, it), job);
                         if (hit && !tok.cancelled && img.__hzItem && !galAskAgain(img.__hzItem, own)) { img.__hzItem.hqTried = img.__hzItem.predOr = true; setTimeout(playPoke, 0); }     // a miss is asked again by the next run; before plKeepImage, whose trim may clear it
-                        if (hit) { got++; if (!hit.video) { plKeepImage(hit, img.__hzItem); ahFiles.add(hit.url); } size(hit); nextWarmSeen(hit.url, performance.now() - t0); }
+                        if (hit) { got++; if (!hit.video) { plKeepImage(hit, img.__hzItem); ahFiles.add(hit.url); } size(hit); nextWarmSeen(hit.url, performance.now() - t0); galLandOn(img.__hzItem); }
                         if (hit && hit.video && !own.cutNow) galClipQueue(set, img, tag, job);
                         if (r) r.done({ status: hit ? 200 : 0 });
-                    }, function () { if (r) r.done({ status: 0 }); }).then(function () { if (it) it.hqBusy = false; free(); galHqLive.delete(live); running--; next(); });
+                    }, function () { if (r) r.done({ status: 0 }); }).then(function () { if (it) it.hqBusy = false; if (!own.cutNow && performance.now() - t0 > 100) ahLineN++; free(); galHqLive.delete(live); running--; next(); });
                 });
             }
             if (full && !running) end('memory full');
@@ -20090,6 +20213,17 @@
         if (own) galTry(tok, 'the thumbnail itself', own, d);
         if (d && !tok.hiccup && nw && own !== item.thumb && /^https?:/i.test(own)) return (item.hit = hitOf(own, d));     // the cell already shows a bigger file (galUpgrade)
         return d ? hitOf(own, d) : null;
+    }
+
+    // The browse's picture on screen came in through the background: it replaces the thumbnail at once.
+    function galLandOn(it) {
+        if (!it || !it.hit || it.hit.video || !tour || !tour.gal || !placed || !view || !tour.el || tour.el.__hzItem !== it || view.url === it.hit.url) return;
+        const pre = plGet(tour.el);
+        if (!pre) return;
+        if (token) token.cancelled = true;      // its own lookup, if still running, has nothing to add
+        clearTimeout(tourRestTimer);
+        act('ok', '✓ full size arrived for the picture on screen: ' + actPic(it.thumb));
+        swapViewer(pre.res);
     }
 
     const GAL_ASK_MAX = 4;          // lookups of one picture that end on its thumbnail because the server did not answer
@@ -21813,8 +21947,9 @@
         flyNote(sw ? 'Endless switch, before' : 'gallery opening, before', { hadPicture: !!galFly, land: !!(galChain && galChain.land), hole: [galHole.x, galHole.y, galHole.w, galHole.h].map(Math.round).join(',') });
         if (sw) galFlyGone(); else galFlyBack();     // a switch is not a close: the old picture just goes, the new one shows in its place (user v0.567.0)
         if (pic) galFlyOut(pic, hr, href, sw);
-        flyNote(sw ? 'Endless switch, after' : 'gallery opening, after');
-        if (sw) [1000, 5000].forEach(function (ms) { setTimeout(function () { flyNote((ms / 1000) + ' s after the switch'); }, ms); });
+        flyNote(sw ? 'Endless switch, after' : 'gallery opening, after', { card: [hr.left, hr.top, hr.width, hr.height].map(Math.round).join(','), asp: +asp.toFixed(3) });
+        lagWatch();
+        [500, 2000, 6000, 15000, 40000].forEach(function (ms) { setTimeout(function () { if (galWant === href && galFly && galFly.href === href) flyNote((ms / 1000) + ' s after ' + (sw ? 'the switch' : 'opening')); }, ms); });
         galVeil(true);
         galPendStart(href, 'middle press');
         galChipsSync();
@@ -22314,7 +22449,7 @@
     // The flown picture at full size: its own page's original (the gallery item that is this picture), else a URL rule's bigger copy.
     async function galFlyUpgrade(f, list) {
         const src = f.pic.currentSrc || f.pic.src, nat = { w: f.pic.naturalWidth || 0, h: f.pic.naturalHeight || 0 };
-        const tok = { cancelled: false, fresh: false };
+        const tok = { cancelled: false, fresh: false, early: function (w, h) { if (galFly === f && w > nat.w) galFlyReshape(f, w / h); } };
         const it = galCoverItem(list, src);
         if (it && galCur && galCur.href === f.href && !galCur.coverItem) { galCur.coverItem = it; galCellMarksSoon(); }
         let hit = null;
@@ -22346,6 +22481,8 @@
         dbg('gallery: the clicked picture is another shape than its card', { card: +f.asp.toFixed(3), picture: +asp.toFixed(3) });
         f.asp = asp;
         if (galEdit) return;
+        flyNote('its true shape is known', { shape: +asp.toFixed(3) });
+        setTimeout(function () { if (galFly === f) flyNote('moved to its true shape'); }, 0);
         if (galCur) { galPageWork(galCur, galLayout(galCur, galHole)); return; }
         galHole = galCornerRect(asp);
         f.k = galHole.k;
@@ -23314,7 +23451,7 @@
             g.wait = g.wait.filter(function (w) { if (!w.tok || !(w.tok.stop || w.tok.cancelled)) return true; w.resolve(null); return false; });     // a stopped run's waiters leave the line
             const m = ahMoment(), busy = ahThumbsBusy(), sw = !!(ahG && ahG.sw);
             let galsQ = false;
-            const ok = function (w) { return !ahHeld(w.tag, m, busy, galsQ); }, rank = function (t) { return ahPri(t, m, sw); };
+            const ok = function (w) { return !ahHeld(w.tag, m, busy, galsQ) && !ahOrigFull(g, w.tag); }, rank = function (t) { return ahPri(t, m, sw); };
             while (g.wait.length && g.live < max) {
                 const now = performance.now();
                 galsQ = m === 'slide' && (ahPics.wait.some(function (w) { return w.tag === 'gals'; }) || (ahPics.on.gals || 0) > 0);     // once per start, never per waiter
@@ -23336,6 +23473,17 @@
             }
         };
         return g;
+    }
+    // Originals allowed at once: as many as still finish within 12 s sharing the line; 2 until the first is timed; 1 beside the one the user waits on. GALLERY.md "How many at once".
+    var ahLine, ahLineN = 0, ahFront = null;     // ahLine: line time of a 1 MP+ picture, averaged; ahLineN: slow answers that gave none; ahFront: the browse's own lookup. var: read before this line at boot
+    function ahOrigPar() {
+        if (ahFront && !ahFront.cancelled) return 1;
+        if (ahLine == null) return ahLineN ? 6 : 2;
+        return Math.max(2, Math.min(6, Math.floor(12000 / Math.max(1, ahLine))));
+    }
+    function ahOrigFull(g, tag) {
+        const T = ['gals', 'galh', 'galk', 'galp', 'galo', 'galn'];
+        return T.indexOf(tag) >= 0 && T.reduce(function (n, t) { return n + (g.on[t] || 0); }, 0) >= ahOrigPar();
     }
     // A waiting load's rank (lower starts first) in moment m (PRELOAD.md "Plan"): galh L22, galp L23, galo L14, gal L17, galn L18; gal1 = L17's next gallery, page 1. sw: arrived by Endless (M11).
     function ahPri(tag, m, sw) {
@@ -23770,7 +23918,9 @@
         g.saw = true;
         if (tour && tour.gal === set) {      // M13: the buffer moves with every step
             { const tp = actMs[actMs.length - 1]; if (!tp || tp.mid !== 'M13') actMoment('M13'); }
-            const it = set.pics[k].item, d = dir < 0 ? -1 : 1, same = g.slide && g.cur === k && g.dir === d;
+            const it = set.pics[k].item;
+            if (it && it.hqTried && !it.hit && it.askN) { it.hqTried = false; it.askN = 0; }     // given up on after GAL_ASK_MAX stalls: the user is on it, so it is asked for again
+            const d = dir < 0 ? -1 : 1, same = g.slide && g.cur === k && g.dir === d;
             g.slide = true;
             if (!(it && it.hqTried && it.hit)) g.caught = true;     // shown before its original was in: 20 ahead next
             g.cur = k;
@@ -23940,6 +24090,7 @@
     // The whole page's totals, galleries with the same totals grouped (gs = their numbers).
     function predSum(why) {
         if (!predOn() || !predPage) return;
+        if (why === 'export') stepEnd('still waiting at the export');
         const groups = new Map();
         galDoorList().forEach(function (d, i) {
             const list = galLists.get(d.h);

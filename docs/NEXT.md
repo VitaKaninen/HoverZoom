@@ -7,6 +7,13 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-30, v0.588.0 (Windows 7 laptop: originals never upgrade, → does nothing, freezes, clicked picture misplaced, will
+  not hide).** Found from three exports and reproduced on `door-slow.html`: downloads cut at 30 s while arriving, then given up
+  on after 4 (RESOLVER.md E52 step 5, GALLERY.md "How many at once"). By reading, not reproduced: presses queued by a frozen
+  page were dropped as too soon (now timed by when they were pressed); the widgets stayed up when the wait ended over
+  them and the pointer left slowly (`fsWake`). A slow picture shows its thumbnail after 600 ms (`SWAP_SLOW_MS`); one stepped
+  past drops its decode. **Not proven: the lock-up.** Suspects: decoding 14 MB files, or 1 GB of kept pictures on that
+  machine. **Next:** the user's next export; read `step`, `freeze`, `corner`, `hide` (PREDICT.md "Timing").
 - **2026-12-26, pornpics: galleries failed, then worked again by themselves (user, after v0.587.0); cause unknown.** v0.587.0 did
   not target it; symptom never described. Claude is refused that site in every tool (do not route around). If it recurs, ask
   for the `hover-zoom:gallery-state` line BEFORE a reload (a reload clears the traces), what goes wrong, and view-source

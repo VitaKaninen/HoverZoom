@@ -1905,6 +1905,14 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('nothing waiting: no timer', A.askWait([0, Date.now() - 5]), 0);
     eq('waiting: the first due plus 2 s', Math.round(A.askWait([Date.now() + 9000, Date.now() + 4000, 0]) / 100), 60);
 }
+// How many originals share the line (GALLERY.md "How many at once").
+{
+    const a = src.indexOf('    var ahLine,'), b = src.indexOf("    // A waiting load's rank");
+    if (a < 0 || b < 0) { console.error('ahOrigPar markers not found'); process.exit(1); }
+    const par = function (line, n, front) { return new Function('l', 'n', 'f', src.slice(a, b) + NL + 'ahLine = l; ahLineN = n; ahFront = f; return ahOrigPar();')(line, n, front); };
+    eq('originals at once: untimed 2, small files 6, fast line 6, slow line 3 then 2, beside a waiting user 1',
+        [par(null, 0, null), par(null, 1, null), par(300, 0, null), par(4000, 0, null), par(7000, 0, null), par(300, 0, {}), par(300, 0, { cancelled: true })], [2, 6, 6, 3, 2, 1, 6]);
+}
 // Remembered gallery counts: what counts as a change, the per-site cap, and Forget.
 {
     const c0 = src.indexOf('    function galInfoTrim('), c1 = src.indexOf('    // Forget: a site\'s galleries first seen');

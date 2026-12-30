@@ -390,6 +390,9 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   `?fails=` 2 requests (`/many/` on `test-server.py`; the picture and its diagnosis), then load. Expect `the full size did
   not answer, asked again in 30 s`, then `✓ full size` ~32 s later with nothing pressed. Refusal counts live in the
   server and lists in `sessionStorage`: restart the server (or rename the pictures) and clear it for another run.
+- `test-pages/door-slow.html`: 20 originals of 3 MB over one shared 500 KB/s line (`/many/…&mb=3&line=500`, bytes refused
+  with a 403 as a hotlink-protected host does). v0.587.0: none finished in 99 s; v0.588.0: two every ~12 s. Rename the
+  pictures for a cold run. Hover d2–d4 once to learn the doors, middle-press d1, hover a cell, step with →.
 - `test-pages/door-cats.html`: ticks only where a chip is. `.cat` tiles and a text link → `cat-page.html` (more galleries),
   `.result` tiles → `/counted`; `__marks()` = chip / tick per tile, `__stored()` = the seen and visited lists (`cats-shim.js`).
 - `test-pages/door-counted.html`: remembered counts. 12 doors to `/counted?g=N` (`test-server.py`; `/counted-set?n=22` changes

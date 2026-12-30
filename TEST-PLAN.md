@@ -814,6 +814,10 @@ Turn Endless back on afterwards.
      crosses one delay later, no second stop, no picture shrinking back to the page, and nothing left pinned on the
      page. Close the gallery: the border is round the card's picture at its full size.
 
+11b.19 **Slow line, big files** (v0.588.0; Windows 7 laptop). Open a gallery of 10 MB+ originals and start a slideshow. Stay
+   on a picture that shows small: it turns sharp by itself, without a step. The clicked picture is in its final place
+   within a few seconds. In fullscreen, move slowly off the clicked picture: it fades after the wait.
+
 ## 11c. Browsing includes (v0.531.0)
 
 11c.1 **Left out, counted.** On a page with pictures and clips, set Settings → Browse → *Browsing includes* to

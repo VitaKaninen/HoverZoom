@@ -37,6 +37,14 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
   `hqTried`; survives the memory keep, which clears `hqTried`), `dr` = those since dropped.
 - `ready` hooks: `predWatch` from `galFlip`, `galMiddle`, the read-on step; `predCheck` from `galThumbSettled`
   and `galShow`. A repeat watch of the same page keeps the first press's time.
+- **Timing** (v0.588.0, user: add logging to catch these things, privacy no concern; still no addresses). `step` {dir, by,
+  gap: ms since the last press, lag: ms before the page heard of the press, did: stepped | dropped… | at the end | held
+  at the end, took: ms in the handler, i, busy: loads in flight; when stepped: first: ms to anything new on screen,
+  dec: ms to load + decode it (seconds with `pre` 1 = the browser had dropped the file, or a slow decode), full: ms to
+  the original, mp, end: full | next step | closed | still waiting at the export, stay}, written when it ends. `freeze` {ms
+  the page stood still (over 400, a gallery or browse open, tab in view), step: ms since the last press, busy, held /
+  keep: MB in memory, mp}. `corner`: every `flyNote`, debug on or off (box = where it should be, flies = where it is),
+  also 0.5–40 s after an opening. `hide` {ok, why not}: each attempt to fade the fullscreen widgets.
 - Reading it: per `open`/`page`, `ready.ms` is the wait the user saw; `q` at the press says what was ahead of it.
   `pre` per `pv`; `gsum`/`sum` for traffic the user never reached. A `q` taken at a press shows 0 in flight often
   because the press itself just cut them — not a stall.

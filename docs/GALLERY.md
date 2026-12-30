@@ -519,6 +519,16 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   gate. Every writer of `hqTried` must ask `galAskAgain` first. The page browse has the twin (TOUR.md §6 "No answer").
   Also: a cell already upgraded to its original (`galUpgrade`) found nothing bigger than itself and got no `item.hit`,
   so it read as never loaded; it is now the hit. Fixture: `door-flaky.html`.
+- **How many at once** (v0.588.0, `ahOrigPar`): as many originals as still finish in 12 s sharing the line (`ahLine`, the
+  averaged line time of a 1 MP+ picture), 2 to 6; 2 until the first is timed; 1 beside the one a browse step waits on
+  (`ahFront`). Thumbnails and clips are not counted. Known cost: a server that caps each download (not the line) with
+  files over ~10 s stays at 2. Evidence: 13.3 MB took 6.9 s alone, over 30 s among six.
+- **The picture on screen** (v0.588.0): one that lands through the background replaces its thumbnail at once
+  (`galLandOn`; before, only the step's own lookup could, and it ended at the first timeout). One given up on after
+  `GAL_ASK_MAX` stalls is asked for again when the browse steps onto it. `loadedKeep` hands the loaded `Image` to
+  `plKeepImage`, so keeping it never downloads it again.
+- **The clicked picture's shape** comes from its file's header (`netSize` → `early`), not the finished file: until then the
+  box has the card's cropped shape and place, 40 s on a slow line (v0.588.0). Not on a host that serves bytes to `fetchBlob`.
 - **Cache check**: originals loaded ahead (`ahFiles`) that a browse paints are timed in `swapViewer`;
   `ahWarmReport` writes us-log `aheadwarm` (ok = under `PL_COLD_MS`) when the gallery closes. Hover previews are
   not timed.

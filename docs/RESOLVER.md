@@ -923,6 +923,12 @@ slow link, so the budget is now derived per URL.
    and never retried**; `dead` aborts; `alive` sets the budget from the file's own size,
    `max(5 s, size / 100 KB/s)` capped at `ATTEMPT_CEIL_MS` (20 s).
 4. Up to `IMAGE_TRIES` (3) attempts, under a `PROBE_TOTAL_MS` (30 s) wall clock.
+5. **A download still arriving is never cut by 3 or 4** (v0.588.0). When a cap runs out and the `Image` already has a
+   `naturalWidth` (its header is in), or the diagnosis found it alive and over 2 MB, the attempt gets `SLOW_SHARE` (3) × its
+   size at `IMG_RATE`, 20 s to `SLOW_MAX_MS` (5 min). A cut throws away every byte: six 14 MB originals on a 2 MB/s
+   line each needed ~40 s, so all were cut at 30 s and started again, for ever, on a full line (user's Windows 7 exports,
+   2026-12-30). `fetchBlob` likewise times silence (20 s since the last `onprogress`), not length; a stall
+   (`bytesStall`) does not mark the host as refusing bytes.
 
 ### Three things here are load-bearing and non-obvious
 

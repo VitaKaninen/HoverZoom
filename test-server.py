@@ -6,6 +6,8 @@
                        the query, so dropping the query asks a different question
     /counted?g=N       a gallery whose picture count is set by /counted-set?g=N&n=22 (no g: every one); default 16;
                        ?rest=1 puts only the first 10 in its HTML, the rest mounted by script at the bottom
+    /many/x.jpg?mb=N&line=K  a picture padded to N MB, sent over ONE line of K KB/s that every such download shares;
+                       fetch()ed instead of loaded as an <img> it is a 403 (a hotlink-protected host), a Range gets its slice at once
     Range: bytes=a-b   answered with 206, as an image CDN does (the duplicate check's ranged GET)
     /big/<name>.mp4    letterbox.mp4 padded with a `free` box to ?mb=N (default 20) MB, Range-aware;
                        ?cap=K caps each response at K KB/s (a per-download cap); ?one=1 answers 429
@@ -54,6 +56,9 @@ BIG_LOCK = threading.Lock()
 BIG_LIVE = {}
 FLAKY = {}        # /many/ path + query -> refusals given so far (?fails=N)
 
+
+LINE_LOCK = threading.Lock()
+LINE = {"at": 0.0}      # when the shared slow line is next free
 
 COUNTED = {}      # /counted gallery -> its picture count ("" = the default for all)
 COUNTED_READS = []
@@ -230,12 +235,48 @@ class SlowHandler(SimpleHTTPRequestHandler):
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=80)
         body = buf.getvalue()
+        if q.get("line"):
+            return self.serve_line(body, float(q["mb"][0]), float(q["line"][0]) * 1024)
         self.send_response(200)
         self.send_header("Content-Type", "image/jpeg")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "max-age=600")     # cached like a real site's thumbnails
         self.end_headers()
         self.wfile.write(body)
+
+    def serve_line(self, body, mb, rate):
+        size = max(len(body), int(mb * 1048576))
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes=0-"):
+            n = int(rng[8:] or 0) + 1
+            self.send_response(206)
+            self.send_header("Content-Range", "bytes 0-%d/%d" % (n - 1, size))
+            self.send_header("Content-Length", str(n))
+            self.end_headers()
+            self.wfile.write((body + bytes(n))[:n])
+            return
+        if self.headers.get("Sec-Fetch-Dest", "image") != "image":
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "max-age=600")
+        self.end_headers()
+        out = body[:-2] + bytes(size - len(body)) + body[-2:]     # the header first: the browser knows the picture's size early
+        try:
+            for i in range(0, len(out), 32768):
+                chunk = out[i:i + 32768]
+                with LINE_LOCK:
+                    now = time.time()
+                    LINE["at"] = max(now, LINE["at"]) + len(chunk) / rate
+                    wait = LINE["at"] - now
+                time.sleep(max(0, wait))
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
     def serve_rotating(self, head=False):
         name = BANNER if urlparse(self.path).query else GENERAL
