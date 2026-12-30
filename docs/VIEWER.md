@@ -1514,7 +1514,8 @@ descends into our shadow root: every button goes dead, both ✕ included, while 
   `window` mousedown/click listener that stops events goes between them.
 - A click on an input, label or link is not re-delivered: the browser already ran its default action, a copy would toggle twice.
 - Not covered: a page stopping it on `window` before us (`stopImmediatePropagation`): nothing of ours sees the event.
-- Fixture: `test-pages/lone-gif.html?eat=doc&on=click,mousedown`; debug line `the page swallowed a …`.
+- Fixture: `test-pages/lone-gif.html?eat=doc&on=click,mousedown`; debug line `the page swallowed a …`. For a site Claude cannot
+  open: the user pastes `docs/click-check.js` in the console; it reports where each press goes and who stops it.
 
 ### Widget and link bar vs the window (v0.315.0)
 
@@ -1571,8 +1572,13 @@ Steam's workshop card tooltip is a `popover`, and the top layer beats any z-inde
   `docs/GALLERY.md` "One edge colour") with a light 1 px rim (dark blue alone vanished on dark pages), following
   scroll, dropped only when the pointer is on that picture (user v0.539.0). Video: border only.
 - **Opening never flies** (user v0.560.0 reverted v0.539.0's `arriveFly`: only closing a pinned or fullscreen
-  preview flies). The close border hides while any preview is up (`backMarkPut` from `showViewer` / `hideViewer`):
-  it is a top-layer popover, over the preview otherwise. Hover previews never fly.
+  preview flies). The close border hides while any preview is up (`backMarkPut` from `showViewer` / `hideViewer`).
+- **Only on a page of pictures** (user v0.591.0): `manyPics()`, the widget's own counts (2+ pictures, or 2+ gallery covers,
+  where the widget itself hides). A lone picture closes with no flight and no border. Gallery cells and a picture from
+  another page always get both.
+- **The border is a low ordinary layer** (`BACK_MARK_Z`), not a popover (user v0.591.0: it lay over the settings window).
+  Do not put it back in the top layer.
+- Hover previews never fly.
   Off screen (not a gallery cell): `scrollIntoView` centre first.
 - **`quick` (no flight)**: `twPageBtn`, a typed page/gallery, `galChainStep`'s switch, `galHide`, `bigChipOpen`, the
   page reset. The user wants a page step's close instant; a closing gallery takes its cells with it.

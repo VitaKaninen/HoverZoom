@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.590.0
+// @version      0.591.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -6816,6 +6816,7 @@
         if (galCur && !placed) galCur.at = -1;
     }
 
+    const BACK_MARK_Z = 10;     // over a card's own layers, under a site's menus and every window of ours
     const LAND_KEY = 'hzLandOn';        // sessionStorage: {u: page, k: [addresses], t} for the picture a close went to
     let backMarkEl = null, backMarkOff = null, backMarkPut = null, backFullRect = null;      // backFullRect: the picture as fullscreen showed it, for the flight
 
@@ -6827,8 +6828,12 @@
         const r = backFullRect || mediaEl.getBoundingClientRect();
         backFullRect = null;
         const page = !galOwns(el) && el.__hzBase && el.__hzBase.split('#')[0] !== location.href.split('#')[0] ? el.__hzBase : null;
+        if (!page && !galOwns(el) && !manyPics()) return null;
         return { el: el, src: mediaEl === imgEl ? (imgEl.currentSrc || imgEl.src) : '', from: r.width > 0 ? r : null, page: page };
     }
+
+    // A page of pictures or gallery covers, by the widget's own counts (2 or more); a lone picture gets no flight and no border (user v0.591.0).
+    function manyPics() { return twCount() >= 2 && (widgetEntries().length >= 2 || galDoorList().length >= 2); }
 
     function backGo(b) {
         if (b.page) { landGo(b); return; }
@@ -6879,18 +6884,15 @@
     function backMark(el) {
         backMarkDrop();
         if (!el || !el.isConnected) return;
-        const h = backMarkEl = document.createElement('div');
-        h.setAttribute('popover', 'manual');
-        h.setAttribute('data-hz-pop', '');
+        const h = backMarkEl = document.createElement('div');       // no popover: most things go over the border (user v0.591.0)
         const ring = document.createElement('div');
         const ec = hzEdge();
         ring.style.cssText = 'position:fixed;box-sizing:border-box;border:3px solid ' + ec.c + ';border-radius:4px;' +
             'box-shadow:0 0 0 1px ' + ec.rim + ',0 0 8px 2px ' + ec.g + ';pointer-events:none';     // a light rim: dark blue alone vanishes on a dark page
         hzShadow(h).appendChild(ring);
         h.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;background:none;overflow:visible;' +
-            'z-index:2147483647;pointer-events:none';
+            'z-index:' + BACK_MARK_Z + ';pointer-events:none';
         document.documentElement.appendChild(h);
-        try { h.showPopover(); } catch (e) { /* no popover API */ }
         let r = null;
         const put = function () {
             if (!el.isConnected) { backMarkDrop(); return; }

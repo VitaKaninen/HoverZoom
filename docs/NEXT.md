@@ -7,12 +7,12 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **2026-12-30, v0.590.0 (`E86`).** User: on efukt.com's GIF page both ✕ do nothing on a pinned preview, clicking away works.
-  Cause inferred, not confirmed there (Claude is refused that site; do not route around): the page's pop-up script swallows
-  clicks before our controls. Same symptoms reproduced and fixed on `lone-gif.html`. **Next:** the user's word that ✕ works
-  there; if not, ask for the console with debug on (`the page swallowed a …`). The user also remarked on the flight back and
-  border on a lone picture: it is `E83`, for every pinned preview; not changed, asked whether a lone picture should skip it.
-
+- **2026-12-30, v0.590.0–v0.591.0 (`E86`): both ✕ dead on a pinned preview on efukt.com's GIF page; clicking away works. NOT
+  FIXED.** v0.590.0 (swallowed presses delivered again) did not help the user, who runs an ad blocker and NoScript there, so the
+  page's pop-up script may never run. Claude is refused that site: do not route around. Ruled out on `lone-gif.html`
+  (Chromium only): ✕ over the picture, ✕ over arrow strips on the picture. **Waiting on the user:** the output of
+  `docs/click-check.js` on that page. Keep v0.590.0's fix only if the report, or another site, shows a swallowed press.
+  Built v0.591.0 as asked: close border and flight only on grid pages, border under our windows.
 - **2026-12-30, v0.589.0.** User's rule: originals at once = as many as all arrive within 15 s, else one at a time (GALLERY.md
   "How many at once"); the small-picture check no longer downloads 3 whole originals first. Checked on `door-slow.html`,
   slow and fast line; not on the laptop, and the page browse's share (`plWorkers`) not run.
