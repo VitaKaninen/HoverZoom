@@ -33,6 +33,12 @@ layouts (one long scroll, an Advanced fold, a "How it works" button) where they 
   100 px notch, and a step under `STEP_GAP_MS` after the last is dropped until `tourFast()`).
 - **Convert ticks (v0.505.0):** the format picked in *Convert to* is unticked and greyed out among
   the *Convert these* ticks, and dropped from `saveConvertTypes`.
+- **Settings file (v0.598.0, user asked):** Advanced → *Export settings* / *Import settings…*. JSON in a `.txt` (the manager's
+  download whitelist). Holds every `DEFAULTS` key but `CFG_LEARN` (derived from browsing) and `areasAgedOn`; of the learned stores
+  only entries the user made (`userMade`: `e.user` set), under `bySite`. `blockOffered` must go along, or `migrate` puts back shipped
+  blocks the user removed. Import (`settingsFrom`, pure, tested): `migrate`d, wrong types and missing keys take the default (wrong
+  ones named in the toast), learned data and unknown stored keys stay; confirm first; *Undo changes* reverts it. Not in the file:
+  stores outside `cfg` (widget and window positions, marks, known galleries). A new setting needs nothing here.
 - **The user's slimming rule:** a setting most people would never touch is not offered; its
   behaviour is fixed at the old default. Ask before retiring one (user approves each cut).
 - **Retired v0.503.0, fixed at:** `minDisplayed` 16 (`MIN_DISPLAYED`), `smallBelow` 48

@@ -115,6 +115,10 @@ Test pages:
     - **Expect:** no ✓ or ✓✓ on any tile without a ▦ chip; galleries you opened keep theirs beside their chip.
     - **Fail:** a tick with no chip, or a gallery's tick gone after a reload.
 
+2.0c **Galleries found on every results page** (v0.597.0). After Clear all stored data, open an eporner photo search, wait for the
+     ▦ chips, then page 2 and 3. **Expect:** chips on each within about 10 s, also when the first galleries hold small pictures
+     or load slowly. If not: Advanced → Activity → Copy; each "read … →" line says what was measured.
+
 2.1 **Counts first, for every gallery.** On a fresh tab, without moving the mouse, watch the chips.
     - **Expect:** numbers appear on the chips, starting with the galleries nearest the middle of the
       screen and spreading outward, at the 1.3 pace. Counts keep coming during fast scrolls.
@@ -234,6 +238,10 @@ Test pages:
     the last picture, then close it. Settings → Sites → Learned on this site: the "Gallery pictures you look at" row names them.
     - **Expect:** the next gallery opened loads those two originals first (activity line L26 done before L23); a
       preview of them is instant. Forget clears the row.
+
+4.9a **Settings file** (v0.598.0). Settings → Advanced → Export settings; change a few options; Import settings… and pick the
+     file. **Expect:** a question first, then every option and list as saved; Undo changes brings the present ones back; a
+     different text file is refused.
 
 4.10 **Anonymised export** (v0.464.0). Manager menu → Export all collected data, anonymised.
     - **Expect:** no site name, address, gallery title or file name anywhere in the file; `site1`, `title 1`, `file 1`

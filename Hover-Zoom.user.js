@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.597.0
+// @version      0.598.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -24628,6 +24628,54 @@
         try { GM_download({ url: obj, name: name, saveAs: true, onload: saved, onerror: function (r) { if (!(r && r.error === 'not_succeeded')) viaLink(); } }); } catch (e) { viaLink(); }
     }
 
+    // ---- settings file: the options and what the user entered, never what was learned from browsing. SETTINGS.md "Settings file".
+    const SETTINGS_FILE = 'Hover Zoom settings', SETTINGS_SKIP = CFG_LEARN.concat(['areasAgedOn']);
+    // Pure: a learned store's entries the user made by hand (host -> {user…}).
+    function userMade(store) {
+        const out = {};
+        Object.keys(store || {}).forEach(function (h) { const e = store[h]; if (e && typeof e === 'object' && e.user !== undefined) out[h] = e; });
+        return out;
+    }
+    // Pure: the settings as the text of a file.
+    function settingsText(c, ver, stamp) {
+        const set = {}, mine = {};
+        Object.keys(DEFAULTS).forEach(function (k) { if (SETTINGS_SKIP.indexOf(k) < 0) set[k] = c[k]; });
+        CFG_LEARN.forEach(function (k) { const m = userMade(c[k]); if (Object.keys(m).length) mine[k] = m; });
+        return JSON.stringify({ file: SETTINGS_FILE, version: ver, saved: stamp, settings: set, bySite: mine }, null, 2);
+    }
+    // Pure: a file's text over the present settings → {cfg, bad: names left at their default}, or {error}. A setting the file lacks takes its default; what was learned stays.
+    function settingsFrom(text, now) {
+        let f = null;
+        try { f = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return { error: 'This is not a settings file: it could not be read.' }; }
+        if (!f || f.file !== SETTINGS_FILE || !f.settings || typeof f.settings !== 'object') return { error: 'This is not a Hover Zoom settings file.' };
+        const kind = function (v) { return Array.isArray(v) ? 'list' : v === null ? 'null' : typeof v; };
+        const set = migrate(Object.assign({}, f.settings)), out = Object.assign({}, now), bad = [];
+        Object.keys(DEFAULTS).forEach(function (k) {
+            if (SETTINGS_SKIP.indexOf(k) >= 0) return;
+            const ok = set[k] !== undefined && (DEFAULTS[k] === null || kind(set[k]) === kind(DEFAULTS[k]));
+            if (set[k] !== undefined && !ok) bad.push(k);
+            out[k] = ok ? set[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
+        });
+        CFG_LEARN.forEach(function (k) { const m = userMade((f.bySite || {})[k]); if (Object.keys(m).length) out[k] = Object.assign({}, out[k], m); });
+        return { cfg: out, bad: bad, version: f.version || '', saved: f.saved || '' };
+    }
+    function settingsExport() {
+        reloadSettings();
+        saveTextFile('hover-zoom-settings-' + dataStamp() + '.txt', settingsText(cfg, version(), dataStamp().replace('_', ' ')), function () { toast('Settings saved to a file', 3000); });
+    }
+    function settingsImport(text) {
+        reloadSettings();
+        const got = settingsFrom(text, cfg);
+        if (got.error) { alert(got.error); return; }
+        if (!confirm('Replace your settings and site lists with the ones in this file' + (got.saved ? ', saved ' + got.saved : '') + '? What was learned about sites stays.')) return;
+        cfg = got.cfg;
+        saveSettings();
+        probeCache.clear();
+        refreshSiteMenu();
+        openPanel();
+        toast('Settings imported' + (got.bad.length ? '; not understood, left at their default: ' + got.bad.join(', ') : ''), got.bad.length ? 8000 : 3000);
+    }
+
     function dataExportOne(l) { saveTextFile('hover-zoom-' + l.id + '-' + dataStamp() + '.txt', l.text()); }
 
     // Without names: u addresses -> siteN/…, t “titles” -> “title N”, f file names -> file N.ext, h hostnames -> siteN; ctx keeps one numbering across a file.
@@ -25547,6 +25595,34 @@
             all.appendChild(exA);
             all.appendChild(cl);
             mount.appendChild(all);
+        }
+
+        // Export / import of the settings as a file.
+        function settingsFileRow() {
+            const wrap = document.createElement('div');
+            wrap.className = 'listbtns';
+            const mk = function (label, tip, fn) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = label;
+                setTip(b, tip);
+                b.addEventListener('click', fn);
+                wrap.appendChild(b);
+            };
+            const pick = document.createElement('input');
+            pick.type = 'file';
+            pick.accept = '.txt,.json';
+            pick.style.display = 'none';
+            pick.addEventListener('change', function () {
+                const f = pick.files && pick.files[0];
+                pick.value = '';
+                if (!f) return;
+                f.text().then(settingsImport, function () { alert('The file could not be read.'); });
+            });
+            mk('Export settings', 'Save every option and list in this window to a file: your site list, blocked pictures, fixes and colours, with their site names. Not what was learned from browsing, nor any marks', settingsExport);
+            mk('Import settings…', 'Replace every option and list in this window with those in a saved file. Undo changes puts the present ones back', function () { pick.click(); });
+            wrap.appendChild(pick);
+            mount.appendChild(wrap);
         }
 
         // The patterns taught with the bar's magnifier, one entry each, removable.
@@ -27018,6 +27094,8 @@
             'How much memory the pictures loaded in an open gallery may use: the whole gallery, while it fits. Over this, the pictures farthest from you go first, those behind you before those ahead. Default 1024.',
             64, 16384, 64);
         num('keepMB', 'Memory for pictures loaded ahead (MB)', 'How much memory full-size pictures loaded ahead of your pointer may use, outside a gallery. Over this, the oldest go first. Default 512.', 32, 16384, 32);
+        section('Settings file');
+        settingsFileRow();
         section('Collected data');
         dataRows();
 

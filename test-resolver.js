@@ -922,6 +922,23 @@ eq('pageNumOf reads a /pN path', pageNumOf(new URL('https://ex.com/g/p7')), 7);
 eq('pageNumOf refuses a bare filename number',
     pageNumOf(new URL('https://ex.com/g/pager-2.html')), 0);
 
+// ---- settings file: export and import are pure over DEFAULTS and CFG_LEARN.
+const sfCut = function (from, to) { const i = src.indexOf(from), j = src.indexOf(to, i); if (i < 0 || j < 0) { console.error('settings file markers not found: ' + from); process.exit(1); } return src.slice(i, j); };
+const sf = new Function(
+    'const DEFAULTS = { hoverDelay: 50, siteList: [], blockOffered: [], sizeGate: false, widgetColors: {}, galleryHosts: {}, doorAreas: {}, videoDelays: {}, areasAgedOn: 0 };' + NL +
+    'const CFG_LEARN = ["galleryHosts", "doorAreas", "videoDelays"];' + NL + 'function migrate(o) { return o; }' + NL +
+    sfCut('    const SETTINGS_FILE', '    function settingsExport') + NL + 'return { settingsText, settingsFrom };')();
+const sfMine = { hoverDelay: 200, siteList: ['a.com'], sizeGate: true, widgetColors: { x: '#fff' }, galleryHosts: { 'g.com': { user: true }, 'h.com': { on: 5 } }, doorAreas: { 'd.com': { rules: [1] } }, videoDelays: {}, areasAgedOn: 9 };
+const sfText = sf.settingsText(sfMine, 'v1', 'now');
+eq('settings file: holds nothing learned', /h\.com|d\.com|areasAgedOn/.test(sfText), false);
+const sfNow = { hoverDelay: 1, siteList: ['z.com'], sizeGate: false, widgetColors: {}, galleryHosts: { 'k.com': { on: 3 } }, doorAreas: { 'q.com': {} }, videoDelays: {}, areasAgedOn: 4, other: 7 };
+const sfGot = sf.settingsFrom('\uFEFF' + sfText, sfNow).cfg;
+eq('settings file: options and lists come back', JSON.stringify([sfGot.hoverDelay, sfGot.siteList, sfGot.sizeGate, sfGot.widgetColors]), JSON.stringify([200, ['a.com'], true, { x: '#fff' }]));
+eq('settings file: what was learned stays, the user\'s own site choices join', JSON.stringify([sfGot.galleryHosts, sfGot.doorAreas, sfGot.areasAgedOn, sfGot.other]), JSON.stringify([{ 'k.com': { on: 3 }, 'g.com': { user: true } }, { 'q.com': {} }, 4, 7]));
+const sfBad = sf.settingsFrom(JSON.stringify({ file: 'Hover Zoom settings', settings: { hoverDelay: 'x', siteList: {} } }), sfNow);
+eq('settings file: a wrong type takes the default and is named', JSON.stringify([sfBad.cfg.hoverDelay, sfBad.cfg.siteList, sfBad.bad]), JSON.stringify([50, [], ['hoverDelay', 'siteList']]));
+eq('settings file: another file is refused', !!sf.settingsFrom('{"a":1}', sfNow).error && !!sf.settingsFrom('hello', sfNow).error, true);
+
 // ---- the learned wait for a late player (E62). Everything up to `vdEntryFor` is arithmetic on a
 // stored entry and reads no DOM, so every transition the panel can show is asserted here.
 const vdStart = src.indexOf('    const VDELAY_SAMPLES');
