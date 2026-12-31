@@ -7,6 +7,9 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-31: `../Nexus-Check` is not in Projects** (searched 3 levels), so `node shared/sync-shared.js --check` prints
+  `missing` and exits 1; every copy that exists matches, the other suites pass at v0.595.0. Asked the user whether they
+  removed it on purpose. If yes: drop its target from `shared/sync-shared.js` and its name from `docs/REQUEST-LOG.md`.
 - **Handoff 2026-12-31 #2 (session hit 339k; built v0.594.0-v0.595.0, committed and pushed; nothing half-done).** Asked: (1) continue
   from this file -> late chips, v0.594.0; (2) the ad blocker fix (`noDefault`, `E86`) in the other three scripts -> Open Links in New Tab
   1.50.0, Forum Stumbler 0.94.0 (gist too), RNFP 6.23.0, pushed; not run under an ad blocker; (3) does "Fullscreen gallery browse" need
