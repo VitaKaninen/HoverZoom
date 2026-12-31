@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.595.0
+// @version      0.596.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -4172,7 +4172,7 @@
 
     let host = null, root = null, box = null, imgEl = null, vidEl = null, mediaEl = null, coverEl = null;
     let dimEl = null;
-    let xEl = null, cornerXEl = null;
+    let xEl = null, cornerXEl = null, cornerPlayEl = null;
     let capEl = null, capNameEl = null, capHintEl = null, capMetaEl = null, blockEl = null;
     let zctlEl = null, zsliderEl = null, zoomWrapEl = null, zvalEl = null, zinEl = null;
     let vidOffEl = null;        // "stop showing clips", only while the frame IS one
@@ -4465,7 +4465,12 @@
             '.cx:hover{color:#f38ba8;opacity:1}',
             // Stays at 60 % when the bar fades, as the gallery picture's ✕ ⛶ (user); with the bar off it shows only while the pointer is on the window.
             '.box.placed.hot .cx{display:flex}',
-            '.box.nobar:not(:hover) .cx{display:none}',
+            PLAY_CSS,
+            '.cx.playb{right:' + (CX_INSET + CX_SIZE + CX_GAP) + 'px}.cx.playb.on{opacity:1;border-radius:50%;background:rgba(17,17,27,.7)}',
+            '.cx.playb:hover{color:var(--hzacc,#89b4fa);opacity:1}',
+            '.cx.playb .pring{width:' + CX_SIZE + 'px!important;height:' + CX_SIZE + 'px!important;margin:-' + CX_SIZE / 2 + 'px 0 0 -' + CX_SIZE / 2 + 'px!important;stroke-linecap:butt}',
+            '.cx.playb .picon{stroke:none}.cx.playb:not(.on) .pring circle:first-child{stroke:currentColor!important;stroke-width:1.6}',
+            '.box.nobar:not(:hover) .cx{display:none}.box.placed.hot.nobar:not(:hover) .cx.playb.on{display:flex}',
             '.box.hot .cap.hasvid .vidoff{display:block}',
             '.box.hot .cap .retry.on{display:block}',
             '.box.hot .cap .teach.on{display:block}',
@@ -4747,6 +4752,8 @@
         cornerXEl.addEventListener('mousedown', function (e) { noDefault(e); e.stopPropagation(); }, true);
         cornerXEl.addEventListener('click', function (e) { noDefault(e); e.stopPropagation(); closeByButton(); }, true);
         box.appendChild(cornerXEl);
+        cornerPlayEl = playBtnMake('cx');
+        box.appendChild(cornerPlayEl);
 
         buildZoomControl();
         buildVideoControls();
@@ -5125,6 +5132,7 @@
     const RESIZE_IN = 6;      // px inside it — together, a 12px strip centred on the edge
     const CX_INSET = 10;      // the corner ✕: this far in from the top and right edges
     const CX_SIZE = 26;
+    const CX_GAP = 6;         // between it and the slideshow button left of it
     const CORNER_REACH = 24;  // px from a corner where a drag resizes both axes at once
 
     function hitRegion(x, y) {
@@ -7603,7 +7611,7 @@
 
     function isBoxControl(t) {
         return blockEl.contains(t) || vidOffEl.contains(t) || aaEl.contains(t) ||
-            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) ||
+            fsEl.contains(t) || xEl.contains(t) || cornerXEl.contains(t) || cornerPlayEl.contains(t) ||
             retryEl.contains(t) || blockPopEl.contains(t) || teachEl.contains(t) || teachPopEl.contains(t) ||
             bytesPopEl.contains(t) || zctlEl.contains(t) || vctlEl.contains(t);
     }
@@ -8476,7 +8484,7 @@
             return;
         }
         if (e.detail <= 1) tapPaused = false;
-        if (e.detail <= 1 && placed && !(fsEl && fsEl.contains(e.target))) playTapPaused = playPause('you pressed the window');
+        if (e.detail <= 1 && placed && !fsEl.contains(e.target) && !cornerPlayEl.contains(e.target)) playTapPaused = playPause('you pressed the window');
         if (isBoxControl(e.target)) return;
         closePops();                // a press anywhere else puts an open menu away
         if (e.button !== 0 && e.button !== 2) return;
@@ -12399,7 +12407,7 @@
     const PLAY_WAIT_MAX_MS = 60000;    // a next original that never arrives is stepped to anyway
     const PLAY_SPLASH_MS = 600;
     let play = null;            // { on, t0, pace, learn, due, timer, waitT, clipDone, clipLast, clipSrc, steps }
-    let playBtns = [];          // the ▶ ❚❚ buttons: the widget's and the gallery strip's
+    let playBtns = [];          // the ▶ ❚❚ buttons: the widget's, the gallery strip's and the window's corner one
     let playTapPaused = false;  // click 1 of a double-click paused: click 2 resumes
     let playAskHost = null, playAskEl = null;
     let playKeepAt = 0;         // a ⛶ press: the fullscreen change it makes leaves the slideshow running
@@ -12697,7 +12705,7 @@
         });
     }
 
-    // A ▶ button with its ring, for the widget (vbtn) or the gallery strip (b).
+    // A ▶ button with its ring, for the widget (vbtn), the gallery strip (b) or the window's corner (cx).
     function playBtnMake(cls) {
         const NS = 'http://www.w3.org/2000/svg', b = document.createElement('span');
         b.className = cls + ' playb';

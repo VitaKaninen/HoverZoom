@@ -939,6 +939,7 @@ time the flip with a `MutationObserver`, not a polling loop. See [`TESTING.md`](
   rightmost button; `btnGutter()` counts it, which is what keeps the zoom cluster clear at the
   minimum width (measured at 290 px: cluster ends 6 px before the first button). Both go through
   `closeByButton()` and both are in `isBoxControl()`.
+- **Left of the corner ✕: the slideshow's ▶ / ❚❚** (`CX_GAP` 6, v0.596.0) — [`TOUR.md`](TOUR.md) §20 "The corner button".
 - **The preview opens beside the pointer, then is nudged until the pointer is `REACH_INSET`
   (10 px) inside it** (`nudgeIntoReach`), on the axis that needs it. Centring it on the cursor
   solves reachability but moves it much further than needed. **This is why `cursorGap` was

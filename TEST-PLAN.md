@@ -823,6 +823,10 @@ Turn Endless back on afterwards.
    on a picture that shows small: it turns sharp by itself, without a step. The clicked picture is in its final place
    within a few seconds. Full sizes arrive one after another, not in a bunch after a long wait. In fullscreen, move slowly off the clicked picture: it fades after the wait.
 
+11b.23 **The corner play button** (v0.596.0). Pin a picture: ▶ is left of the corner ✕. Click it: ❚❚ on a dark disc, the ring
+   fills until the next picture. Click again: paused, and it stays paused. Right-click it: the seconds box opens. Then the same
+   from a gallery (it goes fullscreen): the button stays up after the widgets fade, also with the pointer on another screen.
+
 ## 11c. Browsing includes (v0.531.0)
 
 11c.1 **Left out, counted.** On a page with pictures and clips, set Settings → Browse → *Browsing includes* to

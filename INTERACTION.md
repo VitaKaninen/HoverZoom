@@ -262,7 +262,8 @@ growth ceiling, and only a hand resize pins its edges** (`E22`, `E23`).
   is (`E75`, only while the window still shows the page's own copy), AA smooth-or-hard-pixels, a plain toggle
   (`E31`). **Every one of them clears the frame's grab bands** (`E37`). The ⊘ and the magnifier open a
   popover, **upward** out of the bar; a press anywhere else in the frame closes it. A second ✕, a
-  ring, sits 10 px inside the top-right corner and fades with the bar (`E68`).
+  ring, sits 10 px inside the top-right corner and stays when the bar fades (`E68`); left of it the slideshow's
+  ▶ / ❚❚ (`T44`).
 - **Over a clip, a translucent strip floats above the bar** (`S22`, `E36`): play/pause, elapsed
   time, a scrubber, playback speed and sound. It overlays the picture and reserves no layout, so
   it costs the zoom floor nothing. Hidden on a frame shorter than 110 px.
@@ -502,8 +503,8 @@ inert.
 | `T42` | `S10`/`S25` | The magnifier, then paste or drop the original's address | The window upgrades to it in place, and the pattern from the small address to the big one is kept for that image host (`E75`) |
 | `T40` | `S10`/`S25` | Drag a pinned window and let go (Ctrl held: no snapping) | It snaps to the window's corners and edge middles (16 px) and centre (40 px) on the axes the drag moved, and stays where it is dropped. A drop is kept for the tab (`sessionStorage`; for good under `position: remember`) and holds the axes moved — but only on an axis moved 40 px or more with 80 px (10%) of room to spare; otherwise nothing is remembered (`E64`) |
 | `T43` | `S05`/`S06`/`S10`/`S25` | Middle-click the window | The original (`view.url`) saves to the browser's download folder with no dialog; the window is left as it was — a hover preview is not pinned (`E76`) |
-| `T44` | any / `S25` | ▶ left of the widget's ▶ (or on the gallery strip), or Space on a pinned picture | `S27`, from the widget's number if nothing was open (fullscreen in a gallery); again: paused, again: playing. A large faded ❚❚ / ▶ flashes over the window. Right-click ▶: type the seconds |
-| `T45` | `S27` | A press on the window (not the bar's ⛶), wheel or key zoom | `S27` paused, ❚❚ flashes; click 2 of a double-click resumes it (fullscreen goes on playing) |
+| `T44` | any / `S25` | ▶ left of the widget's ▶ (or on the gallery strip, or left of the window's corner ✕, v0.596.0), or Space on a pinned picture | `S27`, from the widget's number if nothing was open (fullscreen in a gallery); again: paused, again: playing. A large faded ❚❚ / ▶ flashes over the window. Right-click ▶: type the seconds |
+| `T45` | `S27` | A press on the window (not the bar's ⛶ or the corner ▶), wheel or key zoom | `S27` paused, ❚❚ flashes; click 2 of a double-click resumes it (fullscreen goes on playing) |
 | `T25` | — | *Retired in v0.34.0.* Moving the window used to freeze its size as a ceiling; it no longer touches the size at all (`E22`) |
 
 ---

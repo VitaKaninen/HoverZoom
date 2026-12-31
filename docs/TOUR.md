@@ -1261,14 +1261,20 @@ The timed auto-step on top of browsing. Code `play*`, the line-speed model `sp*`
 - **It is exactly a press of ▶ every `playDelay` s (default 7)**: `playTry()` calls `tourNav(1, false, true)`, so every
   rule of a user step holds — the once-per-end hold, Endless crossing, Last, post end. Nothing else about browsing
   changes (user: "everything else stays exactly the way it is now").
-- **The one button** is ▶/❚❚ (`playBtnMake`): on the widget between the count and ▶, and on the gallery strip's picture
-  row before ▶ (user v0.528.0: left of next; the widget hides in a gallery). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
-  status-bar button, no button on the clicked picture (user). Space toggles it while a preview is pinned (a clip with no
+- **The button** is ▶/❚❚ (`playBtnMake`): on the widget between the count and ▶, and on the gallery strip's picture
+  row before ▶ (user v0.528.0: left of next; the widget hides in a gallery), and in the window's top-right corner, left of
+  the ✕ (`cornerPlayEl`, v0.596.0, next bullet). Pressed with nothing open it starts browsing at the widget's number. No ■ stop, no
+  status-bar button, no button on the gallery's clicked picture (user). Space toggles it while a preview is pinned (a clip with no
   slideshow keeps Space as its own play/pause). Right-click ▶: `playAsk()`, a box to type the seconds; its host is in
   `ours()` (or the preview's press-off-closes eats the outside press; the gallery's hole test asks `ours()` too — the box
   opens over the clicked picture, and a press in it closed the gallery as a press on the hole until v0.547.0) and its input in `capOwns()` (or 0 - + zoom).
   The slideshow keeps running while it is open, and a new value takes effect on the wait already running
   (`playRepace`: the new pace counted from the wait's start; user v0.551.0, to see the effect while adjusting).
+- **The corner button** (v0.596.0, user: to tell whether it is active and when the next picture comes; the widgets fade in
+  fullscreen, this does not). Idle it matches the ✕ (60 %, thin ring); while a slideshow is up, playing or paused, it is
+  opaque on a dark disc, or it is lost on a bright picture. With the bar off (always so in fullscreen) the ✕ hides while the
+  pointer is off the window; this stays while a slideshow is up. **`onBoxDown` must skip it**: a press on the window pauses,
+  so the click would then resume and nothing would change. It is in `isBoxControl()`.
 - **Every step restarts the wait** (`playStepped()` at the end of `tourGo`), the user's too. A step that went
   nowhere (a seam hold, `STEP_GAP_MS` after a user press) re-arms — `playAfter()`, which first waits out `wallBusy`:
   a step at a list's end runs `tourWall` async, and before v0.528.0 nothing re-armed after it, so the slideshow sat
