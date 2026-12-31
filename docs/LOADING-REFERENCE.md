@@ -25,7 +25,7 @@ they overlap the lines around them.
 **In an open gallery**
 - **L12** Thumbnails of the page on screen
 - **L13** The rest of the gallery's list (slow)
-- **L14** HQ of the rest of the gallery: to the end, then 2 pages behind
+- **L14** HQ of the rest of the gallery: to the end, then everything behind you
 - **L15** Bigger thumbnail files for cells drawn large
 - **L16** HQ of the clicked picture (the one in the corner)
 - **L20** Thumbnails of the next page

@@ -6,6 +6,7 @@
                        the query, so dropping the query asks a different question
     /counted?g=N       a gallery whose picture count is set by /counted-set?g=N&n=22 (no g: every one); default 16;
                        ?rest=1 puts only the first 10 in its HTML, the rest mounted by script at the bottom
+    /skip-gallery?s=X&n=60&line=2000  a gallery of n 2 MB originals on one shared line of that many KB/s (door-skip.html)
     /many/x.jpg?mb=N&line=K  a picture padded to N MB, sent over ONE line of K KB/s that every such download shares;
                        fetch()ed instead of loaded as an <img> it is a 403 (a hotlink-protected host), a Range gets its slice at once
     Range: bytes=a-b   answered with 206, as an image CDN does (the duplicate check's ranged GET)
@@ -93,7 +94,22 @@ class SlowHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def serve_skip(self):
+        q = parse_qs(urlparse(self.path).query)
+        n, line, s = int(q.get("n", ["60"])[0]), q.get("line", ["2000"])[0], q.get("s", ["1"])[0]
+        item = ('<div class="item"><a href="/many/sk{s}-{i}.jpg?w=1600&amp;h=1200&amp;mb=2&amp;line={line}">'
+                '<img src="/many/sk{s}-{i}.jpg?w=300&amp;h=225" width="300" height="225"></a></div>')
+        body = ("<!doctype html><!-- light-ok: a fixture --><meta charset=utf-8><title>A long gallery</title><div class=grid>" +
+                "".join(item.format(s=s, i=i + 1, line=line) for i in range(n)) + "</div>").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        if urlparse(self.path).path == "/skip-gallery":
+            return self.serve_skip()
         if urlparse(self.path).path.startswith("/counted"):
             return self.serve_counted()
         if urlparse(self.path).path.startswith("/limited/"):

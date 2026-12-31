@@ -7,6 +7,11 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-31, v0.593.0 (user's export: every third picture in a gallery browse stayed a thumbnail; the rest of the gallery did
+  not load).** Four causes fixed, GALLERY.md "Loading ahead" ("A slow picture's stand-in", "A skip stops…", "Memory keep") and TOUR.md
+  "The files can go". Old bug reproduced and fix checked on `door-skip.html` in the pane; not on the user's site. The 5-minute
+  drop only by unit test. Seen, not fixed: the picture that lands on screen is still downloaded a second time for the window's own
+  `<img>` where the site refuses bytes (shown at once regardless). **Next:** the user's word; if it recurs, an export (`step` without `full`).
 - **Handoff 2026-12-30 (session hit 349k; built v0.590.0–v0.592.0, committed and pushed; nothing half-done).** Asked:
   (1) on efukt.com's GIF page both ✕ of a pinned preview do nothing, clicking away works; (2) the close border only on pages
   with many images, by the widget's own count; (3) that border under the settings window and most other things.

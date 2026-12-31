@@ -396,6 +396,10 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   with a 403 as a hotlink-protected host does). v0.589.0: one at a time, each ~10.4 s, the first 10.4 s after opening; `line=8000` in
   `gallery-slow.html`: one alone, then ten at once. `__img` = which code asked for each file. Rename the
   pictures for a cold run. Hover d2–d4 once to learn the doors, middle-press d1, hover a cell, step with →.
+- `test-pages/door-skip.html`: 4 doors to `/skip-gallery?s=N` (60 originals of 2 MB, one 2000 KB/s line), every full-size `decode()`
+  slowed to 900 ms (`?draw=`); `?hz=path` runs another copy of the script. Hover d2–d4 once, then left-click a ▦ chip; a door is cold once.
+  Send → from page JS ≥ 200 ms apart (faster ones are dropped). Read the `step` events in `localStorage.hoverZoomPredict`: each
+  picture stayed on must have `full`. Resource Timing with `transferSize` > 2e6 = what was really downloaded.
 - `test-pages/door-cats.html`: ticks only where a chip is. `.cat` tiles and a text link → `cat-page.html` (more galleries),
   `.result` tiles → `/counted`; `__marks()` = chip / tick per tile, `__stored()` = the seen and visited lists (`cats-shim.js`).
 - `test-pages/door-counted.html`: remembered counts. 12 doors to `/counted?g=N` (`test-server.py`; `/counted-set?n=22` changes

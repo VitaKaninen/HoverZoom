@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.592.0
+// @version      0.593.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -263,7 +263,7 @@
         galleryLoadAll: true,
         predictLog: true,           // keep the anonymised log of gallery steps beside what was loaded ahead (Settings → Diagnostics)
         galleryMemory: true,        // the RAM / Preloaded / Disk readout on a gallery's clicked picture
-        galleryKeepMB: 1024,        // memory for an open gallery's pictures: 2 pages behind the user and everything ahead
+        galleryKeepMB: 1024,        // memory for an open gallery's pictures: all of it, while it fits
         keepMB: 512,                // memory for pictures loaded ahead elsewhere; the oldest go first       // an open gallery's originals load at once; off: only from a preview on (☐ Load all on the clicked picture)
         galleryTicks: true,         // seen ticks and saved discs on results and in galleries
         galleryDim: 92,             // % darkness of the page behind a gallery
@@ -6548,29 +6548,34 @@
     // reset, because a pan offset means nothing carried into another picture. See TOUR.md.
     // Stages an image off-screen; the commit paints it on coverEl so frame size and picture change in one paint. See TOUR.md §2.
     const SWAP_SLOW_MS = 600;       // a loaded picture not drawn by then: its thumbnail shows meanwhile
-    let swapIm = null;              // the picture being decoded for the window
+    let swapIm = null, swapHeld = false;      // the picture being decoded for the window; held = the keep's own Image, never emptied
     function swapViewer(res, warm) {
         if (!view) return;
-        const seq = ++swapSeq;
+        let seq = ++swapSeq;
         if (res.video) { commitSwap(res); return; }
-        const im = new Image(), el = tour && tour.el;
-        if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
+        const held = warm ? null : heldImage(res.display || res.url);      // just arrived: its loaded Image, or the browser may download it again
+        const im = held || new Image(), el = tour && tour.el;
+        if (!held && noReferrerHere()) im.referrerPolicy = 'no-referrer';
         const t0 = Date.now();
-        if (swapIm) swapIm.src = '';        // stepped past before it was drawn: its decode would hold up this one
+        let came = 0;                       // ms until the file was in; the rest is decoding
+        im.addEventListener('load', function () { came = came || Date.now() - t0; }, { once: true });
+        if (swapIm && !swapHeld) swapIm.src = '';        // stepped past before it was drawn: its decode would hold up this one
         swapIm = im;
-        im.src = res.display || res.url;
+        swapHeld = !!held;
+        if (!held) im.src = res.display || res.url;
         showSpinner();
         dockSpinner();
         const wait = warm && el ? setTimeout(async function () {
             const r = await tourPageRes(el, sizeOf(el));
-            if (r && swapIm === im && seq === swapSeq && view && tourActive() && r.url !== res.url) commitSwap(r);
+            if (r && swapIm === im && seq === swapSeq && view && tourActive() && r.url !== res.url) { commitSwap(r); seq = swapSeq; }      // commitSwap bumps swapSeq: without this the full size is thrown away as stale
         }, SWAP_SLOW_MS) : 0;
         const done = function () {
             clearTimeout(wait);
             if (swapIm === im) swapIm = null; else if (!im.naturalWidth) return;
             if (stepLive) stepLive.o.dec = Date.now() - t0;
-            if (warm && im.naturalWidth && Date.now() - t0 > PL_COLD_MS) plWentCold();
-            if (ahFiles.has(res.url)) ahWarmSeen(res.url, Date.now() - t0);
+            const got = came || Date.now() - t0;
+            if (warm && im.naturalWidth && got > PL_COLD_MS && !(tour && tour.gal)) plWentCold();
+            if (ahFiles.has(res.url)) ahWarmSeen(res.url, got);
             if (seq !== swapSeq || !view || !tourActive()) return;
             if (!im.naturalWidth && res.display && res.display !== res.url) { swapViewer(Object.assign({}, res, { display: null }), warm); return; }     // a dropped copy: never resize over the old picture
             hideSpinner();
@@ -15416,7 +15421,7 @@
         return { gal: Math.min(lim, +cfg.galleryKeepMB || 1024) * 1048576, page: Math.min(lim, +cfg.keepMB || 512) * 1048576 };
     }
 
-    const KEEP_BACK_PAGES = 2, KEEP_BEHIND_MS = 5 * 60000;     // a gallery keeps this many pages behind the user, none behind longer than this
+    const KEEP_BACK_PAGES = 2, KEEP_BEHIND_MS = 5 * 60000;     // galleries behind the open one: kept this many pages back, none longer than this
     const KEEP_BEHIND_W = 2;            // a picture behind counts this many times as far as one ahead
     const KEEP_EST_BYTES = 4 * 1048576; // a gallery original's size before any is kept here
     const keepItem = new Map();         // a gallery original's url -> its item: where it sits, and hqTried cleared when it is dropped
@@ -15424,19 +15429,20 @@
     // Every gallery picture's place in the open queue (thumbnail -> index across the queue), and the user's place in it.
     function keepPlaces() {
         const at = new Map(), set = galCur;
-        if (!set || galLook) return { at: at, now: null, per: 1 };
+        if (!set || galLook) return { at: at, now: null, per: 1, lo: 0 };
         const hrefs = galEndless() && galChain ? galChain.hrefs : [set.href];
-        let off = 0, now = null;
+        let off = 0, now = null, lo = 0;
         hrefs.forEach(function (h) {
             const list = galLists.get(h);
             if (h === set.href) {
                 const k = galShownAt(set), P = set.pages && set.pages[set.page];
                 now = off + (k >= 0 ? k : P ? P[0] : 0);
+                lo = off;
             }
             if (Array.isArray(list)) list.forEach(function (it, i) { if (it && it.thumb && !at.has(it.thumb)) at.set(it.thumb, off + i); });
             off += Math.max(Array.isArray(list) ? list.length : 0, galKnownN(h)[0] || 0);
         });
-        return { at: at, now: now, per: Math.max(1, galPer(set)) };
+        return { at: at, now: now, per: Math.max(1, galPer(set)), lo: lo };     // lo: the open gallery's first place
     }
 
     // How far a kept picture is from the user: not in the queue = Infinity, behind counts KEEP_BEHIND_W times.
@@ -15476,11 +15482,10 @@
     function keepPastBehind(item, P) {
         P = P || keepPlaces();
         const lin = item && item.thumb != null ? P.at.get(item.thumb) : undefined;
-        return lin != null && P.now != null && lin < P.now && P.now - lin > KEEP_BACK_PAGES * P.per;
+        return lin != null && P.now != null && lin < P.lo && P.now - lin > KEEP_BACK_PAGES * P.per;
     }
 
-    // The memory keep (user, 2026-11-26): a gallery keeps KEEP_BACK_PAGES pages behind the user and everything ahead, nothing behind past
-    // KEEP_BEHIND_MS; over the gallery cap the farthest goes first (keepDist: other galleries, then behind x2, then ahead); the rest of the page oldest first.
+    // The memory keep: the whole open gallery stays (user, v0.593.0); galleries behind it only KEEP_BACK_PAGES pages back and KEEP_BEHIND_MS; over the gallery cap the farthest goes first (keepDist: other galleries, then behind x2, then ahead); the rest of the page oldest first.
     function keepTrim(fresh) {
         galCellMarksSoon();
         const P = keepPlaces(), t = Date.now(), caps = keepCaps(), gal = [], page = [];
@@ -15489,7 +15494,7 @@
             const it = keepItem.get(e.url), th = it ? it.thumb : e.thumb, lin = th != null ? P.at.get(th) : undefined;
             e.lin = lin == null ? null : lin;
             const o = e.pl || e.held;
-            if (P.now != null && e.lin != null && e.lin < P.now) { if (!o.bh) o.bh = t; } else o.bh = 0;
+            if (P.now != null && e.lin != null && e.lin < P.lo) { if (!o.bh) o.bh = t; } else o.bh = 0;
             e.drop = !!o.bh && (P.now - e.lin > KEEP_BACK_PAGES * P.per || t - o.bh > KEEP_BEHIND_MS);
         };
         let n = 0;
@@ -18201,7 +18206,7 @@
         if (g.near != null) for (let d = 1; d <= AH_NEAR; d++) near.push(set.pics[g.near + d], set.pics[g.near - d]);
         const page = all ? set.pics.slice(a, b) : [];
         if (g.m === 'back') page.reverse();      // M9: from the page's end backward
-        const after = all ? set.pics.slice(b) : [], behind = all ? set.pics.slice(Math.max(0, a - KEEP_BACK_PAGES * Math.max(1, galPer(set))), a).reverse() : [];     // behind: what the memory keep holds, nearest first
+        const after = all ? set.pics.slice(b) : [], behind = all ? set.pics.slice(0, a).reverse() : [];     // behind: nearest first, to the gallery's start
         const list = galLists.get(set.href), stand = all && Array.isArray(list) ? list.slice(set.pics.length).map(function (it) {
             return { __hzItem: it, naturalWidth: 0, naturalHeight: 0, src: it.thumb, currentSrc: it.thumb };     // not built yet: a stand-in, as ahOrig
         }) : [];
@@ -18379,8 +18384,7 @@
             if (d > 0 && Array.isArray(list)) stand = list.slice(N).map(function (it) {
                 return { __hzItem: it, naturalWidth: 0, naturalHeight: 0, src: it.thumb, currentSrc: it.thumb };     // not built yet: a stand-in, as ahOrig
             });
-            const K = KEEP_BACK_PAGES * Math.max(1, galPer(set));
-            behind = d > 0 ? set.pics.slice(Math.max(0, at - K), at).reverse() : set.pics.slice(at + 1, at + 1 + K);     // what the memory keep holds behind
+            behind = d > 0 ? set.pics.slice(0, at).reverse() : set.pics.slice(at + 1);     // then all it has passed, nearest first
         }
         g.from = d > 0 ? at : Math.max(0, at - ahead.length);
         g.end = all ? N : Math.min(N, at + 1 + (d > 0 ? ahead.length : 0));
@@ -23921,6 +23925,18 @@
         ahWarmReport();
     }
 
+    // A browse going one way with pictures still missing ahead: downloads more than AH_NEAR behind it stop, the run takes them up again last.
+    function galCutPassed(set, at, d) {
+        let need = false;
+        for (let n = 0; n < AH_SLIDE && !need; n++) { const q = set.pics[at + n * d]; need = !!q && !!q.item && !q.item.hqTried; }
+        if (!need) return;
+        const gone = new Set(), cut = [];
+        for (let i = at - (AH_NEAR + 1) * d; i >= 0 && i < set.pics.length; i -= d) if (set.pics[i].item) gone.add(set.pics[i].item);
+        const n = netCutWhere(function (o) { if (!gone.has(o.it)) return false; cut.push(o); return true; }, 'you went past it');
+        cut.forEach(function (o) { if (o.cutNow) o.it.hqBusy = false; });      // now, or the run starting next skips it
+        galCutNote('you went past ' + (n === 1 ? 'it' : 'them'), n);
+    }
+
     // A preview of a gallery picture (hover or browse step): originals on from it (a browse: M13, in its direction).
     function ahSaw(img, dir, ms) {
         const g = ahG, set = galCur;
@@ -23938,11 +23954,13 @@
             const it = set.pics[k].item;
             if (it && it.hqTried && !it.hit && it.askN) { it.hqTried = false; it.askN = 0; }     // given up on after GAL_ASK_MAX stalls: the user is on it, so it is asked for again
             const d = dir < 0 ? -1 : 1, same = g.slide && g.cur === k && g.dir === d;
+            g.streak = g.slide && g.dir === d ? (g.streak || 0) + 1 : 0;
             g.slide = true;
             if (!(it && it.hqTried && it.hit)) g.caught = true;     // shown before its original was in: 20 ahead next
             g.cur = k;
             g.dir = d;
             if (d < 0) g.back = k; else g.at = k;
+            if (!same && g.streak >= AH_NEAR) galCutPassed(set, k, d);
             if (!same) galHqAhead(set);
             return;
         }
@@ -26602,7 +26620,7 @@
             'The RAM, Preloaded and Disk lines on a gallery’s clicked picture (and on a ▦ link while it is hovered): memory the gallery’s pictures hold, ' +
             'pictures loaded ahead, and what this site stores on disk.');
         num('galleryKeepMB', 'Memory for an open gallery (MB)',
-            'How much memory the pictures loaded in an open gallery may use: those 2 pages behind you and everything ahead. Over this, pictures behind go first, then the farthest ahead. Default 1024.',
+            'How much memory the pictures loaded in an open gallery may use: the whole gallery, while it fits. Over this, the pictures farthest from you go first, those behind you before those ahead. Default 1024.',
             64, 16384, 64);
         num('keepMB', 'Memory for pictures loaded ahead (MB)', 'How much memory full-size pictures loaded ahead of your pointer may use, outside a gallery. Over this, the oldest go first. Default 512.', 32, 16384, 32);
         section('Collected data');

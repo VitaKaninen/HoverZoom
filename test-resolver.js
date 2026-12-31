@@ -1715,6 +1715,16 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     eq('keep: full, but one 3 behind (counts 6) makes way for 5 ahead', room({ a: [11, 10], b: [12, 10], c: [13, 10], d: [7, 10] }, 15), true);
     eq('keep: full, one 2 behind (counts 4) does not make way for 5 ahead', room({ a: [11, 10], b: [12, 10], c: [13, 10], d: [8, 10] }, 15), false);
     eq('keep: another gallery\'s pictures always make way', room({ a: [11, 10], b: [12, 10], c: [13, 10], x: [null, 10] }, 30), true);
+    // the whole open gallery stays (v0.593.0): places 100-299 are open, the user at 250, 40 a page
+    const past = new Function('keepPlaces', 'const KEEP_BACK_PAGES = 2;' + NL + fn('keepPastBehind') + NL + 'return keepPastBehind;')();
+    const PL = { at: new Map([['first', 100], ['near', 60], ['far', 20]]), now: 250, per: 40, lo: 100 };
+    eq('keep: the open gallery\'s own first picture is never past the keep', past({ thumb: 'first' }, PL), false);
+    eq('keep: a gallery behind the open one is dropped past 2 pages', [past({ thumb: 'near' }, Object.assign({}, PL, { now: 110 })), past({ thumb: 'far' }, PL)], [false, true]);
+}
+// ---- a slow picture's stand-in thumbnail must not make the full size stale (v0.593.0): commitSwap bumps swapSeq
+{
+    const at = srcLf.indexOf('    function swapViewer('), body = srcLf.slice(at, srcLf.indexOf('\n    }\n', at));
+    eq('swap: the slow thumbnail takes the new swapSeq along', /commitSwap\(r\); seq = swapSeq;/.test(body), true);
 }
 // ---- gifFrameEnd(): L24's cut after a GIF's first frame (a ranged read, then the trailer)
 {

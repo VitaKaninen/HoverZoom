@@ -719,7 +719,7 @@ A tab left for hours (or backgrounded under memory pressure) loses the files —
 Ground truth is the arrival itself: a preload-buffer `swapViewer(res, true)` slower than
 `PL_COLD_MS` (500) means the file was fetched again → `plWentCold()` bumps `plWarmGen`, empties
 `plKeep` and refills; `plFill` queues every answered image whose `warm` ≠ `plWarmGen` as a
-`rewarm` job (file only, no resolve, same workers and pacing). A false positive (a slow decode)
+`rewarm` job (file only, no resolve, same workers and pacing). Arrival only, never decode time, and never in a gallery (v0.593.0: 45 MP pictures decode in 0.4–1.3 s and emptied the keep each time). A false positive
 costs only cache hits. Not reproduced in a browser — a long-idle tab cannot be staged here.
 
 ### Arrival must be flash-free

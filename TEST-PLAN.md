@@ -530,10 +530,10 @@ Turn Endless back on afterwards.
     - eporner, Chrome (v0.405.0): verified. The frame is 196x130 (picture 190x124 inside the border); each control
       hit-tests as itself, and the gaps are 3 px or more.
 
-9.3 **Behind is dropped, ahead kept.** With debug on, open a long gallery with Load all on and page forward 4+ pages.
-    **Expect:** `memory keep: dropped N` lines once pictures are more than 2 pages behind you; RAM stops growing
-    without bound. Pictures behind you are also dropped after 5 minutes. Page back 5 pages: the dropped ones load
-    again (the 5-before rule), not from memory.
+9.3 **The whole gallery loads and stays** (v0.593.0). Open a long gallery with Load all on, start the fullscreen browse, skip
+    20–30 pictures ahead quickly, then wait. **Expect:** it loads from where you are to the end, then everything behind you;
+    after that every picture, both ways, shows at full size, also after 5+ minutes. A picture slow to draw may show its
+    thumbnail for a moment, never for good. A gallery bigger than "Memory for an open gallery" keeps the nearest pictures.
 
 ## 9b. Same control, same behaviour (v0.426.0)
 

@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- light-ok: a fixture -->
+<meta charset="utf-8">
+<title>Doors to a long gallery of pictures slow to draw</title>
+<!-- /skip-gallery: 60 big originals. ?draw=N: a full-size decode() takes N ms (900). ?hz=path: another copy of the script. -->
+<style>
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .results, .finals { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 40px; }
+  img { width: 160px; height: 120px; display: block; }
+</style>
+
+<div class="results">
+  <div class="result"><a id="d1" href="/skip-gallery?s=1"><img src="/many/skdoor1.jpg?w=800&amp;h=600"></a></div>
+  <div class="result"><a id="d2" href="/skip-gallery?s=2"><img src="/many/skdoor2.jpg?w=800&amp;h=600"></a></div>
+  <div class="result"><a id="d3" href="/skip-gallery?s=3"><img src="/many/skdoor3.jpg?w=800&amp;h=600"></a></div>
+  <div class="result"><a id="d4" href="/skip-gallery?s=4"><img src="/many/skdoor4.jpg?w=800&amp;h=600"></a></div>
+</div>
+<script>
+  if (!localStorage.getItem('hoverZoomSettings'))
+    localStorage.setItem('hoverZoomSettings', JSON.stringify({ debug: true, galleryHosts: { localhost: { user: true } } }));
+  var GM_getValue = function (key, dflt) {
+    var v = localStorage.getItem(key);
+    return v === null ? dflt : v;
+  };
+  var GM_setValue = function (key, val) { localStorage.setItem(key, val); };
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage); };
+  var GM_deleteValue = function (key) { localStorage.removeItem(key); };
+  window.__saved = [];      // the download queue's saves, instead of files
+  window.__fail = null;     // a RegExp: saves whose URL matches it fail
+  var GM_download = function (d) { setTimeout(function () {
+    if (window.__fail && window.__fail.test(d.url)) { if (d.onerror) d.onerror({ error: 'not_succeeded' }); return; }
+    window.__saved.push(d.url); if (d.onload) d.onload(); }, 150); };
+  window.__img = [];        // who set each slow file as an image's src: {t, f, by}
+  (function () {
+    var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, enumerable: true, get: d.get, set: function (v) {
+      if (/line=/.test(v)) window.__img.push({ t: Math.round(performance.now() / 100) / 10, f: String(v).replace(/\?.*$/, '').replace(/^.*\//, ''),
+        by: new Error().stack.split('\n').slice(2, 7).map(function (l) { return (l.match(/at (?:async )?([\w$.]+)/) || [])[1]; }).join('<') });
+      d.set.call(this, v);
+    } });
+  })();
+  window.__xhr = [];        // GM_xmlhttpRequest calls: {url, range}; whole-file GETs are what a second download would be
+  // &gm=1: a manager's request does not share the page's cache; a ranged fetch of the same URL here would evict the picture.
+  var GM_xmlhttpRequest = function (o) {
+    var h = o.headers || {}, range = h.Range || h.range || '';
+    window.__xhr.push({ url: o.url, range: range });
+    fetch(o.url + (range ? '&gm=1' : ''), { method: o.method || 'GET', headers: h }).then(function (r) {
+      var hs = ''; r.headers.forEach(function (v, k) { hs += k + ': ' + v + '\r\n'; });
+      var body = o.responseType === 'blob' ? r.blob() : o.responseType === 'arraybuffer' ? r.arrayBuffer() : r.text();
+      return body.then(function (b) {
+        if (o.onload) o.onload({ status: r.status, statusText: r.statusText, responseHeaders: hs, finalUrl: r.url,
+          response: b, responseText: typeof b === 'string' ? b : '' });
+      });
+    }, function (e) { if (o.onerror) o.onerror({ error: String(e) }); });
+    return { abort: function () {} };
+  };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+</script>
+<script>
+  (function () {      // a 45-megapixel picture takes this long to draw; thumbnails do not
+    var real = HTMLImageElement.prototype.decode, q = new URLSearchParams(location.search), ms = +(q.get('draw') || 900);
+    HTMLImageElement.prototype.decode = function () {
+      var im = this;
+      return real.call(im).then(function () { if (im.naturalWidth >= 1600) return new Promise(function (r) { setTimeout(r, ms); }); });
+    };
+    document.write('<script src="' + (q.get('hz') || '../Hover-Zoom.user.js') + '"><\/script>');
+  })();
+</script>

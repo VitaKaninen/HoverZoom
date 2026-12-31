@@ -437,7 +437,7 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   clicked picture since v0.423.0, user): `galHqAhead` (v0.438.0, PRELOAD.md M6–M9) queues, in this order, the
   `AH_NEAR` 3 either side of the last hovered picture (`ahG.near`, `galh`), the page on screen (`galp`; `ahG.m`
   'back' = from its end), every built cell after it, stand-ins for the list's unbuilt rest, then the
-  `KEEP_BACK_PAGES` behind it nearest first (all `galo`). A hover whose ±3 are loaded does not restart the run
+  whole gallery behind it nearest first (all `galo`; v0.593.0, it was 2 pages). A hover whose ±3 are loaded does not restart the run
   (`ahSaw`), unless it is the gallery's first (G: waiting) or the run stopped at the memory horizon. Each page step
   sets the moment (`ahPageStep`: `fwd`/`back`) and the flip's `galPageWork` re-queues from the new page; a queue switch
   (`galBuild`, new href) sets `open` (M11). Turned off mid-gallery: the run cancelled, only `galh` from then on. Off
@@ -465,8 +465,10 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
 - **Memory keep** (`keepTrim`, user 2026-11-26; replaces HELD_MAX / plBudget's oldest-first): `heldBlobs` (exact
   bytes) and `plKeep` (estimated, `PL_BYTES_PER_PX` — over-counts JPEGs ~3×, so the cap uses held bytes where
   present) as one set. Gallery entries (`keepItem` url → item) are placed on the open queue (`keepPlaces`, linear
-  over the queue's lists); behind the user = dropped past `KEEP_BACK_PAGES` 2 pages or `KEEP_BEHIND_MS` 5 min
-  behind. Over `cfg.galleryKeepMB` (1024): farthest first by `keepDist` — not in the queue (other galleries) =
+  over the queue's lists). **The whole open gallery stays** while it fits the cap (user, v0.593.0: "if I wait long enough
+  everything before and in front of me should load"); only galleries *behind* the open one (`keepPlaces().lo`) go past
+  `KEEP_BACK_PAGES` 2 pages or `KEEP_BEHIND_MS` 5 min. Until then that rule hit the open gallery too, and pictures dropped
+  after 5 min were downloaded again on the next step (user's log 2026-12-31). Over `cfg.galleryKeepMB` (1024): farthest first by `keepDist` — not in the queue (other galleries) =
   Infinity, behind = distance × `KEEP_BEHIND_W` 2, ahead = distance (was: behind, then ahead, unplaced mixed in by
   age, so a left gallery's pictures outlived what was just ahead). Thumbnails are not in this cap (HTTP cache). Everything
   else: `cfg.keepMB` (512), oldest first. Under 8 GB `deviceMemory`, each cap ≤ 128 MB per GB. A dropped
@@ -527,6 +529,15 @@ What loads ahead follows what the user does. Code: the `ah*` functions after `ga
   failed). The one a browse step waits on (`ahFront`) is one of them. The page browse (`plWorkers`) follows it up to its 6.
   Thumbnails and clips are not counted. Known cost: a server that caps each download, not the line, with files over ~7 s
   stays at 1. Evidence: 13.3 MB took 6.9 s alone, over 30 s among six.
+- **A skip stops the downloads it passed** (`galCutPassed`, v0.593.0, user: drop what is behind me, start where I am):
+  from the 3rd step in a row one way, with any of the next `AH_SLIDE` still missing, downloads more than `AH_NEAR` behind are
+  cut and their `hqBusy` cleared at once (the run started next would skip them). Ten passed 4 MB files had kept the picture
+  on screen waiting 24 s. The direction streak is there so one step back does not cut what lies ahead.
+- **A slow picture's stand-in must not make it stale** (v0.593.0; user: every third picture stayed a thumbnail with the ring
+  turning, → ← showed it at once). `swapViewer`'s `SWAP_SLOW_MS` thumbnail goes through `commitSwap` → `setMedia`, which bumps
+  `swapSeq`, so the finished decode threw itself away (since v0.588.0). It now takes the new `swapSeq` along. In the log: a
+  `step` with `dec` and `first` over 600 but no `full`. One that just arrived is shown from the keep's own Image
+  (`swapHeld`), not a new one: Chromium downloaded it again.
 - **The picture on screen** (v0.588.0): one that lands through the background replaces its thumbnail at once
   (`galLandOn`; before, only the step's own lookup could, and it ended at the first timeout). One given up on after
   `GAL_ASK_MAX` stalls is asked for again when the browse steps onto it. `loadedKeep` hands the loaded `Image` to

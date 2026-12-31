@@ -44,7 +44,7 @@ Queues (each kind below names its own). They do not know about each other; all s
 | L13 | Frame read for the rest of this gallery's list | last: `galGrowLater` queues tag `grow` in AH-page, held while any of the gallery's lines wait or load (`ahGalBusy`); jumps the queue (`galGrowNeed`) when the list is shorter than the pages wanted, a step goes past it (`galTourMore`), or ⤓ | frame |
 | L22 | Full size of the pictures around the one just hovered, ±3 nearest first | its preview shown (`ahSaw` after `showViewer`; cells the pointer only crosses never count, v0.443.0), any setting; the head of the run (`galHqAhead`) | AH-pic `galh` |
 | L23 | Full size of the page on screen (M9: from its end backward) | Load all: after the thumbnails, each open, step, landing | AH-pic `galp` |
-| L14 | This gallery's full size after the page on screen: → end → 2 pages behind | Load all: after L23 (M6) or after L17 (M7–M9); G: waits for a hover | AH-pic `galo` |
+| L14 | This gallery's full size after the page on screen: → end → all behind it, nearest first | Load all: after L23 (M6) or after L17 (M7–M9); G: waits for a hover | AH-pic `galo` |
 | L15 | Bigger thumbnail files for cells drawn large | page laid out (`galUpgrade`) | direct |
 | L26 | Full size of the places this site's previews keep landing on (1st, last, 5th…), learned over the last 20 galleries | each open/step/hover pass (`hpFor` in `galHqAhead`), any Load all, not with G: before a hover; GALLERY.md "Hover patterns" | AH-pic `galk` |
 | L16 | The clicked (corner) picture's full size | on open (`galFlyUpgrade`) | direct |
