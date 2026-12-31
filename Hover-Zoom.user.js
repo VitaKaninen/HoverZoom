@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.593.0
+// @version      0.594.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -14127,7 +14127,7 @@
         document.addEventListener('load', function (e) {
             const t = e.target;
             if (t && (t.tagName === 'IMG' || t.tagName === 'VIDEO') && !tour) twRecount();
-            if (t && t.tagName === 'IMG' && galMarksHere()) galMarkSoon();   // a picture landing moves its neighbours' marks
+            if (t && t.tagName === 'IMG' && galMarksHere()) { galMarkLand(); galMarkSoon(); }   // a picture landing moves its neighbours' marks
         }, true);
         window.addEventListener('scroll', perfWrap(twRecount, 'event'), { passive: true });
         CAP_TARGET.addEventListener('wheel', perfWrap(twWheel, 'event'), WHEEL_OPTS);
@@ -15845,6 +15845,7 @@
     const GAL_FOREIGN_END = 4;          // this many pictures of another card shape in a row: the gallery ended, the site's feed follows
     const GAL_CARD_DEPTH = 4;           // levels of the ancestor chain that make a card's shape
     const GAL_DOOR_MARK = 'data-hz-door';      // the ▦ chip, in the card like the marks
+    const GAL_LAND_MS = 100;                   // least time between two chip passes while pictures land
     const GAL_PILL = 'data-hz-marks';          // one dark pill per picture holding chip, tick, disc
     const galThumbDone = new Set();            // thumbnail URLs loaded or failed; a chip is grey until its first page is all here
     const galFirstIn = new Set();              // doors whose main-page thumbnail pass finished; galPer grows once the thumb shape is known
@@ -23448,6 +23449,19 @@
         if (s === galMarkLast) return;
         galMarkLast = s;
         dbg('gallery marks', st);
+    }
+
+    // A picture landed: draw at once, never waiting for a gap in the landings; at most a tenth of the time goes into passes.
+    let galLandTimer = 0, galLandNext = 0;
+    function galMarkLand() {
+        if (galLandTimer) return;
+        galLandTimer = setTimeout(function () {
+            galLandTimer = 0;
+            const t0 = performance.now();
+            galMarkAll();
+            const t1 = performance.now();
+            galLandNext = t1 + Math.max(GAL_LAND_MS, (t1 - t0) * 10);
+        }, Math.max(0, galLandNext - performance.now()));
     }
 
     function galMarkSoon() {

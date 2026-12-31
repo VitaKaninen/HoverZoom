@@ -1062,7 +1062,9 @@ The page a door opens is the ground truth for the press that opened it. Hovers c
   last `GAL_SEEN_MAX` 10,000, re-read before each write so tabs don't erase each other) and every
   page `<img>` linking there gets a 24 px bare green tick (inline SVG, dark outline, no box) in a span (`data-hz-seen`) appended to the result's link (`galMarkHost`; found again by `__hzAt`),
   absolutely positioned by measuring its own containing block (`galMarkImg`; size = the larger of img and `<picture>`, `galMarkRect`, as an inline picture measures as a line box) — so no ancestor's
-  `position` is changed. `galMarkAll` re-derives on boot (+1.5 s), 250 ms after a scroll or resize,
+  `position` is changed. `galMarkAll` re-derives on boot (at once, and +1.5 s), 250 ms after a scroll or resize,
+  as pictures land (`galMarkLand`, v0.594.0: at once, passes ≥ `GAL_LAND_MS` 100 ms apart and ≤ 10 % of the time; `galMarkSoon` alone
+  restarts its timer on every landing, so chips waited for a gap in them, or the 1.5 s pass; an unsized picture has no chip until it lands),
   and after each show; it holds no element references.
   Debug (`debug` on): `gallery seen` (with a storage read-back) or `gallery not counted as seen:
   hidden/replaced`; `gallery marks` (logged only when it changes) gives counts, `tooSmall`, up to 3

@@ -7,6 +7,9 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-31, v0.594.0 (chips late on returning to a results page, open since v0.575.0).** Cause: every landing picture restarted
+  the 250 ms chip timer (GALLERY.md, `galMarkLand`). Reproduced and fixed on `door-counted.html?late`: chip 3–109 ms after its picture,
+  was up to 1.3 s. Not checked on a real site or the laptop. **Next:** the user's word (TEST-PLAN 9b.1y).
 - **Handoff 2026-12-31 (session hit 334k; built v0.593.0, committed and pushed; nothing half-done).** Asked: in a fullscreen
   gallery browse, after skipping 20–30 ahead, why every third picture stays a thumbnail with the ring turning (→ ← shows it),
   and why waiting does not load the whole gallery, ahead first, then behind. Done: the entry below. **Last asked, not
@@ -86,13 +89,7 @@ the sections below (open items only) instead of keeping them as history.
   in the picture's move mode v0.571; short pages grow, the gallery picture stays on the window's grid v0.572; even
   page spread at the tallest rows that keep the page count v0.573; a row the picture cuts slides to clear it only if it
   then holds more v0.574; a whole gallery's ≥75 %-full last row spreads to the margins v0.575). All but v0.575's spread
-  checked live on girlstop. **Open, mid-work:** the user wants chips to show at once when returning to a results page
-  (a misclick hit the card before its ▦ appeared). Verdicts were already kept per tab (`hzDoorKinds6`); the wait was
-  boot's 1.5 s `galMarkAll` timer + an async `galKindOf` + 250 ms. v0.575.0 settles kept areas synchronously in
-  `galChipsAll` and adds a boot `setTimeout(galMarkAll, 0)`, yet one measurement still showed chips ~2.55 s after
-  navigation start (page load 0.68 s). Next: with debug on, read `gallery chips pass {ms, pics, doors, kept, unsettled,
-  results, drawn}` to see what holds the early pass back; then remove or keep that line, update GALLERY.md (chip timing)
-  and TEST-PLAN. (The user restored the script and updated from disk, 2026-12-11.)
+  checked live on girlstop. Late chips on coming back: v0.594.0, first entry.
   v0.576.0 (right-click a chip: clear this site's ✓/⤓ marks) checked on the fixture, not yet on a live site (TEST-PLAN 2.0a).
   Not live-tested: v0.575.0's last-row spread; the one-page-gallery growth (no short gallery on girlstop's front page).
 

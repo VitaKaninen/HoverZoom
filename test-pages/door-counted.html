@@ -11,12 +11,13 @@
 <div class="results"></div>
 <script>
   (function () {
-    var rest = /rest/.test(location.search) ? '&rest=1' : '', ks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    var rest = /rest/.test(location.search) ? '&rest=1' : '', late = /late/.test(location.search), ks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     if (/new/.test(location.search)) ks.unshift(13);
     if (/tall/.test(location.search)) document.body.style.minHeight = '4000px';
     ks.forEach(function (k) {
       var r = document.createElement('div'), a = document.createElement('a'), im = document.createElement('img');
-      r.className = 'result'; a.id = 'd' + k; a.href = '/counted?g=' + k + rest; im.src = '/many/cdoor' + k + '.jpg?w=800&h=600';
+      r.className = 'result'; a.id = 'd' + k; a.href = '/counted?g=' + k + rest; im.src = '/many/cdoor' + k + '.jpg?w=800&h=600' + (late ? '&slow=' + (k * 0.2).toFixed(1) + '&r=' + Date.now() : '');
+      if (late) im.style.cssText = 'width:auto;height:auto;max-width:160px';
       a.appendChild(im); r.appendChild(a); document.querySelector('.results').appendChild(r);
     });
   })();
@@ -32,6 +33,18 @@
   var GM_deleteValue = function (key) { localStorage.removeItem(key); };
   var GM_registerMenuCommand = function () { return 'x'; };
   var GM_unregisterMenuCommand = function () {};
+  // Chip timing: [door, picture landed, chip drawn], ms since the page started. ?late lands them 0.2 s apart, with no size until then.
+  (function () {
+    var chipAt = {}, landAt = {};
+    document.addEventListener('load', function (e) { var a = e.target.closest && e.target.closest('.result a'); if (a) landAt[a.id] = Math.round(performance.now()); }, true);
+    new MutationObserver(function () {
+      document.querySelectorAll('.result').forEach(function (r) {
+        var id = r.querySelector('a').id;
+        if (!chipAt[id] && r.querySelector('[data-hz-marks]')) chipAt[id] = Math.round(performance.now());
+      });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    window.__chips = function () { return Object.keys(landAt).map(function (id) { return [id, landAt[id], chipAt[id] || 0].join(' '); }); };
+  })();
   // Test helpers: a new tab after `days` away; the store in short; the activity log's lines about counts.
   window.__away = function (days) {
     sessionStorage.clear();

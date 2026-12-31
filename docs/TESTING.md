@@ -404,7 +404,8 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   `.result` tiles → `/counted`; `__marks()` = chip / tick per tile, `__stored()` = the seen and visited lists (`cats-shim.js`).
 - `test-pages/door-counted.html`: remembered counts. 12 doors to `/counted?g=N` (`test-server.py`; `/counted-set?n=22` changes
   them, `/counted-reads` lists reads since the last call, `f` = frame). `?tall` (not at the bottom, idle reads run), `?rest` (6 of
-  16 mount later), `?new` (a 13th door first). `__away(days)` then navigate = a new tab days later; `__known()` = the store;
+  16 mount later), `?new` (a 13th door first). `?late`: unsized pictures land 0.2 s apart; `__chips()` = [door, landed, chip drawn] in ms.
+  `__away(days)` then navigate = a new tab days later; `__known()` = the store;
   `__log(re)` = activity lines. `galleryEndless: false` in the settings, or the thumbnail rounds read every gallery anyway.
 - `test-pages/door-whole.html`: 12 doors to `gallery-whole.html?w=N` (static, script inside, frames report); learns
   `hzHtmlWhole` (localStorage on fixtures). Clear `sessionStorage` (`hzNoFrame` from other fixtures) and `hzHtmlWhole` first.

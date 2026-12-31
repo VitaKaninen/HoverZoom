@@ -550,6 +550,8 @@ Turn Endless back on afterwards.
      count", and no more if none changed; if one did, all of the page's, the old numbers staying until each new one. Middle-click
      a gallery that has grown: its new pictures join it, and after closing it the others are checked. In privacy mode: a new
      tab starts from nothing.
+9b.1y **Chips on coming back** (v0.594.0). On a gallery site whose cards had chips, open a gallery's page, press Back (or reload the results).
+     **Expect:** each card's ▦ shows as its picture appears, not a second or two later.
 9b.1c **Cursor on a preview** (v0.548.0, `E40`). Pin a picture: **Expect** the plain arrow over it, zoomed in or not, and on its status bar; a resize arrow on its edges. Keep the mouse still over it 2 s: **Expect** the cursor disappears; any move brings it back.
 9b.1w **Gallery widget look** (v0.552.0). Hover the clicked picture. **Expect:** ↗ and ⤓ are line icons like the preview bar's; ☐ Fullscreen bottom right, ☐ Endless bottom left; hovering one spells it out. Rest on ⤓: its tip names Settings → Saving and goes by itself after a few seconds; the page widget's number tip too.
 9b.1m **A closed gallery marks its card** (v0.553.0). Open a gallery, close it with ✕. **Expect:** the picture flies back and its card keeps a border in the edge colour; point at the card: the border goes. A hover look that closes leaves none.
