@@ -928,7 +928,7 @@ const vdStart = src.indexOf('    const VDELAY_SAMPLES');
 const vdEnd = src.indexOf('    // The entry for a host');
 if (vdStart < 0 || vdEnd < 0) { console.error('vdLearn markers not found'); process.exit(1); }
 const vd = new Function(src.slice(vdStart, vdEnd) +
-    NL + 'return {vdLearn, vdRound, vdRuleFor, chainPrefix, pathPrefix, chainMatches, pathMatches, sharedHead, vdWaitOf, vdForget, vdWorked, areaLearn, areaLearnSure, areaTouch, areaAge, areaDrop, doorVerdict, doorKindVerdict, doorScanPick, doorChainOf, galChoose, chainsAlike, VDELAY_SAMPLES, VDELAY_FORGET};')();
+    NL + 'return {vdLearn, vdRound, vdRuleFor, chainPrefix, pathPrefix, chainMatches, pathMatches, sharedHead, vdWaitOf, vdForget, vdWorked, areaLearn, areaLearnSure, areaTouch, areaAge, areaDrop, doorVerdict, doorKindVerdict, areaKind, linksToSiblings, doorScanPick, doorChainOf, galChoose, chainsAlike, VDELAY_SAMPLES, VDELAY_FORGET};')();
 
 eq('vdRound rounds up to 50 ms', vd.vdRound(1001), 1050);
 eq('vdRound never goes under one step', vd.vdRound(10), 250);
@@ -1105,6 +1105,18 @@ eq('gallery group: a results page keeps its gallery cards', vd.galChoose([gl('ga
 eq('gallery group: too few own pictures leaves the strip', vd.galChoose([gl('gallery', 20), gl('photo', 3)], GP), 0);
 eq('gallery group: unlinked pictures count as own', vd.galChoose([gl('gallery', 20), ['', '', '', '', '']], GP), 1);
 eq('gallery group: none', vd.galChoose([], GP), -1);
+eq('area kind: one gallery settles it', vd.areaKind(['small', 'gallery'], false), 'gallery');
+eq('area kind: one results page asks another door', vd.areaKind(['results'], false), undefined);
+eq('area kind: two results pages settle it', vd.areaKind(['results', 'small', 'results'], false), 'results');
+eq('area kind: small galleries ask on', vd.areaKind(['small', 'small', 'small'], false), undefined);
+eq('area kind: small galleries only, nothing left', vd.areaKind(['small', 'small'], true), 'results');
+eq('area kind: one results page, nothing left', vd.areaKind(['results', null], true), 'results');
+eq('area kind: a video page leaves it open', vd.areaKind(['results', 'video'], true), null);
+eq('area kind: nothing could be read', vd.areaKind([null, null], true), null);
+eq('siblings: a gallery page and its related strip', vd.linksToSiblings(['https://e.com/gallery/a/b/', 'https://e.com/gallery/c/d/'], 'https://e.com/gallery/x/y/'), true);
+eq('siblings: a gallery page and its photos', vd.linksToSiblings(['https://e.com/photo/a/b/', 'https://e.com/photo/c/d/'], 'https://e.com/gallery/x/y/'), false);
+eq('siblings: a results page and its galleries', vd.linksToSiblings(['https://e.com/gallery/a/b/', 'https://e.com/gallery/c/d/'], 'https://e.com/search-photos/x/'), false);
+eq('siblings: slug pages', vd.linksToSiblings(['https://e.com/one-two/', 'https://e.com/three/'], 'https://e.com/four/'), true);
 const SP = 'https://s.com/sophie-in-backstage/';
 const slugs = function (n) { const o = []; for (let i = 0; i < n; i++) o.push('https://s.com/other-set-' + i + '/'); return o; };
 const files = function (n) { const o = []; for (let i = 0; i < n; i++) o.push('https://cdn.s.com/content/1/p-' + i + '.jpg'); return o; };

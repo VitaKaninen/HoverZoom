@@ -7,7 +7,11 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-Nothing in progress. v0.596.0 (2026-12-31): slideshow button in the window's corner (TOUR.md §20 "The corner button"); checked
+v0.597.0 (galleries read as "more results"; GALLERY.md "Small pictures are never", "An area's kind"): reproduced on fixtures and
+right live in Chrome, but the user's own failing pages were not identified (anonymised export). If it recurs, ask for a new
+export: the activity's "read … →" lines now carry the measured sizes and the links read.
+
+v0.596.0 (2026-12-31): slideshow button in the window's corner (TOUR.md §20 "The corner button"); checked
 in the pane (window and gallery fullscreen), not in LibreWolf or real fullscreen. The sync check now covers Comment Alert
 (was Nexus Check).
 

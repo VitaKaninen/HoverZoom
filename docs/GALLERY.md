@@ -51,11 +51,19 @@ is ignored. Before v0.291.0 = the mode's code, if it is ever wanted back.
   measured — thumbnail probe, icon-sized (`galIconSize`, side < 48) = small at once, `galBigSize` (long ≥ `GAL_BIG_PX`
   600, short ≥ 200: a 744×171 logo is not) = big at once, else `galResolve` to the original, cut as soon as its file
   header says big (`early`, v0.589.0: it downloaded 3 whole originals side by side before the gallery's first). Mostly small → group
-  skipped, pick again (≤ `GAL_ICON_ROUNDS` 8, then none). Verdict cached per host|chain as a promise
-  (`galGroupSmall`), so a site layout is measured once per tab; icon URLs in `galSmall`, skipped by every `galGroup`.
+  skipped, pick again (≤ `GAL_ICON_ROUNDS` 8, then none). **Big is cached per host|chain, small per page** (v0.597.0;
+  `galGroupSmall`; small for the layout only after `GAL_SMALL_PAGES` 8 pages, `galGroupSmallOn`): cached per layout, one gallery
+  of small pictures made every gallery of the site read as its related strip → 'results', no chips, the same on every reload
+  (user, eporner search). **An original that did not answer is unmeasured, never small** (`own.hiccup`). Two agreeing sizes
+  settle it. Icon URLs in `galSmall`, skipped by every `galGroup`.
   Frame read: `list()` drops a loaded icon-sized `<img>` only. Steam mod pages, measured: share icons 14×14, share
   buttons 64×64, rating stars 138×23, commenters' avatars and avatar frames, award badges — each the biggest group in
   turn before this. Not done: the frame read keeps a big logo shape (only the confidence gate keeps Steam off).
+- **An area's kind** (`galKindOf`, `areaKind` pure, v0.597.0): one 'gallery' settles it, 'results' needs two; a 'small' gallery
+  (own pictures left out, the rest `linksToSiblings`), a video page and a failed read say nothing → next door, ≤ `GAL_KIND_TRIES`
+  4. A door silent for `GAL_KIND_SLOW_MS` 2.5 s gets the next one read beside it (two stalled galleries first: chips at 23 s →
+  8 s). `galLeafAt` answers null, not false, when a file did not answer. The activity line says what each verdict rested on
+  (`galKindWhy`). Fixtures: `test-pages/door-small.html`, `door-stall.html`.
 - **The HTML read skips site furniture** (`galSiteFurniture`: `nav`/`header`/`footer`/banner roles outside
   `main`/`article`). eporner's header menu holds 8 category tiles in one group; a 5-picture gallery lost to them
   (`galChoose`: its 20 related-gallery cards are `sib`, so the biggest non-sib group won), the tiles linked to

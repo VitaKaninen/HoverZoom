@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.596.0
+// @version      0.597.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -9449,6 +9449,25 @@
         return null;
     }
 
+    // An area's kind from its doors' read so far: undefined = read another; end: no more to read. A small gallery, a video page and a failed read say nothing about the others.
+    function areaKind(kinds, end) {
+        const n = function (k) { return kinds.filter(function (x) { return x === k; }).length; };
+        if (n('gallery')) return 'gallery';
+        if (n('results') >= 2) return 'results';
+        if (!end) return undefined;
+        if (n('video')) return null;
+        return n('results') || n('small') ? 'results' : null;
+    }
+
+    // Do most of these links go to pages like this one (/gallery/… on a /gallery/… page)?
+    function linksToSiblings(hrefs, pageHref) {
+        const seg = function (h) {
+            try { const u = new URL(h), p = u.pathname.split('/').filter(Boolean); return u.host + '/' + (p.length === 1 ? '' : p[0].toLowerCase()); } catch (e) { return null; }
+        };
+        const mine = seg(pageHref);
+        return !!mine && hrefs.filter(function (h) { return h && seg(h) === mine; }).length * 2 > hrefs.length;
+    }
+
     // A door's area chain: the picture's chain with where its link goes as a class on its own level (img.to-gallery), so /gallery/ and /photo/ cards in one grid are two areas.
     function doorChainOf(chain, href) {
         let seg = '', one = false;
@@ -16099,7 +16118,9 @@
     const GAL_ICON_PROBE = 3, GAL_ICON_ROUNDS = 8;      // pictures measured per picked group; groups of small pictures passed over at most
     const GAL_BIG_PX = 600;             // a gallery's pictures are at least this on their long side (galBigSize)
     const galSmall = new Set();         // thumbnail URLs measured icon-sized (galIconSize): never a gallery's picture
-    const galGroupSmall = new Map();    // host|chain -> Promise<true small | false big | null unmeasured>; this tab
+    const GAL_SMALL_PAGES = 8;          // pages whose like-placed group measured small before that layout is small everywhere
+    const galGroupSmall = new Map();    // host|chain (big, or small on GAL_SMALL_PAGES pages) or host|chain|page -> Promise<true small | false big | null unmeasured>
+    const galGroupSmallOn = new Map();  // host|chain -> Set of pages it measured small on
     const GAL_REPORT_MS = 4500;         // longest wait for its report once loaded (the frame's own cap + slack)
     const GAL_AHEAD_ON = 5;             // pages of thumbnails kept ahead once the user steps forward in a gallery
     const GAL_HQ_PAR = 6;               // loads in flight at most; originals by ahOrigPar (starts paced by ahPics)
@@ -16404,34 +16425,46 @@
         return best;
     }
 
-    // galGroup with small pictures left out: a group's first GAL_ICON_PROBE pictures are measured (once per host and shape, galGroupSmall); mostly small → it leaves and the choice runs again.
+    // galGroup with small pictures left out: a group's first GAL_ICON_PROBE pictures are measured (big: once per host and shape; small: per page, galGroupSmall); mostly small → it leaves and the choice runs again (skipped: how many pictures left that way).
     async function galGroupSized(doc, href, quiet) {
-        const skip = new Set();
+        const skip = new Set(), page = String(href).split('#')[0];
+        const out = function (g) { g.skipped = skip.size; return g; };
         let host = '';
         try { host = new URL(href).host; } catch (e) { /* keep '' */ }
         for (let round = 0; round < GAL_ICON_ROUNDS; round++) {
             const g = galGroup(doc, href, quiet, skip);
-            if (!g.length) return g;
-            const key = host + '|' + domChain(g[0].el);
-            if (!galGroupSmall.has(key)) galGroupSmall.set(key, galGroupMeasure(g, href));
-            const small = await galGroupSmall.get(key);
-            if (small === null) { galGroupSmall.delete(key); return g; }     // nothing measured: as before, asked again next read
-            if (!small) return g;
+            if (!g.length) return out(g);
+            const key = host + '|' + domChain(g[0].el), own = key + '|' + page;
+            if (!galGroupSmall.has(key) && !galGroupSmall.has(own)) galGroupSmall.set(own, galGroupMeasure(g, href));
+            const small = await (galGroupSmall.get(key) || galGroupSmall.get(own));
+            if (small === null) { galGroupSmall.delete(own); return out(g); }     // nothing measured: as before, asked again next read
+            if (!small) { galGroupSmall.set(key, Promise.resolve(false)); galGroupSmall.delete(own); return out(g); }
+            const on = galGroupSmallOn.get(key) || new Set();
+            galGroupSmallOn.set(key, on.add(page));
+            if (on.size >= GAL_SMALL_PAGES && !galGroupSmall.has(key)) galGroupSmall.set(key, Promise.resolve(true));
             g.forEach(function (x) { skip.add(x.thumb); });
         }
-        return [];
+        return out([]);
     }
 
-    // true when most of a group's first pictures are small (galBigSize: the thumbnail, else the original it opens to); null when none could be measured.
+    // true when most of a group's first pictures are small (galBigSize: the thumbnail, else the original it opens to); null when none could be measured. An original that did not answer is unmeasured, never small. Settled as soon as two agree.
     async function galGroupMeasure(g, href) {
-        const head = g.slice(0, GAL_ICON_PROBE);
-        const sizes = await Promise.all(head.map(async function (x) {
+        const head = g.slice(0, GAL_ICON_PROBE), sizes = head.map(function () { return undefined; });
+        let settle, left = head.length;
+        const enough = new Promise(function (res) { settle = res; });
+        const tell = function (i, d) {
+            sizes[i] = d || null;
+            const got = sizes.filter(Boolean), big = got.filter(function (x) { return galBigSize(x.w, x.h); }).length;
+            if (!--left || big * 2 >= head.length || (got.length - big) * 2 > head.length) settle();
+        };
+        head.forEach(function (x, i) { one(x).then(function (d) { tell(i, d); }, function () { tell(i, null); }); });
+        async function one(x) {
             const d = await Promise.resolve(probe(x.thumb, false)).catch(function () { return null; });
             if (!d || !d.w || !d.h) return null;
             if (galIconSize(d.w, d.h)) { galSmall.add(x.thumb); return d; }
             if (galBigSize(d.w, d.h)) return d;
             const item = galItem(x.el, x.thumb, href);
-            const own = netJob({ cancelled: false, fresh: false }, item, 'size');
+            const own = netJob({ cancelled: false, fresh: false, hiccup: false }, item, 'size');
             const hit = await new Promise(function (res) {
                 own.early = function (w, h) {      // its header says it is big: enough, the rest is not downloaded for this
                     if (!galBigSize(w, h)) return;
@@ -16440,14 +16473,18 @@
                 };
                 galResolve({ __hzItem: item, naturalWidth: d.w, naturalHeight: d.h, src: x.thumb, currentSrc: x.thumb }, own).then(res, function () { res(null); });
             });
-            return hit && hit.w && hit.h && !hit.video ? hit : d;
-        }));
+            if (hit && hit.w && hit.h && !hit.video && hit.url !== x.thumb) return hit;
+            return own.hiccup || own.cutNow ? null : d;
+        }
+        await enough;
         let n = 0, known = 0;
         sizes.forEach(function (d) { if (!d) return; known++; if (!galBigSize(d.w, d.h)) n++; });
         if (!known) return null;
         const small = n * 2 > known;
+        if (small && known < head.length && n * 2 <= head.length) return null;       // the rest did not answer: too few to call it small
         dbg('gallery read: a group measured ' + (small ? 'small, left out' : 'big'), { href: href, pictures: g.length, measured: known, small: n,
             sizes: sizes.map(function (d) { return d ? d.w + 'x' + d.h : null; }) });
+        galMeasured.set(String(href).split('#')[0], 'first ones ' + sizes.map(function (d) { return d ? d.w + '×' + d.h : d === null ? 'no answer' : 'not needed'; }).join(', '));
         return small;
     }
 
@@ -16458,6 +16495,10 @@
 
     const galKinds = new Map();     // door chain -> Promise<'gallery'|'results'|null>, this page only
     const galKindDone = new Map();  // door chain -> its settled kind
+    const GAL_KIND_SLOW_MS = 2500;  // a door that has not answered by then: the next one is read beside it
+    const GAL_KIND_TRIES = 4;       // doors read before an area with no clear answer is left at that
+    const galMeasured = new Map();  // page -> its last measured group's sizes, in words
+    const galKindWhy = new Map();   // page -> what its judging rested on, for the activity line
     const galDoorKinds = new Map(); // href -> that one door's kind, read when it is hovered ('reading' meanwhile)
 
     // Does this door lead to more results, by its area or by its own read?
@@ -16487,6 +16528,7 @@
         if (was && (was === 'reading' || was === 'gallery' || Date.now() - (galDoorKindAt.get(href) || 0) < GAL_DOOR_REREAD_MS)) return;
         galDoorKinds.set(href, 'reading');
         galKindRead(href).then(function (k) {
+            if (k === 'small' && galKindDone.get(domChain(el)) !== 'gallery') k = 'results';       // small pictures: a chip only among big galleries of its layout
             galDoorKinds.set(href, k || 'unknown');
             galDoorKindAt.set(href, Date.now());
             dbg('door kind of this one door', { href: href, kind: k, was: was || null, area: galKindDone.get(domChain(el)) });
@@ -16503,35 +16545,54 @@
         let many = 0;
         try { doorImgs(document).forEach(function (im) { if (domChain(im) === key) many++; }); } catch (e) { many = 0; }
         const aj = actJob('Finding galleries: are pictures like this one (' + many + ' on the page) links to galleries? Reading one linked page', 1);
-        const said = function (h, k) { actKid(aj, !!k, 'read “' + actTitle(h, null) + '” → ' + (k === 'gallery' ? 'a gallery' : k === 'results' ? 'more results (not a gallery)' : 'could not tell')); };
-        const p = galKindRead(href).then(async function (k) {
-            said(href, k);
-            if (k) galDoorKinds.set(href, k);
-            if (k === 'results' || k === 'video') {          // one gallery with odd file names (or one video page) must not decide the area: a second door has to agree
-                const other = galKindOther(key, href);
-                if (other) actTotal(aj, 2);
-                const k2 = other ? await galKindRead(other) : null;
-                if (other) said(other, k2);
-                if (other && k2) galDoorKinds.set(other, k2);
-                dbg('door kind: second opinion', { first: href, other: other, kind: k2 });
-                if (k2 && k2 !== 'results') k = k2;
-            }
-            if (k === 'video') k = null;        // a video page says nothing about its area's other links
+        const said = function (h, k) {
+            const why = galKindWhy.get(h.split('#')[0]);
+            actKid(aj, !!k, 'read “' + actTitle(h, null) + '” → ' + (k === 'gallery' ? 'a gallery' : k === 'results' ? 'more results (not a gallery)' : k === 'small' ? 'a gallery of small pictures (under ' + GAL_BIG_PX + ' px): says nothing about the others' : k === 'video' ? 'a video page: says nothing about the others' : 'could not tell') + (why ? ' (' + why + ')' : ''));
+        };
+        const p = (async function () {      // one gallery with odd file names, small pictures or one video page must not decide the area: 'results' needs a second door to agree
+            const kinds = [], read = [];
+            await new Promise(function (done) {
+                let live = 0, over = false, t = 0;
+                const got = function () { return kinds.filter(function (x) { return x !== undefined; }); };
+                const end = function () { over = true; clearTimeout(t); done(); };
+                const next = function () {      // the next door: on an answer that settles nothing, or while a slow one is still loading
+                    clearTimeout(t);
+                    if (over) return;
+                    const h = !read.length ? href : read.length < GAL_KIND_TRIES ? galKindOther(key, read) : null;
+                    if (!h) { if (!live) end(); return; }
+                    const i = read.push(h) - 1;
+                    if (i) actTotal(aj, i + 1);
+                    live++;
+                    t = setTimeout(next, GAL_KIND_SLOW_MS);
+                    galKindRead(h).catch(function () { return null; }).then(function (k) {
+                        live--;
+                        kinds[i] = k;
+                        if (k) galDoorKinds.set(h, k === 'small' && over && galKindDone.get(key) !== 'gallery' ? 'results' : k);
+                        if (over) { galMarkSoon(); return; }
+                        said(h, k);
+                        if (areaKind(got(), false) !== undefined) end(); else next();
+                    });
+                };
+                next();
+            });
+            const k = areaKind(kinds, true);
+            if (k !== 'gallery') read.forEach(function (h, i) { if (kinds[i] === 'small') galDoorKinds.set(h, 'results'); });
+            dbg('door kind of an area', { chain: key, read: read, kinds: kinds, kind: k });
             actEnd(aj, k ? 'done' : 'failed', k === 'gallery' ? 'yes: ' + many + ' galleries get a gallery button' : k === 'results' ? 'no: ' + many + ' links lead to more results, not galleries' : 'could not tell; a hover asks again');
             galKindDone.set(key, k);
             setTimeout(twRecount, 0);       // a settled area may make this a page of galleries
             return k;
-        });
+        })();
         galKinds.set(key, p);
         return p;
     }
 
-    // Another door in the same area on this page, leading somewhere else.
-    function galKindOther(key, href) {
+    // Another door in the same area on this page, leading somewhere not read yet.
+    function galKindOther(key, read) {
         const imgs = doorImgs(document);
         for (let i = 0; i < imgs.length; i++) {
             const h = galLinkOf(imgs[i]);
-            if (h && h !== href && domChain(imgs[i]) === key && doorReason(imgs[i])) return h;
+            if (h && read.indexOf(h) < 0 && domChain(imgs[i]) === key && doorReason(imgs[i])) return h;
         }
         return null;
     }
@@ -16586,7 +16647,10 @@
                 if (leaf) { k.leaves++; break; }
             }
         }
-        const v = doorKindVerdict(k);
+        let v = doorKindVerdict(k);
+        if (v === 'results' && pics.skipped && linksToSiblings(pics.map(function (x) { const a = x.el.closest('a[href]'); try { return a ? new URL(a.getAttribute('href'), href).href : ''; } catch (e) { return ''; } }), href)) v = 'small';     // its own small pictures were left out and only its "more like this" strip was judged
+        const at = href.split('#')[0], seen = galMeasured.get(at);
+        galKindWhy.set(at, k.pics + ' pictures judged' + (pics.skipped ? ', ' + pics.skipped + ' small ones left out' : '') + (seen ? '; ' + seen : '') + (k.checked ? '; ' + k.checked + ' of its links read, ' + (k.leaves ? 'a bigger picture there' : 'no bigger picture there') : ''));
         dbg('door leads to: ' + (v || 'unknown'), { href: href, pictures: k.pics, linked: k.linked,
             toImages: k.images, pagesChecked: k.checked, leaves: k.leaves });
         return v;
@@ -16711,13 +16775,15 @@
         const decl = page.declared && page.declared.url !== thumb ? page.declared.url : '';     // not a grid cell (pageMediaFrom drops those): the page's one picture
         if (!same.length && !decl) return false;
         const own = await probe(thumb, false);
+        let silent = false;
         for (const x of (decl ? [decl] : []).concat(same.slice(0, 3))) {
             const d = await probe(x, false);
+            if (!d && (!probeMiss.has(x) || probeHiccup(x))) silent = true;      // cut, or no answer: not "no bigger copy"
             if (!d || (own && d.w * d.h <= own.w * own.h)) continue;
             if (x === decl && !sameStem(x, thumb) && (!own || Math.abs(Math.log((own.w / own.h) / (d.w / d.h))) > 0.14)) continue;      // og under another name: the shape must agree closely
             return true;
         }
-        return false;
+        return silent ? null : false;
     }
 
     // One picture as plain data, so it can cross from the hidden frame: thumbnail, srcsets, resolver candidates.
