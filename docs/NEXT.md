@@ -7,8 +7,11 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
-- **2026-12-31, v0.593.0 (user's export: every third picture in a gallery browse stayed a thumbnail; the rest of the gallery did
-  not load).** Four causes fixed, GALLERY.md "Loading ahead" ("A slow picture's stand-in", "A skip stops…", "Memory keep") and TOUR.md
+- **Handoff 2026-12-31 (session hit 334k; built v0.593.0, committed and pushed; nothing half-done).** Asked: in a fullscreen
+  gallery browse, after skipping 20–30 ahead, why every third picture stays a thumbnail with the ring turning (→ ← shows it),
+  and why waiting does not load the whole gallery, ahead first, then behind. Done: the entry below. **Last asked, not
+  answered:** the `noDefault` question in the 2026-12-30 handoff (asked again as an FYI). No other open question.
+- **2026-12-31, v0.593.0.** Four causes fixed, GALLERY.md "Loading ahead" ("A slow picture's stand-in", "A skip stops…", "Memory keep") and TOUR.md
   "The files can go". Old bug reproduced and fix checked on `door-skip.html` in the pane; not on the user's site. The 5-minute
   drop only by unit test. Seen, not fixed: the picture that lands on screen is still downloaded a second time for the window's own
   `<img>` where the site refuses bytes (shown at once regardless). **Next:** the user's word; if it recurs, an export (`step` without `full`).
