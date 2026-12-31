@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Hover Zoom
 // @namespace   https://github.com/VitaKaninen
-// @version      0.594.0
+// @version      0.595.0
 // @author      VitaKaninen
 // @description Zoom any image on hover. No format allowlist, no size caps, no per-site plugins — resolves the full-size URL on demand. Drag the preview to keep it around, click it to pin it, then wheel or +/− to zoom in past the window edge and drag or arrow keys to pan.
 // @match       *://*/*
@@ -2280,6 +2280,40 @@
         return 0;
     }
 
+    // A srcset's entries that state their width, narrowest first: [{u, w}].
+    function srcsetWidths(srcset) {
+        const out = [], re = /(\S+)\s+(\d+)w\s*(?:,|$)/g;
+        let m;
+        while ((m = re.exec(String(srcset || '')))) out.push({ u: m[1].replace(/^,+/, ''), w: +m[2] });
+        return out.sort(function (a, b) { return a.w - b.w; });
+    }
+
+    // The size a w × h picture fills a sw × sh screen at, or null when it is no bigger than the screen.
+    function screenFit(w, h, sw, sh) {
+        const k = Math.min(sw / w, sh / h);
+        return k < 1 ? { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) } : null;
+    }
+
+    // The narrowest of the site's own sizes that still fills the screen, when it saves half the pixels or more; else null.
+    function screenPick(sizes, url, w, h, sw, sh) {
+        const f = screenFit(w, h, sw, sh);
+        return f && (sizes || []).find(function (x) { return x.u !== url && x.w >= f.w && x.w * x.w * 2 <= w * w; }) || null;
+    }
+
+    // Does a JPEG's head say the picture is stored turned (EXIF orientation other than 1)?
+    function exifTurned(b) {
+        for (let i = 2; b && i + 4 < b.length && b[i] === 0xFF; i += 2 + (b[i + 2] << 8 | b[i + 3])) {
+            if (b[i + 1] === 0xDA) return false;
+            if (b[i + 1] !== 0xE1 || b[i + 4] !== 0x45 || b[i + 5] !== 0x78) continue;
+            const t = i + 10, le = b[t] === 0x49;
+            const u16 = function (o) { return le ? b[o] | b[o + 1] << 8 : b[o] << 8 | b[o + 1]; };
+            const u32 = function (o) { return le ? u16(o) + u16(o + 2) * 65536 : u16(o) * 65536 + u16(o + 2); };
+            const d = t + u32(t + 4), n = u16(d);
+            for (let k = 0; k < n && d + 12 * k + 14 < b.length; k++) if (u16(d + 2 + 12 * k) === 0x0112) return u16(d + 10 + 12 * k) !== 1;
+        }
+        return false;
+    }
+
     // Is `next` worth replacing what the frame is already showing? The two resolver paths
     // emit independently and warm caches reorder them, so last-writer-wins is not safe.
     function betterHit(cur, next) {
@@ -2540,6 +2574,12 @@
         // 5. the displayed src itself, last — it is the fallback, never the upgrade
         if (shown) add(shown, 'the displayed src itself', true);
 
+        if (el.tagName === 'IMG') {      // the sizes the page declares, for loading the one nearest the screen
+            const sets = [el.getAttribute('srcset'), dataSrcset], pic = el.closest && el.closest('picture');
+            if (pic) pic.querySelectorAll('source[srcset]').forEach(function (s) { sets.push(s.getAttribute('srcset')); });
+            const said = sets.filter(Boolean);
+            if (said.length) sizesNote(out.map(function (c) { return c.url; }), said, at);
+        }
         return out;
     }
 
@@ -3069,9 +3109,79 @@
         if (loadedIm.size > LOADED_MAX) loadedIm.delete(loadedIm.keys().next().value);
     }
 
+    // ---- the site's own smaller file: the original's size is read from the start of its download, then the size nearest the screen
+    // loads instead (w, h stay the original's; display is the small file). fullLoad() brings the original on a zoom. VIEWER.md "Screen size".
+    const sizeSets = new Map(), SIZE_SETS_MAX = 3000;     // candidate url -> the sizes its element declares
+    function sizesNote(urls, srcsets, base) {
+        let list = null;
+        urls.forEach(function (u) {
+            if (sizeSets.has(u)) return;
+            if (!list) {
+                list = [];
+                srcsets.forEach(function (v) { srcsetWidths(v).forEach(function (x) { try { list.push({ u: new URL(x.u, base).href, w: x.w }); } catch (e) { /* not a URL */ } }); });
+                list.sort(function (a, b) { return a.w - b.w; });
+            }
+            if (!list.length) return;
+            sizeSets.set(u, list);
+            if (sizeSets.size > SIZE_SETS_MAX) sizeSets.delete(sizeSets.keys().next().value);
+        });
+    }
+    function screenPx() {
+        const d = window.devicePixelRatio || 1;
+        return { w: Math.round(Math.max(screen.width, window.innerWidth) * d), h: Math.round(Math.max(screen.height, window.innerHeight) * d) };
+    }
+    // Is this answer shown from a smaller file of the site's?
+    function isPart(res) { return !!(res && res.display && res.display !== res.url && /^https?:/i.test(res.display)); }
+    // The bytes a found picture is reckoned to hold.
+    function resBytes(res) {
+        const s = isPart(res) ? screenPx() : null, f = s && screenFit(res.w, res.h, s.w, s.h);
+        return (f ? f.w * f.h * 2 : (res.w * res.h) || 0) * PL_BYTES_PER_PX;
+    }
+
+    // The picture's size from the start of its download, which goes on (im) until the caller stops it. null = no answer in time.
+    const HEAD_SIZE_MS = 4000;
+    function headSize(url) {
+        return new Promise(function (res) {
+            const im = new Image();
+            if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
+            let poll = 0, t = 0;
+            const fin = function (v) { clearInterval(poll); clearTimeout(t); im.onload = im.onerror = null; if (!v) im.src = ''; res(v); };
+            const look = function () { if (im.naturalWidth > 0) fin({ w: im.naturalWidth, h: im.naturalHeight, im: im }); };
+            poll = setInterval(look, 30);
+            t = setTimeout(function () { fin(null); }, HEAD_SIZE_MS);
+            im.onload = look;
+            im.onerror = function () { fin(null); };
+            const nl = netLive.get(url);
+            if (nl) nl.abort = function () { fin(null); };
+            im.src = url;
+        });
+    }
+
+    async function probeSmaller(url) {
+        const sizes = sizeSets.get(url), s = screenPx();
+        if (!sizes || !sizes.some(function (x) { return x.w >= Math.min(s.w, s.h) / 2; })) return null;
+        const own = sizes.find(function (x) { return x.u === url; });
+        if (own && !sizes.some(function (x) { return x.w * x.w * 2 <= own.w * own.w && x.w >= Math.min(s.w, s.h) / 2; })) return null;
+        const d = await headSize(url);
+        if (!d || netCut.has(url)) { if (d) d.im.src = ''; return null; }
+        const v = d.im.complete ? null : screenPick(sizes, url, d.w, d.h, s.w, s.h), f = screenFit(d.w, d.h, s.w, s.h);
+        if (!v || blocked(v.u)) { if (bytesHosts.has(hostOf(url))) d.im.src = ''; return null; }     // else its download goes on, shared with the probe that follows
+        d.im.src = '';
+        netSize(url, d.w, d.h);
+        const a = await imageAttempt(v.u, Date.now() + ATTEMPT_CEIL_MS);
+        const ok = a.dim && a.dim.w >= f.w * 0.97 && Math.abs(a.dim.w / a.dim.h / (d.w / d.h) - 1) < 0.015;      // the stated width is a claim; another shape is another crop
+        dbg('screen size: the site\'s ' + v.w + ' px file ' + (ok ? 'instead of' : 'refused, loading') + ' the full ' + d.w + '×' + d.h, { small: v.u, got: a.dim || null, url: url });
+        if (!ok || netCut.has(url)) return null;
+        loadedKeep(url, a.im);
+        return { w: d.w, h: d.h, display: v.u };
+    }
+
     async function probeImage(url) {
         const host = hostOf(url);
         let noBytes = false;
+        const small = await probeSmaller(url);
+        if (small) return small;
+        if (netCut.has(url)) return null;
         if (bytesHosts.has(host) && !bytesNoHosts.has(host) && /^https?:/i.test(url)) {
             const b = await bytesFor(url, true);
             if (b) return b;
@@ -3146,7 +3256,7 @@
         const fin = function (dim) {
             spTick();
             spLive--;
-            if (dim && dim.w > 0 && dim.h > 0 && !dim.video && performance.now() - t0 >= SPEED_CACHED_MS) {
+            if (dim && dim.w > 0 && dim.h > 0 && !dim.video && !isPart({ url: url, display: dim.display }) && performance.now() - t0 >= SPEED_CACHED_MS) {
                 spRecord(url, dim.w * dim.h / 1e6, spV - v0);
                 if (dim.w * dim.h >= 1e6) ahLine = ahLine == null ? spV - v0 : (ahLine + spV - v0) / 2;
             }
@@ -5998,6 +6108,170 @@
         applyIdle(barNoDelay() && !barWanted());
     }
 
+    // ---- a picture far bigger than the screen is shown as a screen-size copy, made off the main thread and ahead of the browse; the
+    // full one is drawn only once a zoom needs its pixels (fullLoad). VIEWER.md "Screen size".
+    const COPY_MIN_PX = 4e6, COPY_AHEAD = 8, COPY_BEHIND = 3, COPY_MAX = 14, COPY_REST_MS = 400;
+    const copies = new Map();       // url -> {bmp, w, h}, oldest first
+    const copyRuns = new Map();     // url -> Promise<copy|null>
+    const copyNo = new Set();       // urls that take no copy: animated, turned, refused
+    let copyOn = null;              // the copy on coverEl now; imgEl waits under it, hidden and undecoded
+    let copyWant = null;            // {list, at, dir}: the browse's last step
+    let copyT = 0, copyStepAt = 0, fullSeq = -1;
+
+    // The copy's size for this picture; null = it is shown as it is.
+    function copySize(res) {
+        if (!res || res.video || isPart(res) || !(res.w * res.h >= COPY_MIN_PX) || copyNo.has(res.url)) return null;
+        const s = screenPx(), f = screenFit(res.w, res.h, s.w, s.h);
+        return f && f.w * f.h * 2 <= res.w * res.h ? f : null;
+    }
+    // From the held bytes it is decoded off the main thread; from a held Image it stops the page for the decode (0.3 s at 45 MP), as drawing it would.
+    function copyMake(res, idle) {
+        const url = res.url, f = copySize(res);
+        if (!f) return Promise.resolve(null);
+        if (copies.has(url)) return Promise.resolve(copies.get(url));
+        if (copyRuns.has(url)) return copyRuns.get(url);
+        const run = (async function () {
+            const t0 = performance.now(), held = heldBlobs.get(url), blob = held && held.blob;
+            let src = blob;
+            if (blob) {
+                const head = new Uint8Array(await blob.slice(0, 65536).arrayBuffer()), k = sniffFormat(head);
+                if (!k || k.animated || !/^(jpg|png|webp|avif)$/.test(k.fmt) || (k.fmt === 'jpg' && exifTurned(head))) { copyNo.add(url); return null; }
+            } else {
+                src = copyFromIm(url);
+                if (!src) return null;
+            }
+            let bmp = null;
+            try { bmp = await createImageBitmap(src, { resizeWidth: f.w, resizeHeight: f.h, resizeQuality: 'high' }); } catch (e) { copyNo.add(url); return null; }
+            const c = { bmp: bmp, w: bmp.width, h: bmp.height };
+            copies.set(url, c);
+            copyTrim();
+            dbg('screen-size copy', { ms: Math.round(performance.now() - t0), from: res.w + '×' + res.h, to: c.w + '×' + c.h, bytes: !!blob, ahead: !!idle, kept: copies.size, url: url });
+            return c;
+        })().catch(function () { return null; });
+        copyRuns.set(url, run);
+        run.then(function () { copyRuns.delete(url); });
+        return run;
+    }
+    // A loaded Image a copy can be made from without its bytes: only a JPEG is never animated.
+    function copyFromIm(url) { return /\.jpe?g(?:$|[?#])/i.test(url) ? heldImage(url) : null; }
+    function copyNear() {
+        const w = copyWant, out = [];
+        if (!w || !tour) return out;
+        const put = function (i) {
+            const e = w.list[i], pre = e && (e.pk && plDone.get(e.pk) || plGet(e.el));
+            if (pre && pre.res) out.push(pre.res);
+        };
+        for (let k = 0; k <= COPY_AHEAD; k++) { put(w.at + k * w.dir); if (k && k <= COPY_BEHIND) put(w.at - k * w.dir); }
+        return out;
+    }
+    function copyTrim() {
+        const near = new Set(copyNear().map(function (r) { return r.url; })), dm = +navigator.deviceMemory || 8;
+        const max = tour ? (dm < 8 ? 8 : COPY_MAX) : 3;
+        const drop = function (u) { const c = copies.get(u); copies.delete(u); if (c !== copyOn && c.bmp.close) c.bmp.close(); };
+        const gone = Array.from(copies.keys()).filter(function (u) { return !(view && view.url === u); });
+        gone.filter(function (u) { return !near.has(u); }).concat(gone.filter(function (u) { return near.has(u); })).forEach(function (u) { if (copies.size > max) drop(u); });
+    }
+    function copySoon() { if (copyWant && !copyT) copyT = setTimeout(function () { copyT = 0; copyPump(); }, 60); }
+    // Nearest first, two at once.
+    function copyPump() {
+        if (!tour || document.visibilityState === 'hidden') return;
+        const dm = +navigator.deviceMemory || 8, near = copyNear().slice(0, dm < 8 ? 7 : COPY_MAX - 2), rest = COPY_REST_MS - (performance.now() - copyStepAt);
+        for (let i = 0; i < near.length; i++) {
+            const res = near[i];
+            if (copyRuns.size >= 2) return;
+            if (copies.has(res.url) || copyRuns.has(res.url) || !copySize(res)) continue;
+            if (!heldBlobs.has(res.url)) {      // held as an Image: the next two only, once the user rests on a picture, one at a time
+                if (i > 3 || copyRuns.size || !copyFromIm(res.url)) continue;
+                if (rest > 0) { setTimeout(copySoon, rest); continue; }
+            }
+            copyMake(res, true).then(function (c) { if (!c) copyNo.add(res.url); copySoon(); });
+        }
+    }
+    function copyStep(list, at, dir) { copyWant = { list: list, at: at, dir: dir }; copyStepAt = performance.now(); copySoon(); }
+
+    // The copy stands in for imgEl, which keeps the full file but is not drawn.
+    function copyPut(c) {
+        dropCover();
+        copyOn = c;
+        imgEl.style.visibility = 'hidden';
+        coverEl.hidden = false;
+        coverSync();
+    }
+    // The cover lies exactly over imgEl; a copy is redrawn at the size it shows at, so the browser never shrinks it roughly.
+    function coverSync() {
+        if (!coverEl || coverEl.hidden || !view) return;
+        coverEl.style.cssText = imgEl.style.cssText;
+        coverEl.style.visibility = '';
+        if (!copyOn) return;
+        const k = Math.min(1, view.imgW * (window.devicePixelRatio || 1) / copyOn.w), w = Math.max(1, Math.round(copyOn.w * k)), h = Math.max(1, Math.round(copyOn.h * k));
+        if (coverEl.width === w && coverEl.height === h && coverEl.__hzCopy === copyOn) return;
+        coverEl.width = w;
+        coverEl.height = h;
+        coverEl.__hzCopy = copyOn;
+        const g = coverEl.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(copyOn.bmp, 0, 0, w, h);
+    }
+
+    // The window shows more pixels than the copy or the small file has: the full picture, at the same zoom and place.
+    function fullCheck() {
+        if (mediaEl !== imgEl || !view || fullSeq === swapSeq || !(copyOn || view.part)) return;
+        const has = copyOn ? copyOn.w : imgEl.naturalWidth;
+        if (has > 0 && view.imgW * (window.devicePixelRatio || 1) > has * 1.05) fullLoad();
+    }
+    async function fullLoad() {
+        const seq = fullSeq = swapSeq, url = view.url, t0 = performance.now(), part = view.part;
+        const mine = function () { return seq === swapSeq && view && view.url === url && mediaEl === imgEl; };
+        showSpinner();
+        dockSpinner();
+        if (part) {
+            const im = new Image();
+            if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
+            im.src = url;
+            try { await im.decode(); } catch (e) { /* judged below */ }
+            if (!mine()) { im.src = ''; return; }
+            if (!im.naturalWidth) {
+                hideSpinner();
+                act('warn', '⚠ the full picture did not load for the zoom; the smaller one stays: ' + actFile(url));
+                return;
+            }
+            coverFrom(imgEl);
+            view.part = false;
+            imgEl.src = url;
+        }
+        imgEl.style.visibility = '';
+        layout();
+        try { await imgEl.decode(); } catch (e) { /* shown as it comes */ }
+        if (!mine()) return;
+        setTimeout(function () {
+            if (!mine()) return;
+            dropCover();
+            hideSpinner();
+            dbg('zoomed past the screen-size picture: the full one is shown', { ms: Math.round(performance.now() - t0), downloaded: !!part, full: view.natW + '×' + view.natH });
+        }, COVER_HOLD_MS);
+    }
+    // What `im` shows, on the cover, while imgEl changes its file.
+    function coverFrom(im) {
+        try {
+            const w = im.naturalWidth, h = im.naturalHeight;
+            coverEl.width = w;
+            coverEl.height = h;
+            coverEl.__hzCopy = null;
+            coverEl.getContext('2d').drawImage(im, 0, 0, w, h);
+            coverEl.hidden = false;
+            coverSync();
+        } catch (e) { dropCover(); }
+    }
+    // A still of the picture on screen, for a fade.
+    function faceClone() {
+        if (!copyOn) return imgEl.cloneNode(false);
+        const c = document.createElement('canvas');
+        c.width = coverEl.width;
+        c.height = coverEl.height;
+        c.getContext('2d').drawImage(coverEl, 0, 0);
+        return c;
+    }
+
     const COVER_HOLD_MS = 150;  // coverEl stays this long past imgEl's decode: LibreWolf paints imgEl late
     let swapSeq = 0;            // bumped by anything that puts media in the frame; a staged swap checks it
     let blanked = false;        // a browse step with nothing to show yet: the frame is empty
@@ -6023,7 +6297,10 @@
         if (wantsVideo) { const pu = vidPosterFor(); if (pu) vidEl.poster = pu; else vidEl.removeAttribute('poster'); }
         mediaEl.src = want;   // a CSP-refused picture displays from bytes. See E49.
         revokeFlush();
-        if (stage && !wantsVideo && was && was !== want) stageCover(want, seq);
+        if (view) view.part = !wantsVideo && isPart(res);
+        const cp = !wantsVideo && view ? copies.get(res.url) : null;
+        if (cp) copyPut(cp);
+        else if (stage && !wantsVideo && was && was !== want) stageCover(want, seq);
         syncSavedMark();
         if (wantsVideo) {
             // The site's remembered answer, not the last clip's: a fresh tab on a site that has
@@ -6081,6 +6358,7 @@
         const h = mediaEl === vidEl ? vidEl.videoHeight : imgEl.naturalHeight;
         if (!w || !h) return;
         if (w === view.natW && h === view.natH) return;
+        if (view.part && mediaEl === imgEl) { fullCheck(); return; }      // the site's smaller file, by choice
         markUnstable(view.url, { w: view.natW, h: view.natH }, { w: w, h: h });
         if (!placed) { cancel(); return; }
         view.natW = w;
@@ -6146,7 +6424,8 @@
         mediaEl.style.height = Math.round(view.imgH) + 'px';
         mediaEl.style.left = Math.round(view.ox) + 'px';
         mediaEl.style.top = Math.round(view.oy) + 'px';
-        if (coverEl && !coverEl.hidden) coverEl.style.cssText = mediaEl.style.cssText;
+        coverSync();
+        fullCheck();
         box.classList.toggle('hot', placed);
         box.classList.toggle('pan', placed && pannable());
         if (spinDocked) moveSpinner();      // the dock rides with the frame
@@ -6458,8 +6737,10 @@
 
     // Keep a just-opened window invisible until its picture can paint, instead of an empty frame.
     function holdUntilDecoded(url) {
+        if (copyOn) { swapDone(); return; }
         const mine = waitTok = {};
         box.classList.add('wait');
+        const res = { url: view.url, w: view.natW, h: view.natH, display: url }, seq = swapSeq;
         const held = heldImage(url);
         const im = held || new Image();
         if (!held) {
@@ -6476,7 +6757,11 @@
             swapDone();
             dbg('window shown after decoding', { ms: Math.round(performance.now() - t0), held: !!held, decoded: !!decoded });
         };
-        im.decode().then(function () { go(true); }, function () { go(false); });
+        copyMake(res).then(function (c) {
+            if (seq !== swapSeq || !view || view.url !== res.url) return;
+            if (c && !(view.imgW * (window.devicePixelRatio || 1) > c.w * 1.05)) { copyPut(c); go(false); return; }
+            im.decode().then(function () { go(true); }, function () { go(false); });
+        });
         setTimeout(function () { go(false); }, DECODE_WAIT_MS);
     }
 
@@ -6485,7 +6770,7 @@
         const ok = function (im) { return im && im.src === url && im.complete && im.naturalWidth > 0; };
         const p = preDecoded.find(ok);
         if (p) return p;
-        const k = plKeep.find(function (x) { return x.url === url && ok(x.im); });
+        const k = plKeep.find(function (x) { return ok(x.im); });
         return k ? k.im : null;
     }
 
@@ -6496,7 +6781,9 @@
 
     // Decode a known original ahead of its window, so the window can paint at once.
     const preDecoded = [];
-    function preDecode(url) {
+    function preDecode(res) {
+        const url = res && (res.display || res.url);
+        if (res && copySize(res) && (copies.has(res.url) || heldBlobs.has(res.url))) { copyMake(res); return; }
         if (!url || preDecoded.some(function (p) { return p.src === url; })) return;
         let im = heldImage(url);
         if (!im) {
@@ -6553,6 +6840,17 @@
         if (!view) return;
         let seq = ++swapSeq;
         if (res.video) { commitSwap(res); return; }
+        if (copies.has(res.url)) {
+            if (swapIm && !swapHeld) swapIm.src = '';
+            swapIm = null;
+            hideSpinner();
+            Promise.resolve().then(function () {      // still before the next paint, but after tourNav has set stepLive to this step
+                if (seq !== swapSeq || !view || !tourActive()) return;
+                if (stepLive) { stepLive.o.dec = 0; stepLive.o.cp = 1; }
+                commitSwap(res);
+            });
+            return;
+        }
         const held = warm ? null : heldImage(res.display || res.url);      // just arrived: its loaded Image, or the browser may download it again
         const im = held || new Image(), el = tour && tour.el;
         if (!held && noReferrerHere()) im.referrerPolicy = 'no-referrer';
@@ -6582,7 +6880,9 @@
             commitSwap(res);
             showCover(im);
         };
-        im.decode().then(done, done);
+        copyMake(res).then(function (c) {
+            if (c && seq === swapSeq) { if (stepLive) stepLive.o.cp = 1; done(); } else im.decode().then(done, done);
+        });
     }
 
     function commitSwap(res) {
@@ -6611,7 +6911,7 @@
 
     // Draws the staged picture over imgEl until imgEl itself has painted it.
     function showCover(im) {
-        if (!im.naturalWidth || mediaEl !== imgEl) return;
+        if (copyOn || !im.naturalWidth || mediaEl !== imgEl) return;
         const seq = swapSeq;
         const dpr = window.devicePixelRatio || 1;
         const k = Math.min(dpr, Math.sqrt(8e6 / Math.max(1, view.imgW * view.imgH)));
@@ -6649,7 +6949,7 @@
         if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
         im.src = want;
         const done = function () {
-            if (seq !== swapSeq || !view || mediaEl !== imgEl || imgEl.getAttribute('src') !== want) return;
+            if (copyOn || seq !== swapSeq || !view || mediaEl !== imgEl || imgEl.getAttribute('src') !== want) return;
             imgEl.style.visibility = '';
             showCover(im);
         };
@@ -6660,6 +6960,8 @@
         if (!coverEl || coverEl.hidden) return;
         coverEl.hidden = true;
         coverEl.width = coverEl.height = 0;
+        coverEl.__hzCopy = null;
+        if (copyOn) { copyOn = null; imgEl.style.visibility = ''; }
     }
 
     function deferredCaption(url) {
@@ -9844,7 +10146,7 @@
         const r = box.getBoundingClientRect(), ir = imgEl.getBoundingClientRect();
         if (!(r.width > 0 && ir.width > 0)) return null;
         const bs = getComputedStyle(box), bl = parseFloat(bs.borderLeftWidth) || 0, bt = parseFloat(bs.borderTopWidth) || 0;
-        const w = document.createElement('div'), c = imgEl.cloneNode(false);
+        const w = document.createElement('div'), c = faceClone();
         w.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483647;box-sizing:border-box;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height +
             'px;border-radius:' + bs.borderRadius + ';background:' + bs.backgroundColor + ';border:' + bs.borderTopWidth + ' ' + bs.borderTopStyle + ' ' + bs.borderTopColor;
         c.removeAttribute('id');
@@ -12082,6 +12384,8 @@
         seamDir = 0;
         if (seamNoteEl) seamNoteEl.classList.remove('on');
         tour = null;
+        copyWant = null;
+        copyTrim();
         plStop();
         crossReset();
         excSpent = false;       // a fresh tour asks the page again; it may have grown since
@@ -12519,7 +12823,7 @@
         if (cfg.picFade === 'off' || ms < 30 || !placed || !view || !root || !box || mediaEl !== imgEl || !imgEl.getAttribute('src') || imgEl.hidden) return;
         const r = imgEl.getBoundingClientRect(), b = box.getBoundingClientRect();
         if (!(r.width > 0 && r.height > 0 && b.width > 0)) return;
-        const w = document.createElement('div'), c = imgEl.cloneNode(false);
+        const w = document.createElement('div'), c = faceClone();
         const bs = getComputedStyle(box), bg = bs.backgroundColor === 'rgba(0, 0, 0, 0)' || bs.backgroundColor === 'transparent' ? '#1e1e2e' : bs.backgroundColor;
         w.style.cssText = 'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483647;left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px;' +
             'border-radius:' + bs.borderRadius + ';opacity:1;transition:opacity ' + (dip ? ms / 2 + 'ms ease ' + ms / 2 + 'ms' : ms + 'ms ease') + (dip ? ';background:' + bg : '');     // dip: an opaque layer the old picture fades into, then it fades off the new (the new one is painted on coverEl first: never animate imgEl)
@@ -14267,6 +14571,7 @@
             to: list[to].el.tagName + ' ' + (list[to].url || '(nothing)').slice(-48) });
         twSync();
         plFill(list, to, dir);
+        copyStep(list, to, dir);
         if (tour.gal) ahSaw(list[to].el, dir);
         // Refill BEFORE the wall, so the page loads more while there are still pictures to look at.
         if (list.length - 1 - to < TOUR_AHEAD) tourGrow(dir, false);
@@ -15470,7 +15775,7 @@
     function keepRoomFor(item) {
         const P = keepPlaces(), lin = item && item.thumb != null ? P.at.get(item.thumb) : undefined;
         const d = keepDist(lin == null ? null : lin, P.now), K = keepGal(P), cap = keepCaps().gal;
-        const own = item && item.hit && item.hit.w > 0 ? item.hit.w * item.hit.h * PL_BYTES_PER_PX : 0;     // a reload's size is known: the average under-asked and trim dropped it on arrival, again and again
+        const own = item && item.hit && item.hit.w > 0 ? resBytes(item.hit) : 0;     // a reload's size is known: the average under-asked and trim dropped it on arrival, again and again
         const need = Math.max(own, K.list.length ? K.bytes / K.list.length : KEEP_EST_BYTES);
         if (K.bytes + need <= cap) return true;
         let free = 0;
@@ -15538,16 +15843,17 @@
         const thumb = item && item.thumb;
         if (item) keepItem.set(res.url, item);
         if (blobDead(res.display) || plKeep.some(function (k) { return k.url === res.url; })) return;
-        const had = res.display ? null : loadedIm.get(res.url), im = had || new Image();
+        const got = loadedIm.get(res.url), had = got && (!res.display || got.src === res.display) ? got : null, im = had || new Image();
         loadedIm.delete(res.url);
         if (!had) {
             if (noReferrerHere()) im.referrerPolicy = 'no-referrer';
             im.src = res.display || res.url;
         }
-        const bytes = Math.max(1, (res.w * res.h) || 0) * PL_BYTES_PER_PX;
+        const bytes = Math.max(1, resBytes(res));
         plKeep.push({ url: res.url, im: im, bytes: bytes, thumb: thumb || null });
         plKeepBytes += bytes;
         keepTrim();
+        copySoon();
     }
 
     // Stage 2 for clips: a real buffered fetch, which the metadata probe deliberately aborts.
@@ -20151,7 +20457,7 @@
         if (placed || !img.__hzItem || typingOurs()) return;
         leave();
         lingerWait();
-        if (img.__hzItem.hit && !img.__hzItem.hit.video) preDecode(img.__hzItem.hit.url);
+        if (img.__hzItem.hit && !img.__hzItem.hit.video) preDecode(img.__hzItem.hit);
         active = img;
         activeShown = img.__hzItem.thumb;
         hoverAt = Date.now();
@@ -20204,6 +20510,7 @@
         let list = (item.cands || []).concat(upgradeCandidates(item.thumb));
         (item.ss || []).forEach(function (v) { list = list.concat(parseSrcset(v).map(abs)); });
         list = list.filter(function (u, i) { return u && list.indexOf(u) === i && !blocked(u); });
+        if (item.ss && item.ss.length) sizesNote(item.link ? list.concat(item.link) : list, item.ss, item.base);
         if (item.link && looksLikeImage(item.link) && !blocked(item.link)) list = [item.link].concat(list.filter(function (u) { return u !== item.link; }));     // the file the page links: before any guess (first bigger wins)
         const hitOf = function (u, d) { return { url: u, w: d.w, h: d.h, video: !!d.video, duration: d.duration, display: d.display }; };
         if (tok.bg || tok.diag) tok.tries = [];

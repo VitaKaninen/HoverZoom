@@ -41,7 +41,7 @@ of (random salt + host), the salt stored with the log; a gallery is its door's n
   gap: ms since the last press, lag: ms before the page heard of the press, did: stepped | dropped… | at the end | held
   at the end, took: ms in the handler, i, busy: loads in flight; when stepped: first: ms to anything new on screen,
   dec: ms to load + decode it (seconds with `pre` 1 = the browser had dropped the file, or a slow decode), full: ms to
-  the original, mp, end: full | next step | closed | still waiting at the export, stay}, written when it ends. `freeze` {ms
+  the original, mp, cp: 1 = drawn from a screen-size copy (VIEWER.md "Screen size"; dec 0 = it was ready), end: full | next step | closed | still waiting at the export, stay}, written when it ends. `freeze` {ms
   the page stood still (over 400, a gallery or browse open, tab in view), step: ms since the last press, busy, held /
   keep: MB in memory, mp}. `corner`: every `flyNote`, debug on or off (box = where it should be, flies = where it is),
   also 0.5–40 s after an opening. `hide` {ok, why not}: each attempt to fade the fullscreen widgets.

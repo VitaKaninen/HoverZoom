@@ -2,7 +2,7 @@
 <!-- light-ok: a fixture -->
 <meta charset="utf-8">
 <title>Doors to a long gallery of pictures slow to draw</title>
-<!-- /skip-gallery: 60 big originals. ?draw=N: a full-size decode() takes N ms (900). ?hz=path: another copy of the script. -->
+<!-- /skip-gallery: 60 big originals. ?draw=N: a full-size decode() takes N ms (900). ?hz=path: another copy of the script. ?big: 45 MP originals (screen-size copies; use with draw=1). -->
 <style>
   body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
   .results, .finals { display: flex; flex-wrap: wrap; gap: 40px; margin-bottom: 40px; }
@@ -16,6 +16,7 @@
   <div class="result"><a id="d4" href="/skip-gallery?s=4"><img src="/many/skdoor4.jpg?w=800&amp;h=600"></a></div>
 </div>
 <script>
+  if (/[?&]big/.test(location.search)) document.querySelectorAll('.result a').forEach(function (a) { a.href += '&big=1&n=24'; });
   if (!localStorage.getItem('hoverZoomSettings'))
     localStorage.setItem('hoverZoomSettings', JSON.stringify({ debug: true, galleryHosts: { localhost: { user: true } } }));
   var GM_getValue = function (key, dflt) {

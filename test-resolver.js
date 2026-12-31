@@ -1929,6 +1929,28 @@ const srcLf = src.split(String.fromCharCode(13)).join('');     // the checkout m
     const own = src.slice(src.indexOf('(function () {'), dock0) + src.slice(dock1);
     eq('E86: handlers call noDefault(e), never the method by name', own.split(word).length - 1, 1);
 }
+// Screen-size pictures (VIEWER.md "Screen size"): which of the site's sizes is taken, and which JPEGs are stored turned.
+{
+    const a = src.indexOf('    // A srcset\'s entries that state their width'), b = src.indexOf('    // Is `next` worth replacing what the frame');
+    if (a < 0 || b < 0) { console.error('screen size markers not found'); process.exit(1); }
+    const S = new Function(src.slice(a, b) + NL + 'return { srcsetWidths, screenFit, screenPick, exifTurned };')();
+    const set = S.srcsetWidths('/a-300.jpg 300w,/w_1200,h_800/a.jpg 1200w, /a-2000.jpg 2000w ,/a-8000.jpg 8000w, /b.jpg 2x');
+    eq('srcset widths: narrowest first, commas inside an address kept, densities ignored', set.map(function (x) { return x.u + ' ' + x.w; }),
+        ['/a-300.jpg 300', '/w_1200,h_800/a.jpg 1200', '/a-2000.jpg 2000', '/a-8000.jpg 8000']);
+    const pick = function (w, h, url) { const v = S.screenPick(set, url || '/orig.jpg', w, h, 1920, 1080); return v && v.w; };
+    eq('screen pick: a landscape needs 1620 px, a portrait 720', [pick(8190, 5460), pick(5460, 8190)], [2000, 1200]);
+    eq('screen pick: no bigger than the screen, or too little saved: the full file', [pick(1600, 1000), pick(2400, 1600)], [null, null]);
+    eq('screen pick: the asked file itself is no smaller file', S.screenPick([{ u: '/orig.jpg', w: 2000 }], '/orig.jpg', 8190, 5460, 1920, 1080), null);
+    eq('screen fit', [S.screenFit(8190, 5460, 1920, 1080), S.screenFit(800, 600, 1920, 1080)], [{ w: 1620, h: 1080 }, null]);
+    const exif = function (o, le) {
+        const n16 = function (v) { return le ? [v & 255, v >> 8] : [v >> 8, v & 255]; }, n32 = function (v) { return le ? [v, 0, 0, 0] : [0, 0, 0, v]; };
+        const t = [].concat(le ? [0x49, 0x49] : [0x4D, 0x4D], n16(42), n32(8), n16(2), n16(0x010F), n16(2), n32(1), [65, 0, 0, 0], n16(0x0112), n16(3), n32(1), n16(o), [0, 0], n32(0));
+        const app = [0x45, 0x78, 0x69, 0x66, 0, 0].concat(t);
+        return new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xE1, 0, app.length + 2].concat(app, [0xFF, 0xDA, 0, 2]));
+    };
+    eq('turned JPEG: orientation 6 in either byte order; 1 and none are not',
+        [S.exifTurned(exif(6, true)), S.exifTurned(exif(6, false)), S.exifTurned(exif(1, true)), S.exifTurned(new Uint8Array([0xFF, 0xD8, 0xFF, 0xDA, 0, 2]))], [true, true, false, false]);
+}
 // Remembered gallery counts: what counts as a change, the per-site cap, and Forget.
 {
     const c0 = src.indexOf('    function galInfoTrim('), c1 = src.indexOf('    // Forget: a site\'s galleries first seen');

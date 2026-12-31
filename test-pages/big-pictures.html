@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pictures far bigger than the screen</title>
+<!-- Screen-size pictures (docs/VIEWER.md "Screen size"). b1-b6: 45 MP files, no other size. s1-s6: the page also declares a 2400 px file, and the 45 MP one is 12 MB on a shared 4 MB/s line. x1: its 2400 px file is another crop, so it must be refused. __got() = the files downloaded; __face() = what the preview draws. -->
+<style>
+  :root { color-scheme: dark }
+  body { font: 14px system-ui, sans-serif; background: #1e1e2e; color: #cdd6f4; padding: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 30px; }
+  img { width: 240px; height: 160px; display: block; }
+</style>
+<div class="row" id="b"></div>
+<div class="row" id="s"></div>
+<div class="row" id="x"></div>
+<script>
+  // The preview lives in a closed shadow root: open every root made here, to look inside.
+  (function () {
+    var was = Element.prototype.attachShadow;
+    window.__roots = [];
+    Element.prototype.attachShadow = function (o) { var r = was.call(this, Object.assign({}, o, { mode: 'open' })); window.__roots.push(r); return r; };
+  })();
+  (function () {
+    var add = function (row, id, thumb, href, ss) {
+      var d = document.createElement('div'), a = document.createElement('a'), im = document.createElement('img');
+      d.className = 'pic'; a.id = id; a.href = href; im.src = thumb;
+      if (ss) { im.srcset = ss; im.sizes = '240px'; }
+      a.appendChild(im); d.appendChild(a); document.getElementById(row).appendChild(d);
+    };
+    var i, n;
+    for (i = 1; i <= 6; i++) { n = '/many/big' + i + '.jpg'; add('b', 'b' + i, n + '?w=300&h=200', n + '?w=8190&h=5460'); }
+    for (i = 1; i <= 6; i++) { n = '/many/sized' + i + '.jpg'; add('s', 's' + i, n + '?w=300&h=200', n + '?w=8190&h=5460&mb=12&line=4000', n + '?w=300&h=200 300w, ' + n + '?w=1200&h=800 1200w, ' + n + '?w=2400&h=1600 2400w'); }
+    n = '/many/crop1.jpg'; add('x', 'x1', n + '?w=300&h=200', n + '?w=8190&h=5460&mb=12&line=4000', n + '?w=300&h=200 300w, ' + n + '?w=2400&h=2400 2400w');
+  })();
+  var GM_getValue = function (key, dflt) { var v = localStorage.getItem('big:' + key); return v === null ? dflt : v; };
+  var GM_setValue = function (key, val) { localStorage.setItem('big:' + key, val); };
+  if (!localStorage.getItem('big:hoverZoomSettings')) localStorage.setItem('big:hoverZoomSettings', JSON.stringify({ debug: true }));
+  var GM_addValueChangeListener = function () {};
+  var GM_listValues = function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf('big:') === 0; }).map(function (k) { return k.slice(4); }); };
+  var GM_deleteValue = function (key) { localStorage.removeItem('big:' + key); };
+  var GM_registerMenuCommand = function () { return 'x'; };
+  var GM_unregisterMenuCommand = function () {};
+  window.__got = function () {
+    return performance.getEntriesByType('resource').filter(function (e) { return /\/many\//.test(e.name) && !/w=300&/.test(e.name); })
+      .map(function (e) { return e.name.replace(/^.*\/many\//, '') + ' ' + Math.round(e.transferSize / 1024) + ' KB ' + Math.round(e.duration) + ' ms'; });
+  };
+  window.__face = function () {
+    var out = null;
+    window.__roots.forEach(function (r) {
+      var c = r.querySelector('canvas.cover');
+      if (!c) return;
+      var im = c.parentElement.querySelector('img'), b = c.parentElement.getBoundingClientRect(), ring = r.querySelector('.spin.on, .spinner.on');
+      out = { on: c.parentElement.classList.contains('on'), box: Math.round(b.width) + 'x' + Math.round(b.height), img: (im.getAttribute('src') || '').replace(/^.*\/many\//, ''), imgDrawn: getComputedStyle(im).visibility === 'visible',
+        imgAt: [im.style.left, im.style.top, im.style.width].join(' '), cover: c.hidden ? null : c.width + 'x' + c.height, coverAt: c.hidden ? null : [c.style.left, c.style.top, c.style.width].join(' '), ring: !!ring };
+    });
+    return out;
+  };
+</script>
+<script src="../Hover-Zoom.user.js"></script>

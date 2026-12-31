@@ -99,6 +99,8 @@ class SlowHandler(SimpleHTTPRequestHandler):
         n, line, s = int(q.get("n", ["60"])[0]), q.get("line", ["2000"])[0], q.get("s", ["1"])[0]
         item = ('<div class="item"><a href="/many/sk{s}-{i}.jpg?w=1600&amp;h=1200&amp;mb=2&amp;line={line}">'
                 '<img src="/many/sk{s}-{i}.jpg?w=300&amp;h=225" width="300" height="225"></a></div>')
+        if q.get("big"):       # 45 MP originals, no slow line (door-skip.html?big)
+            item = item.replace("w=1600&amp;h=1200&amp;mb=2&amp;line={line}", "w=8190&amp;h=5460")
         body = ("<!doctype html><!-- light-ok: a fixture --><meta charset=utf-8><title>A long gallery</title><div class=grid>" +
                 "".join(item.format(s=s, i=i + 1, line=line) for i in range(n)) + "</div>").encode()
         self.send_response(200)

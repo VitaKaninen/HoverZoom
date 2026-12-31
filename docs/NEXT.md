@@ -7,25 +7,20 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **2026-12-31, v0.595.0 (user's idea: screen-size pictures).** Built both halves, VIEWER.md "Screen size" (`E87`). Checked in the pane (Chromium)
+  on `big-pictures.html` and `door-skip.html?big`; not on a real site, Firefox / LibreWolf or the laptop. My picks, told to the user: copies
+  8 ahead / 3 behind, no setting. Not built: the site's other sizes beyond srcset (a page's "1920 px / original" links, URL patterns).
+  **Next:** the user's word (TEST-PLAN 9b.1s). The v0.593.0 thumbnail bug: nothing to do unless it recurs (then an export before a reload).
 - **2026-12-31, v0.594.0 (chips late on returning to a results page, open since v0.575.0).** Cause: every landing picture restarted
   the 250 ms chip timer (GALLERY.md, `galMarkLand`). Reproduced and fixed on `door-counted.html?late`: chip 3–109 ms after its picture,
   was up to 1.3 s. Not checked on a real site or the laptop. **Next:** the user's word (TEST-PLAN 9b.1y).
 - **Handoff 2026-12-31 (session hit 334k; built v0.593.0, committed and pushed; nothing half-done).** Asked: in a fullscreen
   gallery browse, after skipping 20–30 ahead, why every third picture stays a thumbnail with the ring turning (→ ← shows it),
-  and why waiting does not load the whole gallery, ahead first, then behind. Done: the entry below. **Last asked, not
-  answered:** the `noDefault` question in the 2026-12-30 handoff (asked again as an FYI). No other open question.
+  and why waiting does not load the whole gallery, ahead first, then behind. Done: the entry below.
 - **2026-12-31, v0.593.0.** Four causes fixed, GALLERY.md "Loading ahead" ("A slow picture's stand-in", "A skip stops…", "Memory keep") and TOUR.md
   "The files can go". Old bug reproduced and fix checked on `door-skip.html` in the pane; not on the user's site. The 5-minute
   drop only by unit test. Seen, not fixed: the picture that lands on screen is still downloaded a second time for the window's own
   `<img>` where the site refuses bytes (shown at once regardless). **Next:** the user's word; if it recurs, an export (`step` without `full`).
-- **Handoff 2026-12-30 (session hit 349k; built v0.590.0–v0.592.0, committed and pushed; nothing half-done).** Asked:
-  (1) on efukt.com's GIF page both ✕ of a pinned preview do nothing, clicking away works; (2) the close border only on pages
-  with many images, by the widget's own count; (3) that border under the settings window and most other things.
-  Done: (1) the user found it needs the ad blocker on; uBlock Origin's rule dropped our click listeners (`E86`), fixed in
-  v0.592.0, v0.590.0's wrong fix removed; checked on `lone-gif.html?aeld=…` only (Claude is refused the site: do not route
-  around). (2) and (3) v0.591.0 (`E83`); the flight follows the same count, my pick, told to the user.
-  **Last asked, not answered:** make the same `noDefault` change in Open Links in New Tab, Forum Stumbler and Reddit
-  Notifications Floating Panel? **Next:** that answer, and the user's word that both ✕ work on the site.
 - **2026-12-30, v0.589.0.** User's rule: originals at once = as many as all arrive within 15 s, else one at a time (GALLERY.md
   "How many at once"); the small-picture check no longer downloads 3 whole originals first. Checked on `door-slow.html`,
   slow and fast line; not on the laptop, and the page browse's share (`plWorkers`) not run.

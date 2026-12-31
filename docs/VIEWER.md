@@ -1501,6 +1501,29 @@ popover, the zoom cluster and the video strip. Any new control placed inside the
 goes in there — it is not optional, and the symptom is silence. Found 2026-09-03 in browser testing; nothing
 static catches it — `node --check` passes and the markup is fine.
 
+## Screen size: big pictures shown small, the full one on a zoom · `E87`
+
+User v0.595.0: a 45 MP picture looks no better than its screen-size copy on a 1080p monitor, and is what makes flipping slow. `view.url`,
+`natW/natH`, the zoom %, saves and the caption always stay the original's; only what is drawn changes.
+- **A copy** (`copies`, `copyMake`; `screenPx()` = whole screen in real pixels, so windowed and fullscreen share one): for ≥ 4 MP and at
+  least twice the copy's pixels. `createImageBitmap` with a resize, drawn on `coverEl`; `imgEl` keeps the full `src` but `visibility:hidden`, so
+  the browser never decodes it. `copyOn` = that state: anything that would reveal `imgEl` or drop the cover (`stageCover`, `showCover`)
+  must check it. `coverSync` redraws the canvas at its shown size (a browser scales a canvas roughly).
+- Measured (45 MP, 16 MB, Chromium, fast PC): full picture 0.6–3 s to paint with a ~0.25 s freeze; copy from **bytes** ~0.3 s off the
+  main thread (freeze ≤ 76 ms), then 1 ms; copy from a held **Image** freezes ~0.3 s. So bytes (`heldBlobs`: opened galleries) are copied 8 ahead / 3
+  behind, two at once; an Image only for the next two after a 400 ms rest. `fetch(only-if-cached)` to get an Image's bytes: misses and
+  logs a console error. Sharpness against a Lanczos shrink: as good or better than the canvas shrink used before.
+- No copy: animated files, a JPEG stored turned (`exifTurned`: browsers disagree on resizing those), an Image that is not `.jpg`. ≤ 14 kept
+  while browsing (8 under 8 GB), 3 otherwise; ~8 MB each.
+- **The site's own smaller file** (`probeSmaller`, in `probeImage`): where the element's srcset states widths (`sizesNote`), the original's size
+  is read from the start of its download, that is stopped, and the narrowest file that still fills the screen (half the pixels or less) is loaded:
+  `{w, h: the original's, display: small file}`; `isPart(res)` = display is an http address. Refused when its shape differs by 1.5 % (another
+  crop) or it is narrower than stated: then the original as before. Only stated srcset sizes; sizes known from a URL pattern or offered as links on the
+  picture's page are not used.
+- **Zoom** (`fullCheck` from `layout`): once the picture shows over 1.05 × the pixels at hand, `fullLoad` turns the ring, downloads the
+  original if only the small file is here, decodes it under the cover and swaps at the same zoom and place. It stays until the next picture.
+- Fixtures: `big-pictures.html`, `door-skip.html?big&draw=1` (TESTING.md).
+
 ## Ad blockers drop our click listeners by their source text · `E86`
 
 uBlock Origin's `aeld` scriptlet (`prevent-addEventListener`) replaces `addEventListener` in the page: a listener whose type
@@ -1509,6 +1532,7 @@ efukt.com's rule is `aeld, click, preventDefault` (uAssets `filters.txt`): 40 of
 while everything on `mousedown` (pinning, dragging) worked (user v0.589.0).
 - **Handlers call `noDefault(e)`, never the method by name**, in code or in a comment inside the handler: the rule reads the
   source text. `test-resolver.js` fails on it. The dock's one use is on `mousedown`, no known rule.
+- Same helper in Open Links in New Tab 1.50.0, Forum Stumbler 0.94.0, RNFP 6.23.0; rule in `../CLAUDE.md`.
 - Same symptom on another site (a button dead only with the ad blocker on): grep the site in uAssets `filters/*.txt` and
   AdGuard's base list for `aeld` / `prevent-addEventListener`, and look for its word in the handler.
 - Tried and removed: re-delivering clicks "swallowed by the page" (v0.590.0). The click arrived; there was no listener.

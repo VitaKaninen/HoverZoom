@@ -400,6 +400,10 @@ pane's 6-per-host limit and the preview's own player hold connections) vs ~60 s 
   slowed to 900 ms (`?draw=`); `?hz=path` runs another copy of the script. Hover d2–d4 once, then left-click a ▦ chip; a door is cold once.
   Send → from page JS ≥ 200 ms apart (faster ones are dropped). Read the `step` events in `localStorage.hoverZoomPredict`: each
   picture stayed on must have `full`. Resource Timing with `transferSize` > 2e6 = what was really downloaded.
+  `?big&draw=1`: 24 originals of 45 MP, held as bytes (screen-size copies). A gallery list read before a server change is kept: clear both stores on `pagehide`.
+- `test-pages/big-pictures.html`: 45 MP pictures. b1–b6 have no other size, s1–s6 also state a 2400 px file (12 MB original on a 4 MB/s line),
+  x1's is another crop. `__face()` = what the preview draws (`imgDrawn` false + `cover` = a copy), `__got()` = files downloaded. One wheel tick
+  zooms 15 %: 4 pass the copy. The pane can take 0.8 s between frames when idle: `first` / `full` there are not the script's time.
 - `test-pages/door-cats.html`: ticks only where a chip is. `.cat` tiles and a text link → `cat-page.html` (more galleries),
   `.result` tiles → `/counted`; `__marks()` = chip / tick per tile, `__stored()` = the seen and visited lists (`cats-shim.js`).
 - `test-pages/door-counted.html`: remembered counts. 12 doors to `/counted?g=N` (`test-server.py`; `/counted-set?n=22` changes
