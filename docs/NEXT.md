@@ -7,6 +7,11 @@ the sections below (open items only) instead of keeping them as history.
 
 ## Next task
 
+- **Handoff 2026-12-31 #2 (session hit 339k; built v0.594.0-v0.595.0, committed and pushed; nothing half-done).** Asked: (1) continue
+  from this file -> late chips, v0.594.0; (2) the ad blocker fix (`noDefault`, `E86`) in the other three scripts -> Open Links in New Tab
+  1.50.0, Forum Stumbler 0.94.0 (gist too), RNFP 6.23.0, pushed; not run under an ad blocker; (3) does "Fullscreen gallery browse" need
+  work -> no, fixed in v0.593.0 unless it recurs; (4) screen-size pictures, full size on a zoom -> v0.595.0. The user confirmed both X
+  buttons work on efukt.com. **Last asked:** no question; told the user the limits of v0.595.0 (entry below) and to try it. No reply yet.
 - **2026-12-31, v0.595.0 (user's idea: screen-size pictures).** Built both halves, VIEWER.md "Screen size" (`E87`). Checked in the pane (Chromium)
   on `big-pictures.html` and `door-skip.html?big`; not on a real site, Firefox / LibreWolf or the laptop. My picks, told to the user: copies
   8 ahead / 3 behind, no setting. Not built: the site's other sizes beyond srcset (a page's "1920 px / original" links, URL patterns).
